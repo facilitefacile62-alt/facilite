@@ -489,7 +489,7 @@ export default function AutourDeMoiScreen() {
     };
   }, [boutiqueSel, articlesSel]);
 
-  // Touche « Carrousel » : la bulle de toutes les boutiques affichées reste ouverte (regroupées à 100 m et fusionnées si elles se touchent, dans la carte).
+  // Touche « Carrousel » : la bulle de toutes les boutiques affichées reste ouverte (une bulle par boutique ; deux bulles qui se recouvrent partent l'une vers le haut, l'autre vers le bas, dans la carte).
   const [carrousel, setCarrousel] = useState(true); // Carrousel activé par défaut : les bulles des boutiques sont visibles dès l'entrée dans la carte
   // Pendant le guidage, les bulles des boutiques (carrousel) sont retirées de la carte ; elles reviennent à l'arrêt.
   const carrouselAvantGuidage = useRef<boolean | null>(null);

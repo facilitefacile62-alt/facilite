@@ -137,6 +137,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   .popup-carrousel .pb-piste-ic { position: relative; height: 30px; }
   .popup-carrousel .pb-ic { position: absolute; top: 1px; left: 0; width: 26px; height: 26px; border-radius: 9999px; overflow: hidden; background: #fff; border: 2px solid #E2E8F0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; padding: 0; }
   .popup-carrousel .pb-ic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .popup-bas .leaflet-popup-tip-container { top: auto; bottom: 100%; margin-top: 0; margin-bottom: -1px; transform: rotate(180deg); }
   .pb-fleche { position: absolute; top: 40px; width: 28px; height: 28px; border-radius: 9999px; background: #fff; color: #0f172a; font: 900 20px/26px system-ui, sans-serif; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer; z-index: 5; display: none; }
   .pb-action { display: block; margin: 0 14px 0; padding: 10px 0; border-radius: 14px; background: #10B981; color: #fff; text-align: center; font: 800 13px system-ui, sans-serif; cursor: pointer; }
   .pb-action2 { margin-top: 6px; background: #CCFBF1; color: #0F766E; }
@@ -525,18 +526,14 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     popupCourant = L.popup({ closeButton: false, autoPan: false, closeOnClick: false, className: 'popup-boutique', offset: decalagePopup(), minWidth: 220, maxWidth: 260 })
       .setLatLng([d.lat, d.lng]).setContent(el).openOn(carte);
   };
-  // Touche « Carrousel » : la bulle de TOUTES les boutiques reste ouverte. Les boutiques à 100 m ou moins l'une de l'autre partagent une seule bulle ; deux bulles qui
-  // se chevauchent d'au moins 10 % sont fusionnées en une seule. Chaque article a son bouton « Itinéraire ».
+  // Touche « Carrousel » : la bulle de TOUTES les boutiques reste ouverte, UNE bulle par boutique (plus de fusion à 100 m). Deux bulles qui se recouvrent d'au moins 10 % ne
+  // sont plus associées : celle dont la boutique est la plus BASSE sur l'écran s'ouvre vers le BAS, l'autre reste vers le haut. Seules les bulles que cela ne sépare pas
+  // (une troisième au même endroit) sont encore associées en une seule. Chaque article a son bouton « Itinéraire ».
   var popupsOuverts = [];
   var donneesPopups = null;
   var pairesFusion = [];
   var zoomFusion = null;
-  function metres(a, b) {
-    var R = 6371000, rad = Math.PI / 180;
-    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
-    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    return 2 * R * Math.asin(Math.sqrt(h));
-  }
+  var dessous = {};   // cle de boutique -> true : sa bulle s'ouvre vers le BAS (sa voisine, trop proche, reste vers le haut)
   function fermerPopups() {
     popupsOuverts.forEach(function (p) { carte.removeLayer(p); });
     popupsOuverts = [];
@@ -545,9 +542,6 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     var liste = donneesPopups || [];
     var parent = liste.map(function (_, i) { return i; });
     function racine(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
-    for (var i = 0; i < liste.length; i++) for (var j = i + 1; j < liste.length; j++) {
-      if (metres(liste[i], liste[j]) <= 100) parent[racine(i)] = racine(j);
-    }
     pairesFusion.forEach(function (pr) {
       var i2 = liste.findIndex(function (x) { return x.cle === pr[0]; }), j2 = liste.findIndex(function (x) { return x.cle === pr[1]; });
       if (i2 >= 0 && j2 >= 0) parent[racine(i2)] = racine(j2);
@@ -639,11 +633,27 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
         var sm = m.cle ? spread[m.cle] : null;
         hautRond = Math.min(hautRond, sm ? sm.dy : -(TAILLE / 2 + 5));
       });
-      var p = L.popup({ closeButton: false, autoPan: false, closeOnClick: false, autoClose: false, className: 'popup-boutique popup-carrousel', offset: L.point((chef.dx || 0) + (sp ? sp.dx : 0), hautRond - TAILLE / 2 - 6), minWidth: 190, maxWidth: 190 })
+      // Bulle vers le BAS : seulement si TOUTES les boutiques du groupe sont marquées « dessous » (un groupe mélangé, après une association, redevient une bulle vers le haut).
+      var bas = membres.every(function (m) { return dessous[m.cle]; });
+      if (!bas) membres.forEach(function (m) { delete dessous[m.cle]; });
+      var dxBulle = (chef.dx || 0) + (sp ? sp.dx : 0);
+      var basRond = 0;
+      membres.forEach(function (m) { var sm = m.cle ? spread[m.cle] : null; if (sm && sm.dy > basRond) basRond = sm.dy; });
+      var p = L.popup({ closeButton: false, autoPan: false, closeOnClick: false, autoClose: false, className: 'popup-boutique popup-carrousel' + (bas ? ' popup-bas' : ''), offset: bas ? L.point(dxBulle, basRond + 45 + 240) : L.point(dxBulle, hautRond - TAILLE / 2 - 6), minWidth: 190, maxWidth: 190 })
         .setLatLng([chef.lat, chef.lng]).setContent(contenuCarrousel(membres));
       p.__cles = membres.map(function (m) { return m.cle; });
       p.addTo(carte);
       popupsOuverts.push(p);
+      if (bas) {
+        // La pointe (en haut, tournée vers la boutique) se pose 6 px sous la pointe de l'épingle : décalage = 6 + 19 (pointe) + hauteur de la bulle + 20 (marge de la pointe).
+        var poserBas = function () {
+          var el = p.getElement(), w = el && el.querySelector('.leaflet-popup-content-wrapper');
+          if (!w || !carte.hasLayer(p)) return;
+          p.options.offset = L.point(dxBulle, basRond + 45 + w.offsetHeight);
+          if (p._updatePosition) p._updatePosition();
+        };
+        setTimeout(poserBas, 30); setTimeout(poserBas, 120); setTimeout(poserBas, 450);
+      }
       var contenu = p.getContent();
       if (contenu && contenu.__placerIcones) { setTimeout(contenu.__placerIcones, 80); setTimeout(contenu.__placerIcones, 450); }
     });
@@ -653,22 +663,33 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     var z = carte.getZoom();
     if (zoomFusion === z) return;
     pairesFusion = [];
+    dessous = {};
     var tour = 0;
     function mesurer() {
       afficherGroupes();
       setTimeout(function () {
         if (!donneesPopups) return;
         var m = popupsOuverts.map(function (p) { var w = p.getElement() && p.getElement().querySelector('.leaflet-popup-content-wrapper'); return w ? { p: p, r: w.getBoundingClientRect() } : null; }).filter(Boolean);
-        var nouvelles = [];
+        var nouvelles = [], separees = false;
+        function versLeBas(pp) { return pp.__cles.every(function (k) { return dessous[k]; }); }
+        function yBoutique(pp) { var d = (donneesPopups || []).filter(function (x) { return x.cle === pp.__cles[0]; })[0]; return d ? carte.latLngToContainerPoint([d.lat, d.lng]).y : 0; }
         for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) {
           var a = m[i].r, c = m[j].r;
           var lw = Math.min(a.right, c.right) - Math.max(a.left, c.left), lh = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
           if (lw <= 0 || lh <= 0) continue;
           var petite = Math.min(a.width * a.height, c.width * c.height);
-          if ((lw * lh) / petite >= 0.1) nouvelles.push([m[i].p.__cles[0], m[j].p.__cles[0]]);
+          if ((lw * lh) / petite >= 0.1) {
+            var pa = m[i].p, pb = m[j].p;
+            if (!versLeBas(pa) && !versLeBas(pb)) {
+              // Deux bulles vers le haut qui se recouvrent : celle dont la boutique est la plus BASSE sur l'écran s'ouvre vers le bas, l'autre reste vers le haut.
+              var basse = yBoutique(pb) >= yBoutique(pa) ? pb : pa;
+              basse.__cles.forEach(function (k) { dessous[k] = true; });
+              separees = true;
+            } else nouvelles.push([pa.__cles[0], pb.__cles[0]]);   // déjà séparées haut / bas (ou deux bulles basses) et encore en contact : dernier recours, on les associe
+          }
         }
         tour++;
-        if (nouvelles.length && tour < 8) { pairesFusion = pairesFusion.concat(nouvelles); mesurer(); }
+        if ((nouvelles.length || separees) && tour < 10) { pairesFusion = pairesFusion.concat(nouvelles); mesurer(); }
         else zoomFusion = z;
       }, 250);
     }
@@ -679,6 +700,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     donneesPopups = liste && liste.length ? liste : null;
     zoomFusion = null;
     pairesFusion = [];
+    dessous = {};
     if (donneesPopups) fusionnerPopups();
   };
   carte.on('zoomend', function () { if (donneesPopups) fusionnerPopups(); });
@@ -834,7 +856,7 @@ export default function CarteLeaflet({
   focus?: string | null;
   /** Bulle d'aperçu au-dessus du rond de la boutique fixée. */
   popup?: PopupBoutique | null;
-  /** Touche « Carrousel » : bulles de toutes les boutiques, regroupées à 100 m, fusionnées si elles se touchent. */
+  /** Touche « Carrousel » : une bulle par boutique ; deux bulles qui se recouvrent partent l'une vers le haut, l'autre vers le bas (fusion seulement en dernier recours). */
   popups?: PopupBoutique[] | null;
   /** Trajet à tracer (ligne bleue). */
   trajet?: TrajetCarte | null;
