@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
@@ -18,14 +18,12 @@ import { SPONTANEOUS_COMPANIES, type EntrepriseSpontanee } from '@/lib/spontaneo
 // décomptes calculés sur SPONTANEOUS_COMPANIES, pas les nombres du mock
 // recopiés en dur. "Stations-Services" filtre par correspondance texte
 // (domaine/description/pôles/nom) plutôt qu'une colonne catégorie
-// dédiée, qui n'existe pas dans ces données. "Voir les dépôts physiques"
-// n'a pas d'écran/service réel derrière lui : alerte honnête, comme le
-// reste de l'app. Bouton micro (assistant vocal) retiré le 13/09/2026,
+// dédiée, qui n'existe pas dans ces données. L'encadré bleu « emplois de
+// journalier » et son bouton (sans écran derrière lui) sont retirés le
+// 14/11/2026, leur texte ira dans la page d'aide. Bouton micro (assistant vocal) retiré le 13/09/2026,
 // en miroir du mockup HTML corrigé (n'était présent que sur l'écran
 // Accueil dans le design d'origine).
 type Filtre = 'toutes' | 'stations';
-
-const BIENTOT = (titre: string) => Alert.alert(titre, 'Cet écran arrive dans une prochaine mise à jour.');
 
 function estStation(e: EntrepriseSpontanee) {
   const texte = `${e.company} ${e.domains} ${e.description} ${e.poles.join(' ')}`.toLowerCase();
@@ -65,28 +63,6 @@ export default function CandidatureSpontaneeScreen() {
                   Répertoire Officiel des Entreprises
                 </Text>
               </LinearGradient>
-
-              <View className="bg-[#eaf1fb] border border-[#2563EB]/[0.15] rounded-2xl p-3.5 mt-3.5 gap-2.5">
-                <View className="flex-row gap-2.5 items-start">
-                  <View className="w-[34px] h-[34px] rounded-full bg-[#dbe8fc] items-center justify-center">
-                    <Text className="text-[15px]">🧑‍🔧</Text>
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-[13.5px] font-bold text-[#1A1A1A]">
-                      Vous recherchez plutôt des emplois de journalier ?
-                    </Text>
-                    <Text className="text-[12px] text-black/55 mt-0.5 leading-4">
-                      Découvrez notre répertoire d&apos;entreprises acceptant les candidatures physiques en
-                      personne à Dakar.
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => BIENTOT('Dépôts physiques')}
-                  className="bg-[#2563EB] rounded-full py-3 items-center flex-row justify-center gap-2">
-                  <Text className="text-white text-[13.5px] font-bold">🏭 Voir les dépôts physiques</Text>
-                </Pressable>
-              </View>
 
               <View className="flex-row flex-wrap gap-2 mt-4">
                 <Pressable

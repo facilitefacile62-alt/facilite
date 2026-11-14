@@ -197,9 +197,12 @@ test("point 9 — Extracteur et Candidature spontanée : le bandeau vert ne gard
   const spontanee = lire("mobile/src/app/candidature-spontanee.tsx");
   expect(spontanee).toContain("Répertoire Officiel des Entreprises");
   for (const retire of ["CANDIDATURES SPONTANÉES", "Envoyez votre profil directement", "Retrouvez la liste complète des canaux"]) expect(spontanee).not.toContain(retire);
-  // les entrées utiles de Candidature spontanée restent
-  expect(spontanee).toContain("Voir les dépôts physiques");
+  // l'encadré bleu « emplois de journalier » et son bouton (sans écran derrière lui) sont retirés aussi
+  for (const retire of ["Vous recherchez plutôt", "Voir les dépôts physiques", "Découvrez notre répertoire", "BIENTOT", "Alert"]) expect(spontanee).not.toContain(retire);
+  // le reste de l'écran est intact : filtres, recherche, cartes d'entreprises
   expect(spontanee).toContain("Toutes les entreprises (");
+  expect(spontanee).toContain("Stations-Services (");
+  expect(spontanee).toContain("Rechercher une entreprise ou un domaine");
 });
 
 test("point 10 — carte « Autour de moi » (Facilité) : le bloc du bas est réduit d'environ un quart (avant : 212 px de haut, 158 px mesurés après), zones tactiles gardées à 44 px", () => {
