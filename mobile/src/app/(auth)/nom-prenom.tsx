@@ -70,8 +70,8 @@ export default function NomPrenomScreen() {
 
   return (
     <EcranConnexion retour={retour}>
-      <Text className="text-[26px] font-black text-[#111] mt-1">Comment t&apos;appelles-tu ?</Text>
-      <Text className="text-[15px] mt-1.5 mb-5" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
+      {/* Le titre « Comment t'appelles-tu ? » est retiré (14/11/2026) : à 360 px de large le « ? » restait seul sur sa ligne ; la phrase qui suit dit déjà quoi saisir. */}
+      <Text className="text-[15px] mt-3 mb-5" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
         {propose.depuisCompte
           ? 'Nous avons repris le nom de ton compte. Vérifie-le ou corrige-le.'
           : 'Ton numéro est vérifié. Indique ton prénom et ton nom pour créer ton compte.'}

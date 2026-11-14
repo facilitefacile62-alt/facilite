@@ -98,3 +98,12 @@ test("point 4 — carte « Autour de moi » : la colonne de boutons ne passe plu
     expect(s).not.toContain("top: insets.top + 140, gap: 10");
   }
 });
+
+test("point 5 — « Nom et prénom » : le titre « Comment t'appelles-tu ? » est retiré (avant : le « ? » restait seul sur sa ligne à 360 px)", () => {
+  const n = lire("mobile/src/app/(auth)/nom-prenom.tsx");
+  expect(n).not.toContain("Comment t&apos;appelles-tu ?</Text>");
+  expect(n).toContain('<Text className="text-[15px] mt-3 mb-5" style={{ color: \'rgba(0,0,0,0.55)\', lineHeight: 21 }}>');
+  // la phrase qui explique quoi saisir et les champs restent
+  expect(n).toContain("Prénom</Text>");
+  expect(n).toContain("Nom</Text>");
+});
