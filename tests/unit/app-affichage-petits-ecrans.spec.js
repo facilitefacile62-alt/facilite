@@ -187,3 +187,17 @@ test("point 8 — page Offres : le bandeau vert ne garde que le titre « Offres 
   expect(source).toContain("numberOfLines={1}");
   expect(source).not.toContain("maxWidth: '82%'");
 });
+
+test("point 9 — Extracteur et Candidature spontanée : le bandeau vert ne garde que le titre (avant : sur-titre, phrase d'explication, « Voir tous les détails » et ses étapes)", () => {
+  const extracteur = lire("mobile/src/app/(tabs)/extracteur.tsx");
+  expect(extracteur).toContain("Scanner d&apos;Annonces &amp; Candidature Directe");
+  for (const retire of ["ASSISTANT CANDIDATURE IA", "Voir tous les détails", "Masquer les détails", "detailsOpen", "Importez une photo d&apos;affiche", "Extraction IA instantanée", "IconEtincelle", "IconHorloge", "IconChevronBas"]) expect(extracteur).not.toContain(retire);
+  // le bouton « Aide » de l'outil reste : c'est là que le texte retiré ira
+  expect(extracteur).toContain('<BoutonAideOutil outilId="extracteur_ia"');
+  const spontanee = lire("mobile/src/app/candidature-spontanee.tsx");
+  expect(spontanee).toContain("Répertoire Officiel des Entreprises");
+  for (const retire of ["CANDIDATURES SPONTANÉES", "Envoyez votre profil directement", "Retrouvez la liste complète des canaux"]) expect(spontanee).not.toContain(retire);
+  // les entrées utiles de Candidature spontanée restent
+  expect(spontanee).toContain("Voir les dépôts physiques");
+  expect(spontanee).toContain("Toutes les entreprises (");
+});

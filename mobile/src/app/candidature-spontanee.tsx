@@ -60,15 +60,9 @@ export default function CandidatureSpontaneeScreen() {
           ListHeaderComponent={
             <View className="mb-3.5">
               <LinearGradient colors={['#0d3b34', '#0f4f42']} style={{ borderRadius: 18, padding: 18 }}>
-                <Text className="text-[11px] font-bold tracking-wide text-[#6ee7c9]">
-                  CANDIDATURES SPONTANÉES
-                </Text>
-                <Text className="text-white text-[20px] font-extrabold mt-1.5 leading-6">
+                {/* Titre seul (demande du 14/11/2026) : sur-titre et phrase d'explication retirés, leur texte ira dans la page d'aide. */}
+                <Text className="text-white text-[20px] font-extrabold leading-6">
                   Répertoire Officiel des Entreprises
-                </Text>
-                <Text className="text-[13px] text-white/80 leading-5 mt-2.5">
-                  Envoyez votre profil directement aux entreprises partenaires pour de futures opportunités.
-                  Retrouvez la liste complète des canaux et contacts de recrutement direct au Sénégal.
                 </Text>
               </LinearGradient>
 

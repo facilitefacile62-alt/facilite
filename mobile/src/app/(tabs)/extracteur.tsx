@@ -8,18 +8,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import BoutonAideOutil from '@/components/BoutonAideOutil';
 import FaciliteHeader from '@/components/FaciliteHeader';
-import {
-  IconChevronBas,
-  IconChevronGauche,
-  IconDocument,
-  IconEtincelle,
-  IconHorloge,
-  IconImporter,
-  IconPhoto,
-} from '@/components/facilite-icons';
+import { IconChevronGauche, IconDocument, IconImporter, IconPhoto } from '@/components/facilite-icons';
 
 // Reproduction de design_handoff_facilite/pages/02-extracteur.html.
-// `detailsOpen` = sc-if "{{ detailsOpen }}", `extracteurStepSelect` /
+// Le bandeau vert ne garde que son titre (14/11/2026) : le sur-titre et les détails dépliables
+// (bouton d'ouverture compris) sont retirés, leur texte ira dans la page d'aide (bouton « Aide »).
+// `extracteurStepSelect` /
 // `extracteurStepImage` / `extracteurStepText` du handoff sont fusionnés en
 // un seul état `etape` (une seule vraie à la fois, plus simple à maintenir
 // que 3 booléens indépendants). L'analyse IA elle-même (scan de l'annonce)
@@ -30,7 +24,6 @@ type Etape = 'select' | 'image' | 'text';
 
 export default function ExtracteurScreen() {
   const router = useRouter();
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [etape, setEtape] = useState<Etape>('select');
   const [texteAnnonce, setTexteAnnonce] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -74,48 +67,9 @@ export default function ExtracteurScreen() {
           </View>
 
           <LinearGradient colors={['#0d3b34', '#0f4f42']} style={{ borderRadius: 18, padding: 16 }}>
-            <View className="flex-row items-center gap-2">
-              <IconEtincelle />
-              <Text className="text-[11px] font-bold tracking-wide text-[#6ee7c9]">
-                ASSISTANT CANDIDATURE IA — POSTULATION EXPRESS
-              </Text>
-            </View>
-            <Text className="text-white text-[17px] font-extrabold mt-2 leading-6">
+            <Text className="text-white text-[17px] font-extrabold leading-6">
               Scanner d&apos;Annonces &amp; Candidature Directe
             </Text>
-
-            <Pressable
-              onPress={() => setDetailsOpen((v) => !v)}
-              className="self-start flex-row items-center gap-1.5 bg-white/[0.14] rounded-full px-3.5 py-2 mt-3">
-              <IconHorloge />
-              <Text className="text-white text-[12.5px] font-semibold">
-                {detailsOpen ? 'Masquer les détails' : 'Voir tous les détails'}
-              </Text>
-              <View style={{ transform: [{ rotate: detailsOpen ? '180deg' : '0deg' }] }}>
-                <IconChevronBas />
-              </View>
-            </Pressable>
-
-            {detailsOpen && (
-              <>
-                <Text className="text-[#d8f3ea] text-[12.5px] leading-5 mt-3.5">
-                  Importez une photo d&apos;affiche ou collez le texte d&apos;une offre. L&apos;IA extrait
-                  automatiquement les coordonnées certifiées (Email, WhatsApp, Lien externe), vous présente
-                  l&apos;écran de revue avant validation et prépare votre candidature instantanée.
-                </Text>
-                <View className="gap-2 mt-3">
-                  <View className="bg-white/10 rounded-[10px] px-3 py-2.5">
-                    <Text className="text-white text-[12px] font-semibold">1  Photo ou texte brut</Text>
-                  </View>
-                  <View className="bg-white/10 rounded-[10px] px-3 py-2.5">
-                    <Text className="text-white text-[12px] font-semibold">2  Extraction IA instantanée</Text>
-                  </View>
-                  <View className="bg-white/10 rounded-[10px] px-3 py-2.5">
-                    <Text className="text-white text-[12px] font-semibold">3  Candidature directe en 1 clic</Text>
-                  </View>
-                </View>
-              </>
-            )}
           </LinearGradient>
 
           {etape === 'select' && (
