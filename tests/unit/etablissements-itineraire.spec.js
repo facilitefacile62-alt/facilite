@@ -81,7 +81,7 @@ test("application mobile : « Démarrer » à côté d'« Itinéraire » dans le
   expect(c).toContain('data-act="itineraire:');
   const a = lire("mobile/src/app/marketplace/autour.tsx");
   expect(a).toContain("id.startsWith('itineraire:') || id.startsWith('demarrer:')");
-  expect(a).toContain("calculerItineraire(position, arrivee)");
+  expect(a).toContain("demanderTrajet(position, arrivee)"); // le calcul passe par les demandes numérotées (voir guidage-croix-et-bandeau.spec.js)
   expect(a).toContain("carte?.centrer(position.latitude, position.longitude, 18)");
   expect(a).not.toMatch(/google\.com\/maps|Linking\.openURL/);
 });

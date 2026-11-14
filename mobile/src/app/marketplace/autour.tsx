@@ -16,6 +16,7 @@ import { chargerArticles, distanceLisible, prixLisible, type ArticleMarketplace,
 import { dataUriAvatarBoutique, svgAvatarBoutique } from '@/lib/avatarBoutique';
 import { SvgXml } from 'react-native-svg';
 import { useFonctionnalite } from '@/lib/featureFlags';
+import { creerDemandesNumerotees } from '@/lib/demandesNumeroteesLogique';
 import { calculerItineraire, echangerAlternative, libelleDifference, ligneDroite, type Itineraire } from '@/lib/itineraire';
 import GuidageNavigation from '@/components/GuidageNavigation';
 import { cap, distanceM, etatGuidage, extraireVirages, type EtatGuidage, type PointTrace } from '@/lib/guidage';
@@ -235,6 +236,19 @@ export default function AutourDeMoiScreen() {
 
   // Trajet de « M'y rendre » : ligne bleue de ma position à la boutique, avec distance et durée.
   const [trajet, setTrajet] = useState<Itineraire | null>(null);
+  // Chaque calcul de trajet reçoit un NUMÉRO : sa réponse n'est gardée que si c'est encore la dernière demande. La croix « Effacer le trajet » (et l'arrêt du guidage) change le numéro :
+  // un calcul encore en cours — l'itinéraire routier d'une longue distance met plusieurs secondes — ne peut plus remettre le trajet que la personne vient d'effacer.
+  const demandesTrajet = useRef(creerDemandesNumerotees());
+  const demanderTrajet = useCallback((depart: Position, arrivee: Position) => {
+    const numero = demandesTrajet.current.nouvelle();
+    calculerItineraire(depart, arrivee).then((t) => {
+      if (demandesTrajet.current.estCourante(numero)) setTrajet(t);
+    });
+  }, []);
+  const effacerTrajet = () => {
+    demandesTrajet.current.invalider();
+    setTrajet(null);
+  };
   // Guidage « Démarrer » : la carte suit la personne et dit quelle direction prendre (comme Google Maps), sans quitter l'application.
   const [guidage, setGuidage] = useState<{ nom: string; latitude: number; longitude: number } | null>(null);
   const [positionLive, setPositionLive] = useState<Position | null>(null);
@@ -264,8 +278,8 @@ export default function AutourDeMoiScreen() {
     const arrivee = { latitude: b.latitude, longitude: b.longitude };
     // La ligne droite apparaît tout de suite ; l'itinéraire routier la remplace dès qu'il est calculé.
     queueMicrotask(() => setTrajet(ligneDroite(position, arrivee)));
-    calculerItineraire(position, arrivee).then(setTrajet);
-  }, [routeParam, boutiqueParam, position, boutiques]);
+    demanderTrajet(position, arrivee);
+  }, [routeParam, boutiqueParam, position, boutiques, demanderTrajet]);
 
   // Un appui sélectionne la boutique et ouvre l'aperçu fixe ; un second appui
   // sur la même boutique dans les 320 ms (pastille de la carte, carrousel ou
@@ -324,7 +338,7 @@ export default function AutourDeMoiScreen() {
         }
         const arrivee = { latitude: b.latitude, longitude: b.longitude };
         setTrajet(ligneDroite(position, arrivee));
-        calculerItineraire(position, arrivee).then(setTrajet);
+        demanderTrajet(position, arrivee);
         carte?.memoriserVue();
         // « Itinéraire » : la carte se recentre sur la boutique visée (zoom 16 au moins). « Démarrer » : le guidage commence, la carte suit la personne.
         if (demarrer) {
@@ -342,7 +356,7 @@ export default function AutourDeMoiScreen() {
         }
         const arrivee = { latitude: b.latitude, longitude: b.longitude };
         setTrajet(ligneDroite(position, arrivee));
-        calculerItineraire(position, arrivee).then(setTrajet);
+        demanderTrajet(position, arrivee);
         // La bulle est fermée : tout le trajet reste visible entre la barre de recherche et le carrousel du bas.
         setSelection(null);
         return;
@@ -357,7 +371,7 @@ export default function AutourDeMoiScreen() {
         const arrivee = { latitude: b.latitude, longitude: b.longitude };
         carte?.memoriserVue();
         setTrajet(ligneDroite(position, arrivee));
-        calculerItineraire(position, arrivee).then(setTrajet);
+        demanderTrajet(position, arrivee);
         setSelection(null);
         setGuidage({ nom: b.nom, latitude: b.latitude, longitude: b.longitude });
         carte?.centrer(position.latitude, position.longitude, 18);
@@ -378,7 +392,7 @@ export default function AutourDeMoiScreen() {
       }
       toucherBoutique(id);
     },
-    [choisirBoutique, toucherBoutique, router, selection, boutiques, position, activer, carte]
+    [choisirBoutique, toucherBoutique, router, selection, boutiques, position, activer, carte, demanderTrajet]
   );
 
   // Guidage : suit la position réelle (GPS), recentre la carte sur la personne et recalcule le trajet si elle s'en écarte.
@@ -439,9 +453,9 @@ export default function AutourDeMoiScreen() {
     carte?.vehicule(pl.latitude, pl.longitude, nordHaut ? capVehicule.current : 0);
     if (consigne?.horsTrace && Date.now() - dernierRecalcul.current > 15000) {
       dernierRecalcul.current = Date.now();
-      calculerItineraire(pl, { latitude: guidage.latitude, longitude: guidage.longitude }).then(setTrajet);
+      demanderTrajet(pl, { latitude: guidage.latitude, longitude: guidage.longitude });
     }
-  }, [guidage, positionLive, position, consigne?.horsTrace, carte, nordHaut, suivi, vue3d]);
+  }, [guidage, positionLive, position, consigne?.horsTrace, carte, nordHaut, suivi, vue3d, demanderTrajet]);
   // Durée restante : la durée du trajet au prorata de la distance restante (à défaut, 5 km/h à pied, 30 km/h en voiture).
   const minutesRestantes = useMemo(() => {
     if (!consigne || !trajet) return null;
@@ -456,7 +470,7 @@ export default function AutourDeMoiScreen() {
     capGps.current = null;
     dernierePosition.current = null;
     setGuidage(null);
-    setTrajet(null);
+    effacerTrajet();
     carte?.restaurerVue();
   };
 
@@ -741,7 +755,7 @@ export default function AutourDeMoiScreen() {
               {trajet.approximatif ? 'À vol d’oiseau · ' : ''}
               {trajet.distanceKm.toLocaleString('fr-FR')} km{trajet.dureeMin != null ? ` · ${trajet.dureeMin} min` : ''}
             </Text>
-            <Pressable onPress={() => { setTrajet(null); setRouteFermee(boutiqueParam ?? null); }} accessibilityLabel="Effacer le trajet" hitSlop={8} className="items-center justify-center rounded-full" style={{ width: 28, height: 28, backgroundColor: '#EFEDE7' }}>
+            <Pressable onPress={() => { effacerTrajet(); setRouteFermee(boutiqueParam ?? null); }} accessibilityLabel="Effacer le trajet" hitSlop={8} className="items-center justify-center rounded-full" style={{ width: 28, height: 28, backgroundColor: '#EFEDE7' }}>
               <Ionicons name="close" size={15} color="#1A1A1A" />
             </Pressable>
           </View>
