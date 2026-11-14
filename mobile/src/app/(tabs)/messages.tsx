@@ -133,7 +133,7 @@ export default function MessagesScreen() {
           </View>
         </View>
 
-        <View className="flex-row gap-2 px-4 pb-3.5">
+        <View className="flex-row flex-wrap gap-2 px-4 pb-3.5">
           {PUCES.map((puce) => (
             <Pressable
               key={puce.id}

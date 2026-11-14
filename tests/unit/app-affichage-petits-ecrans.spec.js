@@ -50,3 +50,9 @@ test("point 1 — les deux barres du bas (Facilité et Locaux) : une ligne, tail
   expect(lire("mobile/src/components/FaciliteBottomBar.tsx")).toContain("tailleLibelleOnglet(largeurEcran, entreesVisibles.length)");
   expect(lire("mobile/src/components/MarketplaceBottomBar.tsx")).toContain("tailleLibelleOnglet(largeurEcran, ENTREES.length)");
 });
+
+test("point 2 — Messages : les pastilles de filtre passent à la ligne au lieu d'être coupées à droite (avant : « Support » et « Stages » perdus jusqu'à 414 px de large)", () => {
+  const m = lire("mobile/src/app/(tabs)/messages.tsx");
+  expect(m).toContain('<View className="flex-row flex-wrap gap-2 px-4 pb-3.5">\n          {PUCES.map((puce) => (');
+  expect(m).not.toContain('<View className="flex-row gap-2 px-4 pb-3.5">');
+});
