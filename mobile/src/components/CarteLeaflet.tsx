@@ -507,8 +507,11 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     majBords();
   };
   // decalage : fraction de la hauteur dont le point est remonté à l'écran (laisse la place d'un aperçu en bas).
-  window.centrer = function (lat, lng, z, decalage) {
-    carte.setView([lat, lng], z || carte.getZoom(), { animate: false });
+  window.centrer = function (lat, lng, z, decalage, sansDezoom) {
+    // sansDezoom : le zoom demandé est un MINIMUM. Un appui sur une boutique zoome de loin vers près, mais ne ramène JAMAIS la carte en arrière (demande du 14/11/2026 : « quand je zoome, ça
+    // revient » ; un dézoom réorganisait toutes les bulles).
+    var cible = z ? (sansDezoom ? Math.max(z, carte.getZoom()) : z) : carte.getZoom();
+    carte.setView([lat, lng], cible, { animate: false });
     if (decalage) carte.panBy([0, Math.round(carte.getSize().y * decalage)], { animate: false });
   };
   // Vue d'avant le zoom sur une boutique : la croix « ✕ » y ramène la carte (dézoom), comme sur Google Maps.
@@ -558,6 +561,12 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // Bulles fermées PAR LA CROIX, une à une (demande du 14/11/2026 : « la croix ne concerne que sa bulle »). Une bulle fermée reste fermée quand la carte se réorganise (zoom) ; elle revient
   // quand on touche l'épingle de sa boutique, ou quand le Carrousel est éteint puis rallumé.
   var bullesFermees = {};
+  // L'application est prévenue du NOMBRE de boutiques dont la bulle est fermée (touche « Rouvrir » : blanche s'il y en a, sombre sinon ; un appui les rouvre toutes).
+  var nbFermeesEnvoye = 0;   // rien n'est envoyé tant que le nombre reste à 0 (les autres écrans qui utilisent cette carte ne reçoivent jamais ce message)
+  function signalerFermees(forcer) {
+    var n = (donneesPopups || []).filter(function (d) { return bullesFermees[d.cle]; }).length;
+    if (forcer || n !== nbFermeesEnvoye) { nbFermeesEnvoye = n; envoyer('fermees:' + n); }
+  }
   // Association de DERNIER RECOURS seulement entre boutiques encore EN GRAPPE sur la carte (demande du 14/11/2026 : « à un moment où elles se sont détachées du point, leur carrousel
   // devrait être visible ») : de loin (zoom < ZOOM_FIN_GRAPPES), la règle des 100 m ; de près, une fois les boutiques détachées, seulement si leurs épingles sont quasi confondues (moins de
   // 10 px, même emplacement). Sinon chaque boutique garde SON carrousel, même s'il en recouvre un autre : un appui l'amène au premier plan.
@@ -572,6 +581,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     p.__cles.forEach(function (k) { bullesFermees[k] = true; });
     carte.removeLayer(p);
     popupsOuverts = popupsOuverts.filter(function (x) { return x !== p; });
+    signalerFermees();
   }
   function metres(a, b) {
     var R = 6371000, rad = Math.PI / 180;
@@ -582,9 +592,40 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // Premier plan : la bulle touchée passe devant les autres (z-index croissant).
   var zBulle = 1000;
   function amenerAuDessus(p) { var el = p && p.getElement(); if (el) el.style.zIndex = String(++zBulle); }
+  // Rouvre SEULEMENT la bulle d'une boutique fermée par sa croix (demande du 14/11/2026 : « si je clique sur son icône, ça montre son carrousel, sans fermer les autres ») : les autres bulles ne
+  // sont ni recréées, ni regroupées, ni déplacées. La bulle rouverte passe au premier plan ; si elle en recouvre une autre d'au moins 10 % et que sa boutique est plus basse, elle s'ouvre vers le bas.
+  function rouvrirBulle(cle) {
+    var d = (donneesPopups || []).filter(function (x) { return x.cle === cle; })[0];
+    if (!d || !bullesFermees[cle]) return;
+    delete bullesFermees[cle];
+    delete dessous[cle];
+    var p = poserBulle([d]);
+    amenerAuDessus(p);
+    signalerFermees();
+    setTimeout(function () {
+      var w = p.getElement() && p.getElement().querySelector('.leaflet-popup-content-wrapper');
+      if (!w || !carte.hasLayer(p)) return;
+      var r = w.getBoundingClientRect(), yMa = carte.latLngToContainerPoint([d.lat, d.lng]).y, gene = false;
+      popupsOuverts.forEach(function (q) {
+        if (q === p) return;
+        var wq = q.getElement() && q.getElement().querySelector('.leaflet-popup-content-wrapper');
+        if (!wq) return;
+        var s = wq.getBoundingClientRect();
+        var lw = Math.min(r.right, s.right) - Math.max(r.left, s.left), lh = Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top);
+        if (lw <= 0 || lh <= 0 || (lw * lh) / Math.min(r.width * r.height, s.width * s.height) < 0.1) return;
+        var dq = (donneesPopups || []).filter(function (x) { return x.cle === q.__cles[0]; })[0];
+        if (dq && yMa >= carte.latLngToContainerPoint([dq.lat, dq.lng]).y) gene = true;
+      });
+      if (!gene) return;
+      dessous[cle] = true;
+      carte.removeLayer(p);
+      popupsOuverts = popupsOuverts.filter(function (x) { return x !== p; });
+      amenerAuDessus(poserBulle([d]));
+    }, 300);
+  }
   function amenerBoutique(cle) {
-    // Bulle fermée par sa croix : toucher l'épingle de sa boutique la rouvre (les autres restent comme elles sont, sauf réorganisation due au zoom).
-    if (bullesFermees[cle]) { delete bullesFermees[cle]; zoomFusion = null; if (donneesPopups) fusionnerPopups(); return; }
+    // Bulle fermée par sa croix : toucher l'épingle de sa boutique la rouvre, elle seule (les autres bulles ne bougent pas).
+    if (bullesFermees[cle]) { rouvrirBulle(cle); return; }
     popupsOuverts.forEach(function (p) { if (p.__cles.indexOf(cle) >= 0) amenerAuDessus(p); });
   }
   function fermerPopups() {
@@ -687,44 +728,47 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     }
     return el;
   }
+  // Pose la bulle d'UN groupe de boutiques (une seule boutique, le plus souvent) et la renvoie.
+  function poserBulle(membres) {
+    var chef = membres[0];
+    var sp = chef.cle ? spread[chef.cle] : null;
+    // La pointe de la bulle se pose juste au-dessus du rond le plus haut du groupe (6 px d'air) : un rond isolé a son centre à TAILLE/2 + 5 px au-dessus de sa position ; un rond de
+    // couronne, à son décalage (spread). Avant, un décalage fixe de 74 px laissait un grand vide entre la bulle et la boutique.
+    var hautRond = 0;
+    membres.forEach(function (m) {
+      var sm = m.cle ? spread[m.cle] : null;
+      hautRond = Math.min(hautRond, sm ? sm.dy : -(TAILLE / 2 + 5));
+    });
+    // Bulle vers le BAS : seulement si TOUTES les boutiques du groupe sont marquées « dessous » (un groupe mélangé, après une association, redevient une bulle vers le haut).
+    var bas = membres.every(function (m) { return dessous[m.cle]; });
+    if (!bas) membres.forEach(function (m) { delete dessous[m.cle]; });
+    var dxBulle = (chef.dx || 0) + (sp ? sp.dx : 0);
+    var basRond = 0;
+    membres.forEach(function (m) { var sm = m.cle ? spread[m.cle] : null; if (sm && sm.dy > basRond) basRond = sm.dy; });
+    var p = L.popup({ closeButton: false, autoPan: false, closeOnClick: false, autoClose: false, className: 'popup-boutique popup-carrousel' + (bas ? ' popup-bas' : ''), offset: bas ? L.point(dxBulle, basRond + 45 + 240) : L.point(dxBulle, hautRond - TAILLE / 2 - 6), minWidth: 190, maxWidth: 190 })
+      .setLatLng([chef.lat, chef.lng]).setContent(contenuCarrousel(membres));
+    p.__cles = membres.map(function (m) { return m.cle; });
+    p.addTo(carte);
+    popupsOuverts.push(p);
+    var contenant = p.getElement();
+    if (contenant) ['pointerdown', 'touchstart', 'mousedown'].forEach(function (ev) { contenant.addEventListener(ev, function () { amenerAuDessus(p); }, true); });
+    if (bas) {
+      // La pointe (en haut, tournée vers la boutique) se pose 6 px sous la pointe de l'épingle : décalage = 6 + 19 (pointe) + hauteur de la bulle + 20 (marge de la pointe).
+      var poserBas = function () {
+        var el = p.getElement(), w = el && el.querySelector('.leaflet-popup-content-wrapper');
+        if (!w || !carte.hasLayer(p)) return;
+        p.options.offset = L.point(dxBulle, basRond + 45 + w.offsetHeight);
+        if (p._updatePosition) p._updatePosition();
+      };
+      setTimeout(poserBas, 30); setTimeout(poserBas, 120); setTimeout(poserBas, 450);
+    }
+    var contenu = p.getContent();
+    if (contenu && contenu.__placerIcones) { setTimeout(contenu.__placerIcones, 80); setTimeout(contenu.__placerIcones, 450); }
+    return p;
+  }
   function afficherGroupes() {
     fermerPopups();
-    groupesPopups().forEach(function (membres) {
-      var chef = membres[0];
-      var sp = chef.cle ? spread[chef.cle] : null;
-      // La pointe de la bulle se pose juste au-dessus du rond le plus haut du groupe (6 px d'air) : un rond isolé a son centre à TAILLE/2 + 5 px au-dessus de sa position ; un rond de
-      // couronne, à son décalage (spread). Avant, un décalage fixe de 74 px laissait un grand vide entre la bulle et la boutique.
-      var hautRond = 0;
-      membres.forEach(function (m) {
-        var sm = m.cle ? spread[m.cle] : null;
-        hautRond = Math.min(hautRond, sm ? sm.dy : -(TAILLE / 2 + 5));
-      });
-      // Bulle vers le BAS : seulement si TOUTES les boutiques du groupe sont marquées « dessous » (un groupe mélangé, après une association, redevient une bulle vers le haut).
-      var bas = membres.every(function (m) { return dessous[m.cle]; });
-      if (!bas) membres.forEach(function (m) { delete dessous[m.cle]; });
-      var dxBulle = (chef.dx || 0) + (sp ? sp.dx : 0);
-      var basRond = 0;
-      membres.forEach(function (m) { var sm = m.cle ? spread[m.cle] : null; if (sm && sm.dy > basRond) basRond = sm.dy; });
-      var p = L.popup({ closeButton: false, autoPan: false, closeOnClick: false, autoClose: false, className: 'popup-boutique popup-carrousel' + (bas ? ' popup-bas' : ''), offset: bas ? L.point(dxBulle, basRond + 45 + 240) : L.point(dxBulle, hautRond - TAILLE / 2 - 6), minWidth: 190, maxWidth: 190 })
-        .setLatLng([chef.lat, chef.lng]).setContent(contenuCarrousel(membres));
-      p.__cles = membres.map(function (m) { return m.cle; });
-      p.addTo(carte);
-      popupsOuverts.push(p);
-      var contenant = p.getElement();
-      if (contenant) ['pointerdown', 'touchstart', 'mousedown'].forEach(function (ev) { contenant.addEventListener(ev, function () { amenerAuDessus(p); }, true); });
-      if (bas) {
-        // La pointe (en haut, tournée vers la boutique) se pose 6 px sous la pointe de l'épingle : décalage = 6 + 19 (pointe) + hauteur de la bulle + 20 (marge de la pointe).
-        var poserBas = function () {
-          var el = p.getElement(), w = el && el.querySelector('.leaflet-popup-content-wrapper');
-          if (!w || !carte.hasLayer(p)) return;
-          p.options.offset = L.point(dxBulle, basRond + 45 + w.offsetHeight);
-          if (p._updatePosition) p._updatePosition();
-        };
-        setTimeout(poserBas, 30); setTimeout(poserBas, 120); setTimeout(poserBas, 450);
-      }
-      var contenu = p.getContent();
-      if (contenu && contenu.__placerIcones) { setTimeout(contenu.__placerIcones, 80); setTimeout(contenu.__placerIcones, 450); }
-    });
+    groupesPopups().forEach(poserBulle);
   }
   function fusionnerPopups() {
     if (!donneesPopups) return;
@@ -775,7 +819,17 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     zoomFusion = null;
     pairesFusion = [];
     dessous = {};
+    signalerFermees(!!donneesPopups);   // nouvelle liste de bulles (ou page rechargée) : l'application est remise à jour, même à 0
     if (donneesPopups) fusionnerPopups();
+  };
+  // Pour l'application : montrer la bulle d'une boutique (rouverte si elle était fermée, sinon amenée au premier plan) ; « Rouvrir » remet d'un coup toutes les bulles fermées.
+  window.montrerBulle = function (cle) { amenerBoutique(cle); };
+  window.rouvrirBulles = function () {
+    if (!donneesPopups || !Object.keys(bullesFermees).length) return;
+    bullesFermees = {};
+    zoomFusion = null;
+    fusionnerPopups();
+    signalerFermees();
   };
   carte.on('zoomend', function () { if (donneesPopups) fusionnerPopups(); });
   var trace = null;
@@ -927,7 +981,12 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
 }
 
 export type CommandesCarte = {
-  centrer: (lat: number, lng: number, zoom?: number, decalage?: number) => void;
+  /** sansDezoom : le zoom demandé est un minimum (la carte ne recule jamais). */
+  centrer: (lat: number, lng: number, zoom?: number, decalage?: number, sansDezoom?: boolean) => void;
+  /** Montre la bulle d'une boutique (rouverte si elle était fermée, sinon au premier plan), sans toucher aux autres. */
+  montrerBulle: (id: string) => void;
+  /** Rouvre toutes les bulles fermées par leur croix. */
+  rouvrirBulles: () => void;
   zoomer: (delta: number) => void;
   /** Retient la vue actuelle avant un zoom sur une boutique (sans effet si une vue est déjà retenue). */
   memoriserVue: () => void;
@@ -1052,7 +1111,9 @@ export default function CarteLeaflet({
 
   useEffect(() => {
     commandes?.({
-      centrer: (lat, lng, z, decalage) => executer(`window.centrer && window.centrer(${lat}, ${lng}, ${z ?? 'null'}, ${decalage ?? 'null'})`),
+      centrer: (lat, lng, z, decalage, sansDezoom) => executer(`window.centrer && window.centrer(${lat}, ${lng}, ${z ?? 'null'}, ${decalage ?? 'null'}, ${sansDezoom ? 'true' : 'false'})`),
+      montrerBulle: (id) => executer(`window.montrerBulle && window.montrerBulle(${JSON.stringify(id)})`),
+      rouvrirBulles: () => executer('window.rouvrirBulles && window.rouvrirBulles()'),
       zoomer: (delta) => executer(`window.zoom && window.zoom(${delta})`),
       memoriserVue: () => executer('window.memoriserVue && window.memoriserVue()'),
       restaurerVue: () => executer('window.restaurerVue && window.restaurerVue()'),

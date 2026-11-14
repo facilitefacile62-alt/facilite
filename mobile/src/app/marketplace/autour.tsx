@@ -79,6 +79,8 @@ export default function AutourDeMoiScreen() {
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
   const [selection, setSelection] = useState<string | null>(null);
+  // Nombre de boutiques dont la bulle (carrousel) a été fermée par sa croix : annoncé par la carte ; la touche « Rouvrir » est blanche s'il y en a, sombre sinon.
+  const [fermees, setFermees] = useState(0);
   // Commandes impératives de la carte (recentrer, zoom) : en état plutôt qu'en
   // ref, pour pouvoir les lire dans les gestionnaires posés pendant le rendu.
   const [carte, setCarte] = useState<CommandesCarte | null>(null);
@@ -217,8 +219,11 @@ export default function AutourDeMoiScreen() {
       carte?.memoriserVue();
       setSelection(id);
       const b = boutiques?.find((x) => x.id === id);
-      // Remonte la boutique à l'écran : l'aperçu de ses articles occupe le bas et la cacherait.
-      if (b) carte?.centrer(b.latitude, b.longitude, zoom, -0.07);
+      // Sa bulle (carrousel) est montrée, rouverte si elle avait été fermée, SANS toucher aux autres bulles (demande du 14/11/2026).
+      carte?.montrerBulle(id);
+      // Remonte la boutique à l'écran : l'aperçu de ses articles occupe le bas et la cacherait. Le zoom demandé est un MINIMUM : un appui ne ramène jamais la carte en arrière
+      // (le dézoom réorganisait toutes les bulles : « quand je zoome, ça revient »).
+      if (b) carte?.centrer(b.latitude, b.longitude, zoom, -0.07, true);
     },
     [boutiques, carte]
   );
@@ -317,6 +322,11 @@ export default function AutourDeMoiScreen() {
       if (id === 'fermer') {
         setSelection(null);
         carte?.restaurerVue(); // la croix ramène la carte où elle était avant le zoom
+        return;
+      }
+      if (id.startsWith('fermees:')) {
+        // La carte annonce combien de bulles ont été fermées par leur croix (touche « Rouvrir »).
+        setFermees(Number(id.slice(8)) || 0);
         return;
       }
       if (id === 'fermer-carrousel') {
@@ -575,6 +585,9 @@ export default function AutourDeMoiScreen() {
     }));
   }, [carrousel, visibles, articlesToutes, avatars]);
 
+  // Bulles fermées : sans Carrousel il n'y a plus de bulles, donc plus rien à rouvrir.
+  const nbFermees = carrousel ? fermees : 0;
+
   // Une recherche affiche tout de suite le carrousel des boutiques trouvées (moins de clics).
   const lancerRecherche = () => {
     setRecherche(saisie);
@@ -695,6 +708,19 @@ export default function AutourDeMoiScreen() {
             style={{ height: 38, paddingHorizontal: 14, backgroundColor: carrousel ? '#fff' : 'rgba(20,24,33,0.92)', borderWidth: carrousel ? 0 : 1, borderColor: 'rgba(75,85,99,0.8)' }}>
             <Ionicons name="images" size={15} color="#EC4899" />
             <Text className="text-[12.5px] font-black" style={{ color: carrousel ? '#1A1A1A' : '#fff' }}>Carrousel</Text>
+          </Pressable>
+          {/* « Rouvrir » : blanche quand au moins un carrousel a été fermé par sa croix (un appui les rouvre tous), sombre sinon — comme la touche Carrousel (blanc = actif, sombre = inactif). */}
+          <Pressable
+            onPress={() => {
+              if (nbFermees > 0) carte?.rouvrirBulles();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Rouvrir les carrousels fermés"
+            accessibilityState={{ selected: nbFermees > 0, disabled: nbFermees === 0 }}
+            className="flex-row items-center gap-1.5 rounded-full"
+            style={{ height: 38, paddingHorizontal: 14, backgroundColor: nbFermees > 0 ? '#fff' : 'rgba(20,24,33,0.92)', borderWidth: nbFermees > 0 ? 0 : 1, borderColor: 'rgba(75,85,99,0.8)' }}>
+            <Ionicons name="arrow-undo" size={15} color="#10B981" />
+            <Text className="text-[12.5px] font-black" style={{ color: nbFermees > 0 ? '#1A1A1A' : '#fff' }}>{nbFermees > 0 ? `Rouvrir (${nbFermees})` : 'Rouvrir'}</Text>
           </Pressable>
           {livreurOuvert ? (
             <Pressable

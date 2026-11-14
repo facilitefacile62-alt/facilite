@@ -32,7 +32,7 @@ test("une bulle fermée reste fermée quand la carte se réorganise ; elle revie
   // les boutiques fermées sortent du calcul des groupes
   expect(c).toContain("var liste = (donneesPopups || []).filter(function (d) { return !bullesFermees[d.cle]; });");
   // toucher l'épingle la rouvre (nouvelle disposition)
-  expect(c).toContain("if (bullesFermees[cle]) { delete bullesFermees[cle]; zoomFusion = null; if (donneesPopups) fusionnerPopups(); return; }");
+  expect(c).toContain("if (bullesFermees[cle]) { rouvrirBulle(cle); return; }");
   // Carrousel éteint (liste vide) : la mémoire des bulles fermées est effacée
   expect(c).toContain("if (!liste || !liste.length) bullesFermees = {};");
 });

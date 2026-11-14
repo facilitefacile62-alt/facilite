@@ -36,7 +36,8 @@ test("deux bulles qui se recouvrent : celle de la boutique la plus basse s'ouvre
   expect(c).toContain("if ((nouvelles.length || separees) && tour < 10) {");
   // remises à zéro : nouvelles données et changement de zoom
   expect(c).toContain("    pairesFusion = [];\n    dessous = {};\n    var tour = 0;");
-  expect(c).toContain("    zoomFusion = null;\n    pairesFusion = [];\n    dessous = {};\n    if (donneesPopups) fusionnerPopups();");
+  expect(c).toContain("    zoomFusion = null;\n    pairesFusion = [];\n    dessous = {};\n    signalerFermees(!!donneesPopups);");
+  expect(c).toContain("    if (donneesPopups) fusionnerPopups();\n  };");
 });
 
 test("bulle vers le bas : pointe en haut tournée vers la boutique, posée 6 px sous la pointe de l'épingle", () => {
