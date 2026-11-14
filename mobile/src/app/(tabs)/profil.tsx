@@ -8,7 +8,6 @@ import ApercuDocument from '@/components/ApercuDocument';
 import AvatarProfil from '@/components/AvatarProfil';
 import CatalogueCv from '@/components/CatalogueCv';
 import CatalogueModelesDocuments from '@/components/CatalogueModelesDocuments';
-import EnteteProfil from '@/components/EnteteProfil';
 import FaciliteHeader from '@/components/FaciliteHeader';
 import { useImportDocument } from '@/components/FeuilleImportDocument';
 import FeuillePhotoProfil from '@/components/FeuillePhotoProfil';
@@ -23,10 +22,8 @@ import {
   urlDocument,
   type DocumentProfil,
 } from '@/lib/documents';
-import { useEcranCompact } from '@/lib/ecranCompact';
 import { useFonctionnalites } from '@/lib/featureFlags';
 import { marquerLivraisonsLues } from '@/lib/notifications';
-import { changerPhotoCouverture, retirerPhotoCouverture } from '@/lib/photoProfil';
 import { OUTILS } from '@/lib/outils';
 import { invaliderCompteurs } from '@/lib/useCompteursNonLus';
 import { chargerMesBoutiques, type MaBoutique } from '@/lib/vendeur';
@@ -150,33 +147,6 @@ export default function ProfilScreen() {
   const [feuillePhoto, setFeuillePhoto] = useState(false);
   const changerPhoto = () => setFeuillePhoto(true);
 
-  // Photo de couverture : un toucher ouvre le choix (choisir / retirer). Même stockage que le site : bucket privé `covers`, fichier `{user_id}/cover.jpg`, `profiles.cover_url`.
-  const compact = useEcranCompact();
-  const [couvertureEnCours, setCouvertureEnCours] = useState(false);
-  const executerCouverture = async (action: (id: string) => Promise<unknown>) => {
-    if (!userId || couvertureEnCours) return;
-    setCouvertureEnCours(true);
-    try {
-      const resultat = await action(userId);
-      if (resultat !== false) await refreshProfile(); // false = la personne a annulé dans la galerie
-    } catch (e) {
-      Alert.alert('Photo de couverture', e instanceof Error ? e.message : 'Action impossible pour le moment.');
-    } finally {
-      setCouvertureEnCours(false);
-    }
-  };
-  const ouvrirChoixCouverture = () => {
-    if (!profile?.cover_url) {
-      executerCouverture(changerPhotoCouverture);
-      return;
-    }
-    Alert.alert('Photo de couverture', undefined, [
-      { text: 'Choisir une autre photo', onPress: () => executerCouverture(changerPhotoCouverture) },
-      { text: 'Retirer la couverture', style: 'destructive', onPress: () => executerCouverture(retirerPhotoCouverture) },
-      { text: 'Annuler', style: 'cancel' },
-    ]);
-  };
-
   const nomAffiche = boutique?.nom || profile?.full_name || 'Mon profil';
   // Sous le nom : la description de la boutique, sinon le titre professionnel ou la bio
   // du profil (maquette 44) — jamais l'adresse e-mail du compte.
@@ -206,20 +176,42 @@ export default function ProfilScreen() {
               </Pressable>
             </View>
           ) : null}
-          {/* En-tête de profil façon réseau social : couverture pleine largeur qui s'estompe, nom en gros en bas à gauche, photo de profil en rond à droite, Modifier infos */}
-          <EnteteProfil
-            couverture={profile?.cover_url}
-            nom={nomAffiche}
-            sousTitre={sousTitre}
-            avatar={<AvatarProfil valeur={profile?.avatar_url} nom={String(profile?.full_name ?? '')} taille={compact ? 72 : 88} fond="#E8E4DA" />}
-            iconeNom={<Ionicons name="storefront" size={16} color="#B45309" />}
-            libelleModifier={t('Modifier infos')}
-            enCours={couvertureEnCours}
-            compact={compact}
-            onCouverture={ouvrirChoixCouverture}
-            onPhoto={changerPhoto}
-            onModifier={() => router.push('/mon-profil/a-propos')}
-          />
+          {/* En-tête de profil : photo + « + », nom de la boutique, Modifier infos */}
+          <View className="px-4 pt-4">
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                onPress={changerPhoto}
+                accessibilityLabel="Photo de profil"
+                className="w-[72px] h-[72px] rounded-full bg-[#E8E4DA] items-center justify-center">
+                <AvatarProfil valeur={profile?.avatar_url} nom={String(profile?.full_name ?? '')} taille={72} fond="#E8E4DA" />
+                <View
+                  className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full items-center justify-center border-2 border-[#F2F0EA]"
+                  style={{ backgroundColor: VERT }}>
+                  <Ionicons name="add" size={14} color="#fff" />
+                </View>
+              </Pressable>
+
+              <View className="flex-1 min-w-0">
+                <View className="flex-row items-center gap-1.5">
+                  <Ionicons name="storefront" size={15} color="#B45309" />
+                  <Text className="text-[16px] font-black text-[#1A1A1A] flex-1" numberOfLines={1}>
+                    {nomAffiche}
+                  </Text>
+                </View>
+                <Text className="text-[12px] text-black/50 mt-1" numberOfLines={2}>
+                  {sousTitre}
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() => router.push('/mon-profil/a-propos')}
+                className="flex-row items-center gap-1.5 bg-white rounded-xl px-3 py-2.5"
+                style={{ borderWidth: 1, borderColor: BORDURE }}>
+                <Ionicons name="pencil" size={13} color="#1A1A1A" />
+                <Text className="text-[12px] font-bold text-[#1A1A1A]">{t('Modifier infos')}</Text>
+              </Pressable>
+            </View>
+          </View>
 
           {/* Onglets Documents / Fonctionnalités / Achat de CV (jamais « Publications »). « Achat de CV » est masqué sur iOS (biens numériques,
               règle Apple 3.1.1) : il ne reste alors que les deux premiers, comme avant. Les trois tiennent dans la largeur (marges 8 px, espace
