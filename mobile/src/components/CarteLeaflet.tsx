@@ -192,6 +192,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // boutiques et leurs regroupements disparaissent jusqu'à ce que la fixation soit levée.
   var focusId = null;
   var spread = {};
+  var ZOOM_FIN_GRAPPES = 17;   // à ce zoom et au-delà, les boutiques se détachent de leur grappe (voir plus bas)
   var TAILLE = 28, LARGEUR_ETIQ = 112;   // petit rond de taille FIXE (px) ; largeur maximale d'un nom
   var enCluster = {};   // id -> true quand la boutique fait partie d'une grappe (rond sans pointe)
   var piles = {};   // id de la boutique du dessus -> boutiques empilees avec elle (zoom faible)
@@ -295,7 +296,10 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     // Des boutiques qui se recouvrent À L'ÉCRAN forment une grappe en couronne (comme sur l'image de référence) : jamais de pin caché
     // derrière un autre. En vue très éloignée (zoom < 12) rien ne bouge : un pixel y représente trop de mètres.
     var grappesActives = carte.getZoom() >= 12;
-    var proche = function (u, v) { return grappesActives && Math.hypot(u.x - v.x, u.y - v.y) < D + 6; };
+    // DE PRÈS (zoom 17 et plus, demande du 14/11/2026 : « quand je zoome de plus près, ça doit se détacher de leur point ») : les boutiques ne restent plus serrées en couronne ; chacune
+    // reprend SA place exacte sur la carte. Seules des boutiques quasi confondues (moins de 10 px l'une de l'autre, même emplacement) restent en couronne pour qu'aucune ne soit cachée.
+    var seuilGrappe = carte.getZoom() >= ZOOM_FIN_GRAPPES ? 10 : D + 6;
+    var proche = function (u, v) { return grappesActives && Math.hypot(u.x - v.x, u.y - v.y) < seuilGrappe; };
     var aPlacer = libres.filter(function (m) { return m.avatar && !m.compteur && !m.avatar.moi; })
       .map(function (m) { return { m: m, p: carte.latLngToContainerPoint([m.lat, m.lng]) }; })
       .sort(function (u, v) { return String(u.m.id) < String(v.m.id) ? -1 : 1; });

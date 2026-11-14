@@ -1,7 +1,7 @@
 import { contientTousLesMots } from '@/lib/texte';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Location from 'expo-location';
@@ -512,6 +512,13 @@ export default function AutourDeMoiScreen() {
 
   // Touche « Carrousel » : la bulle de toutes les boutiques affichées reste ouverte (une bulle par boutique ; deux bulles qui se recouvrent partent l'une vers le haut, l'autre vers le bas, dans la carte).
   const [carrousel, setCarrousel] = useState(true); // Carrousel activé par défaut : les bulles des boutiques sont visibles dès l'entrée dans la carte
+  // Toujours activé PAR DÉFAUT (demande du 14/11/2026) : la croix d'une bulle ou le guidage l'éteignent, mais à chaque retour sur la carte (l'écran reste monté sous les onglets) il est de nouveau
+  // activé ; pendant un guidage il reste éteint (les bulles gêneraient le trajet).
+  useFocusEffect(
+    useCallback(() => {
+      if (!guidage) setCarrousel(true);
+    }, [guidage])
+  );
   // Pendant le guidage, les bulles des boutiques (carrousel) sont retirées de la carte ; elles reviennent à l'arrêt.
   const carrouselAvantGuidage = useRef<boolean | null>(null);
   useEffect(() => {
