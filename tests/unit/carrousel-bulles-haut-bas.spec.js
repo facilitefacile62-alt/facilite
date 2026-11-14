@@ -17,9 +17,9 @@ const carte = () => lire("mobile/src/components/CarteLeaflet.tsx");
 
 test("plus de regroupement à 100 m : une bulle par boutique", () => {
   const c = carte();
+  // l'ancien regroupement AUTOMATIQUE à 100 m (dans groupesPopups) est retiré ; la distance ne sert plus qu'à autoriser l'association de dernier recours (voir plus bas)
   expect(c).not.toContain("metres(liste[i], liste[j]) <= 100");
-  expect(c).not.toContain("function metres(");
-  expect(c).toContain("UNE bulle par boutique (plus de fusion à 100 m)");
+  expect(c).toContain("UNE bulle par boutique (association seulement entre boutiques à 100 m ou moins, en dernier recours)");
   // le regroupement ne subsiste qu'en dernier recours : les paires mesurées en contact après séparation
   expect(c).toContain("pairesFusion.forEach(function (pr) {");
   expect(c).toContain("dernier recours, on les associe");
@@ -32,7 +32,7 @@ test("deux bulles qui se recouvrent : celle de la boutique la plus basse s'ouvre
   expect(c).toContain("basse.__cles.forEach(function (k) { dessous[k] = true; });");
   // seulement si les DEUX sont encore vers le haut ; sinon (déjà séparées, ou deux bulles basses) : association de dernier recours
   expect(c).toContain("if (!versLeBas(pa) && !versLeBas(pb)) {");
-  expect(c).toContain("else nouvelles.push([pa.__cles[0], pb.__cles[0]]);");
+  expect(c).toContain("if (da && db && metres(da, db) <= DISTANCE_ASSOCIATION_M) nouvelles.push([pa.__cles[0], pb.__cles[0]]);");
   expect(c).toContain("if ((nouvelles.length || separees) && tour < 10) {");
   // remises à zéro : nouvelles données et changement de zoom
   expect(c).toContain("    pairesFusion = [];\n    dessous = {};\n    var tour = 0;");
@@ -55,4 +55,31 @@ test("bulle vers le bas : pointe en haut tournée vers la boutique, posée 6 px 
 test("la touche Carrousel de Locaux le dit (commentaires à jour)", () => {
   expect(lire("mobile/src/app/marketplace/autour.tsx")).toContain("une bulle par boutique ; deux bulles qui se recouvrent partent l'une vers le haut, l'autre vers le bas");
   expect(carte()).toContain("fusion seulement en dernier recours");
+});
+
+test("association seulement entre boutiques à 100 m ou moins ; plus loin, les bulles restent chacune la leur", () => {
+  const c = carte();
+  expect(c).toContain("var DISTANCE_ASSOCIATION_M = 100;");
+  expect(c).toContain("function metres(a, b) {");
+  // la fonction de distance est exacte (haversine) : 0,001° de longitude à 14,77° de latitude ≈ 108 m
+  const i = c.indexOf("function metres(a, b) {");
+  const finFonction = "return 2 * R * Math.asin(Math.sqrt(h));";
+  const m = c.slice(i, c.indexOf(finFonction, i) + finFonction.length) + " }";
+  const metres = new Function(m + "; return metres;")();
+  expect(Math.round(metres({ lat: 14.7667, lng: -17.35 }, { lat: 14.7667, lng: -17.349 }))).toBe(108);
+  expect(Math.round(metres({ lat: 14.7667, lng: -17.35 }, { lat: 14.7667, lng: -17.35 }))).toBe(0);
+  // mesuré dans un navigateur (boutiques fabriquées) : 3 boutiques espacées de 130 m = 3 bulles, 0 association ; espacées de 60 m = association de la paire à moins de 100 m
+});
+
+test("un appui sur une bulle, ou sur l'épingle de sa boutique, la met au premier plan (elle ne reste pas cachée sous une autre)", () => {
+  const c = carte();
+  expect(c).toContain("function amenerAuDessus(p) { var el = p && p.getElement(); if (el) el.style.zIndex = String(++zBulle); }");
+  expect(c).toContain("function amenerBoutique(cle) { popupsOuverts.forEach(function (p) { if (p.__cles.indexOf(cle) >= 0) amenerAuDessus(p); }); }");
+  expect(c).toContain("['pointerdown', 'touchstart', 'mousedown'].forEach(function (ev) { contenant.addEventListener(ev, function () { amenerAuDessus(p); }, true); });");
+  // l'appui sur l'épingle amène la bulle de SA boutique au premier plan, avant tout le reste du traitement du clic
+  expect(c).toContain("amenerBoutique(m.id);");
+  expect(c.indexOf("amenerBoutique(m.id);")).toBeGreaterThan(c.indexOf("ma.on('click', function () {"));
+  expect(c.indexOf("amenerBoutique(m.id);")).toBeLessThan(c.indexOf("var pl2 = piles[m.id];"));
+  // la couche ne fait que croître
+  expect(c).toContain("var zBulle = 1000;");
 });

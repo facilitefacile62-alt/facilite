@@ -431,6 +431,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
         var ia = L.divIcon({ className: 'marqueur-avatar', html: htmlAvatar(m), iconSize: [140, 44], iconAnchor: [70 - (m.avatar.dx || 0) - (spread[m.id] ? spread[m.id].dx : 0), (m.avatar.moi ? 14 : (enCluster[m.id] ? TAILLE / 2 : TAILLE + 5)) - (spread[m.id] ? spread[m.id].dy : 0)] });
         var ma = L.marker([m.lat, m.lng], { icon: ia, zIndexOffset: m.avatar.moi ? 250 : (m.avatar.selectionne ? 560 : 300), keyboard: false, title: m.libelle || '' }).addTo(couche);
         ma.on('click', function () {
+          amenerBoutique(m.id);
           var pl2 = piles[m.id];
           if (pl2 && pl2.length && !m.avatar.selectionne) {
             // Rond qui en cache d'autres : on zoome sur eux pour qu'ils se séparent (Google Maps fait de même).
@@ -539,7 +540,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     popupCourant = L.popup({ closeButton: false, autoPan: false, closeOnClick: false, className: 'popup-boutique', offset: decalagePopup(), minWidth: 220, maxWidth: 260 })
       .setLatLng([d.lat, d.lng]).setContent(el).openOn(carte);
   };
-  // Touche « Carrousel » : la bulle de TOUTES les boutiques reste ouverte, UNE bulle par boutique (plus de fusion à 100 m). Deux bulles qui se recouvrent d'au moins 10 % ne
+  // Touche « Carrousel » : la bulle de TOUTES les boutiques reste ouverte, UNE bulle par boutique (association seulement entre boutiques à 100 m ou moins, en dernier recours). Deux bulles qui se recouvrent d'au moins 10 % ne
   // sont plus associées : celle dont la boutique est la plus BASSE sur l'écran s'ouvre vers le BAS, l'autre reste vers le haut. Seules les bulles que cela ne sépare pas
   // (une troisième au même endroit) sont encore associées en une seule. Chaque article a son bouton « Itinéraire ».
   var popupsOuverts = [];
@@ -547,6 +548,19 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   var pairesFusion = [];
   var zoomFusion = null;
   var dessous = {};   // cle de boutique -> true : sa bulle s'ouvre vers le BAS (sa voisine, trop proche, reste vers le haut)
+  // Deux bulles ne sont ASSOCIÉES en une seule que si leurs boutiques sont à 100 m ou moins l'une de l'autre (demande du 14/11/2026). Plus loin, elles peuvent se recouvrir : un appui sur
+  // une bulle (ou sur l'épingle de sa boutique) la met au premier plan.
+  var DISTANCE_ASSOCIATION_M = 100;
+  function metres(a, b) {
+    var R = 6371000, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  // Premier plan : la bulle touchée passe devant les autres (z-index croissant).
+  var zBulle = 1000;
+  function amenerAuDessus(p) { var el = p && p.getElement(); if (el) el.style.zIndex = String(++zBulle); }
+  function amenerBoutique(cle) { popupsOuverts.forEach(function (p) { if (p.__cles.indexOf(cle) >= 0) amenerAuDessus(p); }); }
   function fermerPopups() {
     popupsOuverts.forEach(function (p) { carte.removeLayer(p); });
     popupsOuverts = [];
@@ -669,6 +683,8 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       p.__cles = membres.map(function (m) { return m.cle; });
       p.addTo(carte);
       popupsOuverts.push(p);
+      var contenant = p.getElement();
+      if (contenant) ['pointerdown', 'touchstart', 'mousedown'].forEach(function (ev) { contenant.addEventListener(ev, function () { amenerAuDessus(p); }, true); });
       if (bas) {
         // La pointe (en haut, tournée vers la boutique) se pose 6 px sous la pointe de l'épingle : décalage = 6 + 19 (pointe) + hauteur de la bulle + 20 (marge de la pointe).
         var poserBas = function () {
@@ -710,7 +726,12 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
               var basse = yBoutique(pb) >= yBoutique(pa) ? pb : pa;
               basse.__cles.forEach(function (k) { dessous[k] = true; });
               separees = true;
-            } else nouvelles.push([pa.__cles[0], pb.__cles[0]]);   // déjà séparées haut / bas (ou deux bulles basses) et encore en contact : dernier recours, on les associe
+            } else {
+              // Déjà séparées haut / bas (ou deux bulles basses) et encore en contact : dernier recours, on les associe SEULEMENT si leurs boutiques sont à 100 m ou moins.
+              // Plus loin, elles restent chacune la leur (un appui amène la bulle touchée au premier plan).
+              var da = (donneesPopups || []).filter(function (x) { return x.cle === pa.__cles[0]; })[0], db = (donneesPopups || []).filter(function (x) { return x.cle === pb.__cles[0]; })[0];
+              if (da && db && metres(da, db) <= DISTANCE_ASSOCIATION_M) nouvelles.push([pa.__cles[0], pb.__cles[0]]);
+            }
           }
         }
         tour++;
