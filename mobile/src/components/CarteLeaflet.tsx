@@ -558,6 +558,14 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // Bulles fermées PAR LA CROIX, une à une (demande du 14/11/2026 : « la croix ne concerne que sa bulle »). Une bulle fermée reste fermée quand la carte se réorganise (zoom) ; elle revient
   // quand on touche l'épingle de sa boutique, ou quand le Carrousel est éteint puis rallumé.
   var bullesFermees = {};
+  // Association de DERNIER RECOURS seulement entre boutiques encore EN GRAPPE sur la carte (demande du 14/11/2026 : « à un moment où elles se sont détachées du point, leur carrousel
+  // devrait être visible ») : de loin (zoom < ZOOM_FIN_GRAPPES), la règle des 100 m ; de près, une fois les boutiques détachées, seulement si leurs épingles sont quasi confondues (moins de
+  // 10 px, même emplacement). Sinon chaque boutique garde SON carrousel, même s'il en recouvre un autre : un appui l'amène au premier plan.
+  function pinsEnGrappe(a, b) {
+    if (carte.getZoom() < ZOOM_FIN_GRAPPES) return true;
+    var pa = carte.latLngToContainerPoint([a.lat, a.lng]), pb = carte.latLngToContainerPoint([b.lat, b.lng]);
+    return Math.hypot(pa.x - pb.x, pa.y - pb.y) < 10;
+  }
   function fermerBulle(contenu) {
     var p = popupsOuverts.filter(function (x) { return x.getContent() === contenu; })[0];
     if (!p) return;
@@ -749,7 +757,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
               // Déjà séparées haut / bas (ou deux bulles basses) et encore en contact : dernier recours, on les associe SEULEMENT si leurs boutiques sont à 100 m ou moins.
               // Plus loin, elles restent chacune la leur (un appui amène la bulle touchée au premier plan).
               var da = (donneesPopups || []).filter(function (x) { return x.cle === pa.__cles[0]; })[0], db = (donneesPopups || []).filter(function (x) { return x.cle === pb.__cles[0]; })[0];
-              if (da && db && metres(da, db) <= DISTANCE_ASSOCIATION_M) nouvelles.push([pa.__cles[0], pb.__cles[0]]);
+              if (da && db && metres(da, db) <= DISTANCE_ASSOCIATION_M && pinsEnGrappe(da, db)) nouvelles.push([pa.__cles[0], pb.__cles[0]]);
             }
           }
         }

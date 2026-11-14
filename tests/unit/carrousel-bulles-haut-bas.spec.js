@@ -32,7 +32,7 @@ test("deux bulles qui se recouvrent : celle de la boutique la plus basse s'ouvre
   expect(c).toContain("basse.__cles.forEach(function (k) { dessous[k] = true; });");
   // seulement si les DEUX sont encore vers le haut ; sinon (déjà séparées, ou deux bulles basses) : association de dernier recours
   expect(c).toContain("if (!versLeBas(pa) && !versLeBas(pb)) {");
-  expect(c).toContain("if (da && db && metres(da, db) <= DISTANCE_ASSOCIATION_M) nouvelles.push([pa.__cles[0], pb.__cles[0]]);");
+  expect(c).toContain("if (da && db && metres(da, db) <= DISTANCE_ASSOCIATION_M && pinsEnGrappe(da, db)) nouvelles.push([pa.__cles[0], pb.__cles[0]]);");
   expect(c).toContain("if ((nouvelles.length || separees) && tour < 10) {");
   // remises à zéro : nouvelles données et changement de zoom
   expect(c).toContain("    pairesFusion = [];\n    dessous = {};\n    var tour = 0;");
@@ -69,6 +69,18 @@ test("association seulement entre boutiques à 100 m ou moins ; plus loin, les b
   expect(Math.round(metres({ lat: 14.7667, lng: -17.35 }, { lat: 14.7667, lng: -17.349 }))).toBe(108);
   expect(Math.round(metres({ lat: 14.7667, lng: -17.35 }, { lat: 14.7667, lng: -17.35 }))).toBe(0);
   // mesuré dans un navigateur (boutiques fabriquées) : 3 boutiques espacées de 130 m = 3 bulles, 0 association ; espacées de 60 m = association de la paire à moins de 100 m
+});
+
+test("boutiques détachées de leur point (zoom 17 et plus) : chacune garde SON carrousel, l'association ne vaut que pour des épingles encore en grappe", () => {
+  const c = carte();
+  const i = c.indexOf("function pinsEnGrappe(a, b) {");
+  expect(i).toBeGreaterThan(0);
+  const corps = c.slice(i, c.indexOf("return Math.hypot(pa.x - pb.x, pa.y - pb.y) < 10;", i) + 60);
+  // de loin : la règle des 100 m s'applique seule ; de près : seulement si les épingles sont quasi confondues (moins de 10 px, comme la grappe)
+  expect(corps).toContain("if (carte.getZoom() < ZOOM_FIN_GRAPPES) return true;");
+  expect(corps).toContain("return Math.hypot(pa.x - pb.x, pa.y - pb.y) < 10;");
+  expect(c).toContain("var seuilGrappe = carte.getZoom() >= ZOOM_FIN_GRAPPES ? 10 : D + 6;");
+  // mesuré dans un navigateur (3 boutiques dont 2 au même point, 1 à 17 m) : zoom 16 = 1 groupe ; zoom 17 et 18 = 3 bulles, 0 groupe
 });
 
 test("un appui sur une bulle, ou sur l'épingle de sa boutique, la met au premier plan (elle ne reste pas cachée sous une autre)", () => {
