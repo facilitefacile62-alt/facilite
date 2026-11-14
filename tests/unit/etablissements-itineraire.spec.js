@@ -164,7 +164,7 @@ test("application : pastille sur Profil = nombre de dossiers (candidatures) reç
   expect(h).toContain("compterCandidaturesNonLues().catch(() => 0)"); // un échec vaut 0, jamais une erreur d'écran
   expect(h).toContain("table: 'notifications'");
   for (const f of ["FaciliteBottomBar", "MarketplaceBottomBar"]) {
-    expect(lire(`mobile/src/components/${f}.tsx`)).toContain("e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures} />");
+    expect(lire(`mobile/src/components/${f}.tsx`)).toContain("e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures + compteurs.documents} />");
   }
   const { libellePastille } = await import("../../mobile/src/lib/notifications.ts").catch(() => ({ libellePastille: null }));
   if (libellePastille) {

@@ -19,7 +19,10 @@ export type TypeNotification =
   | 'reponse'
   | 'badge'
   | 'message'
-  | 'system';
+  | 'system'
+  // Un administrateur a déposé (ou proposé) un document, CV ou lettre, dans l'espace de la personne (table document_deliveries, déclencheur notify_document_delivery).
+  | 'document_delivery'
+  | 'document_access';
 
 export type NotificationFacilite = {
   id: string;
@@ -50,6 +53,8 @@ export const COULEUR_TYPE: Record<TypeNotification, string> = {
   badge: '#F59E0B',
   message: '#10B981',
   system: '#DC2626',
+  document_delivery: '#0EA5E9',
+  document_access: '#0EA5E9',
 };
 
 function versNotification(r: LigneNotification): NotificationFacilite {
@@ -92,6 +97,35 @@ export async function compterCandidaturesNonLues(): Promise<number> {
     .eq('is_read', false);
   if (error) throw new Error(error.message);
   return count ?? 0;
+}
+
+// Documents livrés par un administrateur (CV, lettre…) : la notification du candidat renvoie vers /candidat/…, celle qui revient à l'administrateur vers /admin/… (elle ne compte pas ici).
+const LIEN_LIVRAISON_CANDIDAT = '/candidat/%';
+
+/** Documents déposés ou proposés par un administrateur et pas encore vus : s'ajoutent à la pastille de l'onglet Profil. */
+export async function compterLivraisonsNonLues(): Promise<number> {
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('type', 'document_delivery')
+    .like('link', LIEN_LIVRAISON_CANDIDAT)
+    .eq('is_read', false);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/** La personne regarde Profil > Documents : ses notifications de livraison passent à « lues » (même fonction serveur que la cloche). Renvoie combien ont été marquées. */
+export async function marquerLivraisonsLues(): Promise<number> {
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('id')
+    .eq('type', 'document_delivery')
+    .like('link', LIEN_LIVRAISON_CANDIDAT)
+    .eq('is_read', false);
+  if (error) throw new Error(error.message);
+  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+  await Promise.all(ids.map((id) => marquerNotificationLue(id)));
+  return ids.length;
 }
 
 export async function marquerNotificationLue(id: string): Promise<void> {

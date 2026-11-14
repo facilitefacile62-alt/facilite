@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -23,7 +23,9 @@ import {
   type DocumentProfil,
 } from '@/lib/documents';
 import { useFonctionnalites } from '@/lib/featureFlags';
+import { marquerLivraisonsLues } from '@/lib/notifications';
 import { OUTILS } from '@/lib/outils';
+import { invaliderCompteurs } from '@/lib/useCompteursNonLus';
 import { chargerMesBoutiques, type MaBoutique } from '@/lib/vendeur';
 import { useT } from '@/lib/i18n';
 
@@ -92,6 +94,18 @@ export default function ProfilScreen() {
       };
     }, [userId])
   );
+
+  // La liste de Profil > Documents est affichée : les documents déposés par un administrateur sont vus, la pastille de l'onglet Profil retombe (la décision « remplacer ou refuser », quand
+  // l'espace est plein, se prend sur le site : Sécurité du compte).
+  const documentsAffiches = onglet === 'documents' && documents !== null;
+  useEffect(() => {
+    if (!userId || !documentsAffiches) return;
+    marquerLivraisonsLues()
+      .then((n) => {
+        if (n > 0) invaliderCompteurs();
+      })
+      .catch(() => {});
+  }, [userId, documentsAffiches]);
 
   const ouvrirDocument = async (d: DocumentProfil) => {
     const url = await urlDocument(d.chemin);

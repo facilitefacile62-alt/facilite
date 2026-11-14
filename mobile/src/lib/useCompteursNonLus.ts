@@ -2,7 +2,7 @@ import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { useAuth } from '@/context/AuthContext';
-import { compterCandidaturesNonLues, compterMessagesNonLus, compterNotificationsNonLues } from '@/lib/notifications';
+import { compterCandidaturesNonLues, compterLivraisonsNonLues, compterMessagesNonLus, compterNotificationsNonLues } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 
 // Compteurs des pastilles rouges (charte §1.4).
@@ -18,9 +18,10 @@ import { supabase } from '@/lib/supabase';
 //    erreur. On se raccroche donc à `usePathname()`, qui lit le store
 //    d'expo-router et fonctionne partout — changer d'écran rafraîchit.
 
-export type Compteurs = { notifications: number; messages: number; candidatures: number };
+// `documents` = documents déposés par un administrateur (CV, lettre…) et pas encore vus : ils s'ajoutent aux dossiers de candidature sur la pastille de l'onglet Profil.
+export type Compteurs = { notifications: number; messages: number; candidatures: number; documents: number };
 
-const VIDE: Compteurs = { notifications: 0, messages: 0, candidatures: 0 };
+const VIDE: Compteurs = { notifications: 0, messages: 0, candidatures: 0, documents: 0 };
 const DUREE_CACHE_MS = 30_000;
 
 let cache: Compteurs = VIDE;
@@ -31,12 +32,13 @@ const abonnes = new Set<(c: Compteurs) => void>();
 async function relire(userId: string, isAdmin: boolean): Promise<Compteurs> {
   // Un compteur indisponible (réseau, session expirée) vaut 0 : une pastille
   // est une information en plus, jamais un motif de faire échouer un écran.
-  const [notifications, messages, candidatures] = await Promise.all([
+  const [notifications, messages, candidatures, documents] = await Promise.all([
     compterNotificationsNonLues().catch(() => 0),
     compterMessagesNonLus(userId, isAdmin).catch(() => 0),
     compterCandidaturesNonLues().catch(() => 0),
+    compterLivraisonsNonLues().catch(() => 0),
   ]);
-  return { notifications, messages, candidatures };
+  return { notifications, messages, candidatures, documents };
 }
 
 function obtenir(userId: string, isAdmin: boolean): Promise<Compteurs> {
