@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { documentDejaPresent } from '@/lib/doublonDocumentLogique';
 import { permissionGalerie } from '@/lib/galerie';
 
 import { supabase } from '@/lib/supabase';
@@ -25,6 +26,8 @@ export type DocumentProfil = {
   creeLe: string;
   /** Seule la pièce d'identité est une image ; tout le reste est un PDF. */
   estImage: boolean;
+  /** Taille du fichier en octets, connue pour les documents importés avec l'anti-doublon (content.size) ; sinon null. */
+  taille?: number | null;
 };
 
 type LigneResume = {
@@ -33,6 +36,8 @@ type LigneResume = {
   type: string | null;
   file_url: string | null;
   created_at: string;
+  /** content->>size (texte) : on ne lit PAS tout `content`, qui peut contenir un CV entier. */
+  taille?: string | null;
 };
 
 function extension(nom: string): string {
@@ -68,13 +73,14 @@ function versDocument(r: LigneResume): DocumentProfil {
     chemin,
     creeLe: r.created_at,
     estImage: estFichierImage(titre) || (chemin ? estFichierImage(chemin) : false),
+    taille: r.taille && Number.isFinite(Number(r.taille)) ? Number(r.taille) : null,
   };
 }
 
 export async function chargerMesDocuments(userId: string): Promise<DocumentProfil[]> {
   const { data, error } = await supabase
     .from('resumes')
-    .select('id, title, type, file_url, created_at')
+    .select('id, title, type, file_url, created_at, taille:content->>size')
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
@@ -168,6 +174,12 @@ export async function ajouterDocument(userId: string, source: SourceDocument = '
     throw new Error('Fichier trop lourd : 10 Mo maximum.');
   }
 
+  // Anti-doublon : le même fichier (même nom, même taille quand elle est connue) ne peut pas être importé deux fois.
+  if (fichier.name) {
+    const doublon = documentDejaPresent({ nom: fichier.name, taille: fichier.size }, await chargerMesDocuments(userId));
+    if (doublon) throw new Error(`« ${doublon.titre} » est déjà dans votre profil. Supprimez-le d'abord si vous voulez en importer une autre version.`);
+  }
+
   const nom = fichier.name || 'document';
   const ext = extension(nom) || (fichier.mimeType === 'application/pdf' ? 'pdf' : 'jpg');
   const chemin = `${userId}/cvs/${Date.now()}.${ext}`;
@@ -189,9 +201,9 @@ export async function ajouterDocument(userId: string, source: SourceDocument = '
       // nature plutôt que de lui coller une étiquette fausse.
       type: 'imported',
       file_url: chemin,
-      content: { fileName: nom, uploadedAt: new Date().toISOString() },
+      content: { fileName: nom, uploadedAt: new Date().toISOString(), size: typeof fichier.size === 'number' ? fichier.size : null },
     })
-    .select('id, title, type, file_url, created_at')
+    .select('id, title, type, file_url, created_at, taille:content->>size')
     .single();
   if (error) throw new Error(error.message);
   return versDocument(data as LigneResume);
