@@ -94,7 +94,7 @@ export default function CandidatureSpontaneeScreen() {
                 </Pressable>
               </View>
 
-              <View className="flex-row gap-2 mt-4">
+              <View className="flex-row flex-wrap gap-2 mt-4">
                 <Pressable
                   onPress={() => setFiltre('toutes')}
                   className={`rounded-full px-4 py-2.5 ${filtre === 'toutes' ? 'bg-[#1A1A1A]' : 'bg-white border border-black/10'}`}>

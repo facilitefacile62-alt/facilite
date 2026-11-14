@@ -56,3 +56,9 @@ test("point 2 — Messages : les pastilles de filtre passent à la ligne au lieu
   expect(m).toContain('<View className="flex-row flex-wrap gap-2 px-4 pb-3.5">\n          {PUCES.map((puce) => (');
   expect(m).not.toContain('<View className="flex-row gap-2 px-4 pb-3.5">');
 });
+
+test("point 3 — Candidature spontanée : les deux filtres passent à la ligne (avant : « Stations-Services » dépassait de l'écran jusqu'à 384 px de large)", () => {
+  const c = lire("mobile/src/app/candidature-spontanee.tsx");
+  expect(c).toContain('<View className="flex-row flex-wrap gap-2 mt-4">');
+  expect(c).not.toContain('<View className="flex-row gap-2 mt-4">\n                <Pressable\n                  onPress={() => setFiltre(\'toutes\')}');
+});
