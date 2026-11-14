@@ -1,12 +1,13 @@
 import { useFonctionnalites } from '@/lib/featureFlags';
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import PastilleCompteur from '@/components/PastilleCompteur';
 import { useCompteursNonLus } from '@/lib/useCompteursNonLus';
 import { useT } from '@/lib/i18n';
+import { tailleLibelleOnglet } from '@/lib/tailleLibelleOnglet';
 
 // Barre du bas de la plateforme Facilité (Accueil · Offres · Autour de moi ·
 // Messages · Profil — « Autour de moi » a pris la place de l'Extracteur le
@@ -66,6 +67,9 @@ export default function FaciliteBottomBar() {
   const compteurs = useCompteursNonLus();
   const active = entreeActiveFacilite(chemin);
   const ouvert = useFonctionnalites();
+  const { width: largeurEcran } = useWindowDimensions();
+  const entreesVisibles = ENTREES.filter((e) => ouvert(e.interrupteur));
+  const tailleLibelle = tailleLibelleOnglet(largeurEcran, entreesVisibles.length);
 
   return (
     <View
@@ -76,7 +80,7 @@ export default function FaciliteBottomBar() {
         borderTopColor: 'rgba(0,0,0,0.08)',
       }}>
       <View className="flex-row">
-        {ENTREES.filter((e) => ouvert(e.interrupteur)).map((e) => {
+        {entreesVisibles.map((e) => {
           const estActif = active === e.id;
           const couleur = estActif ? VERT : INACTIF;
           return (
@@ -92,7 +96,8 @@ export default function FaciliteBottomBar() {
                 {e.id === 'messages' ? <PastilleCompteur valeur={compteurs.messages} /> : null}
                 {e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures} /> : null}
               </View>
-              <Text className="text-[10.5px] font-bold mt-0.5" style={{ color: couleur }}>
+              {/* Une seule ligne, quelle que soit la largeur de l'écran ou la taille du texte réglée sur le téléphone (voir tailleLibelleOnglet). */}
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} allowFontScaling={false} className="font-bold mt-0.5" style={{ color: couleur, fontSize: tailleLibelle }}>
                 {t(e.libelle)}
               </Text>
             </Pressable>

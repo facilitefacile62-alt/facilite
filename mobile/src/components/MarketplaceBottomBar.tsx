@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useGlobalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Barre du bas de la plateforme Marketplace (maquettes : Accueil · Autour de
@@ -68,6 +68,8 @@ export default function MarketplaceBottomBar() {
   const { profil: depuisProfil } = useGlobalSearchParams<{ profil?: string }>();
   const compteurs = useCompteursNonLus();
   const insets = useSafeAreaInsets();
+  const { width: largeurEcran } = useWindowDimensions();
+  const tailleLibelle = tailleLibelleOnglet(largeurEcran, ENTREES.length);
   const [deplie, setDeplie] = useState(false);
   const [hauteur] = useState(() => new Animated.Value(0));
   const active = deplie ? 'autour' : entreeActive(chemin, depuisProfil === '1');
@@ -129,7 +131,8 @@ export default function MarketplaceBottomBar() {
                 {e.id === 'messages' ? <PastilleCompteur valeur={compteurs.messages} /> : null}
                 {e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures} /> : null}
               </View>
-              <Text className="text-[10.5px] font-bold mt-0.5" style={{ color: couleur }}>
+              {/* Une seule ligne, quelle que soit la largeur de l'écran ou la taille du texte réglée sur le téléphone (voir tailleLibelleOnglet). */}
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} allowFontScaling={false} className="font-bold mt-0.5" style={{ color: couleur, fontSize: tailleLibelle }}>
                 {t(e.libelle)}
               </Text>
             </Pressable>
@@ -141,4 +144,5 @@ export default function MarketplaceBottomBar() {
 }
 import PastilleCompteur from '@/components/PastilleCompteur';
 import { useT } from '@/lib/i18n';
+import { tailleLibelleOnglet } from '@/lib/tailleLibelleOnglet';
 import { useCompteursNonLus } from '@/lib/useCompteursNonLus';
