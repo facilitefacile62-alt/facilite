@@ -62,3 +62,39 @@ test("point 3 — Candidature spontanée : les deux filtres passent à la ligne 
   expect(c).toContain('<View className="flex-row flex-wrap gap-2 mt-4">');
   expect(c).not.toContain('<View className="flex-row gap-2 mt-4">\n                <Pressable\n                  onPress={() => setFiltre(\'toutes\')}');
 });
+
+test("point 4 — carte « Autour de moi » : la colonne de boutons ne passe plus sur le bloc du bas (avant : 4 recouvrements à 320×568, 1 à 360×640, 1 à 375×667)", () => {
+  const { miseEnPageCommandesCarte, hauteurColonne } = charger("mobile/src/lib/miseEnPageCommandesCarte.ts");
+  const normale = { nombre: 5, taille: 44, ecart: 10, haut: 164 };
+  // hauteurs inconnues (premier affichage) : la maquette
+  expect(miseEnPageCommandesCarte({ hauteurEcran: 0, hauteurBloc: 0, margeHautNormale: 164, margeHautCompacte: 136 })).toEqual(normale);
+  // grand écran : la maquette, inchangée
+  expect(miseEnPageCommandesCarte({ hauteurEcran: 760, hauteurBloc: 226, margeHautNormale: 164, margeHautCompacte: 136 })).toEqual(normale);
+  const tailles = [[320, 568], [344, 882], [360, 640], [360, 720], [360, 800], [375, 667], [375, 812], [384, 824], [390, 844], [393, 852], [393, 873], [412, 915], [414, 896], [430, 932]];
+  for (const barreEtat of [0, 24, 48]) {
+    for (const [, h] of tailles) {
+      const hauteurEcran = h - 60; // moins la barre d'onglets
+      const m = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc: 226, margeHautNormale: barreEtat + 140, margeHautCompacte: barreEtat + 112 });
+      // les trois boutons essentiels restent toujours ; la colonne tient au-dessus du bloc (sauf écran minuscule : meilleur effort)
+      expect([3, 5]).toContain(m.nombre);
+      expect(m.taille).toBeGreaterThanOrEqual(36);
+      if (h >= 568 && barreEtat <= 24) expect(m.haut + hauteurColonne(m.nombre, m.taille, m.ecart)).toBeLessThanOrEqual(hauteurEcran - 226 - 10);
+    }
+  }
+  // 360×640 avec une barre d'état de 24 px : 3 boutons de 44 px (le zoom se fait à deux doigts) ; 375×667 : 5 boutons de 40 px
+  expect(miseEnPageCommandesCarte({ hauteurEcran: 580, hauteurBloc: 226, margeHautNormale: 164, margeHautCompacte: 136 })).toEqual({ nombre: 3, taille: 44, ecart: 10, haut: 164 });
+  expect(miseEnPageCommandesCarte({ hauteurEcran: 607, hauteurBloc: 226, margeHautNormale: 164, margeHautCompacte: 136 })).toEqual({ nombre: 5, taille: 40, ecart: 8, haut: 136 });
+  // les deux cartes (Facilité et Locaux) utilisent la même règle
+  for (const f of ["mobile/src/app/(tabs)/autour.tsx", "mobile/src/app/marketplace/autour.tsx"]) {
+    const s = lire(f);
+    expect(s).toContain("import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';");
+    expect(s).toContain("margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112");
+    expect(s).toContain("onLayout={(e) => setHauteurEcran(e.nativeEvent.layout.height)}");
+    expect(s).toContain("onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)}");
+    expect(s).toContain("top: mise.haut");
+    expect(s).toContain("].slice(0, mise.nombre).map((c) => (");
+    expect(s).toContain("width: mise.taille, height: mise.taille");
+    expect(s).toContain("style={{ minWidth: 0 }}");
+    expect(s).not.toContain("top: insets.top + 140, gap: 10");
+  }
+});

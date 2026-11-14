@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
+
 import CarteLeaflet, { type CommandesCarte, type MarqueurCarte, type PopupBoutique } from '@/components/CarteLeaflet';
 import { chargerOffresParVille, trouverVille, type GroupeVille, type ResultatAutour } from '@/lib/offresParVille';
 import { SPONTANEOUS_COMPANIES } from '@/lib/spontaneousData';
@@ -64,6 +66,10 @@ const { groupesSpontanes, spontanesSansVille } = (() => {
 export default function AutourFaciliteScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Hauteurs mesurées : la colonne de boutons ne doit jamais passer sur le bloc du bas (voir miseEnPageCommandesCarte).
+  const [hauteurEcran, setHauteurEcran] = useState(0);
+  const [hauteurBloc, setHauteurBloc] = useState(0);
+  const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
   const { position, activer } = useLocalisation();
   const [resultat, setResultat] = useState<ResultatAutour | null>(null);
   const [erreur, setErreur] = useState(false);
@@ -292,7 +298,7 @@ export default function AutourFaciliteScreen() {
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: '#1b2330' }}>
+    <View className="flex-1" style={{ backgroundColor: '#1b2330' }} onLayout={(e) => setHauteurEcran(e.nativeEvent.layout.height)}>
       <CarteLeaflet
         centre={{ lat: origine.latitude, lng: origine.longitude }}
         zoom={7}
@@ -329,6 +335,7 @@ export default function AutourFaciliteScreen() {
             placeholder="Rechercher une offre, une entreprise..."
             placeholderTextColor="rgba(0,0,0,0.45)"
             className="flex-1 text-[13.5px] text-[#1A1A1A]"
+            style={{ minWidth: 0 }}
           />
           <Pressable
             onPress={lancerRecherche}
@@ -375,20 +382,20 @@ export default function AutourFaciliteScreen() {
       </View>
 
       {/* Commandes de carte : recentrer, jour / nuit, zoom */}
-      <View style={{ position: 'absolute', right: 14, top: insets.top + 140, gap: 10 }}>
+      <View style={{ position: 'absolute', right: 14, top: mise.haut, gap: mise.ecart }}>
         {[
           { icone: 'locate' as const, nom: 'Recentrer', action: () => position && carte?.centrer(position.latitude, position.longitude, 15), couleur: BLEU },
           { icone: (sombre ? 'moon' : 'sunny') as 'moon' | 'sunny', nom: sombre ? 'Carte claire' : 'Carte sombre', action: () => { setSatellite(false); setSombre((v) => !v); }, couleur: '#FBBF24' },
           { icone: 'layers' as const, nom: satellite ? 'Plan' : 'Satellite', action: () => setSatellite((v) => !v), couleur: satellite ? '#34D399' : '#fff' },
           { icone: 'add' as const, nom: 'Zoom avant', action: () => carte?.zoomer(1), couleur: '#fff' },
           { icone: 'remove' as const, nom: 'Zoom arrière', action: () => carte?.zoomer(-1), couleur: '#fff' },
-        ].map((c) => (
+        ].slice(0, mise.nombre).map((c) => (
           <Pressable
             key={c.nom}
             onPress={c.action}
             accessibilityLabel={c.nom}
             className="items-center justify-center rounded-full"
-            style={{ width: 44, height: 44, backgroundColor: 'rgba(20,24,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+            style={{ width: mise.taille, height: mise.taille, backgroundColor: 'rgba(20,24,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
             <Ionicons name={c.icone} size={20} color={c.couleur} />
           </Pressable>
         ))}
@@ -400,7 +407,7 @@ export default function AutourFaciliteScreen() {
         </View>
       ) : null}
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10 }}>
+      <View onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10 }}>
         <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: courantSp || vue === 'spontanees' ? 'rgba(124,58,237,0.96)' : 'rgba(24,119,242,0.96)', paddingHorizontal: 16, paddingVertical: 9, maxWidth: '100%' }}>
           <Ionicons name={vue === 'spontanees' ? 'mail' : 'briefcase'} size={13} color="#fff" />
           <Text className="text-[12px] font-extrabold text-white" numberOfLines={1}>

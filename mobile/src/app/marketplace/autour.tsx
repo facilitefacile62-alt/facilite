@@ -7,6 +7,8 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, Vi
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
+
 import ModalTrouverLivreur from '@/components/ModalTrouverLivreur';
 import CarteLeaflet, { type CommandesCarte, type MarqueurCarte, type PopupBoutique } from '@/components/CarteLeaflet';
 import { chargerBoutiquesCarte, type BoutiqueCarte } from '@/lib/boutiquesCarte';
@@ -47,6 +49,10 @@ const EMOJIS_REPLI = ['👩🏾‍🦱', '👨🏾‍💼', '👩🏾‍💼', '
 export default function AutourDeMoiScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Hauteurs mesurées : la colonne de boutons ne doit jamais passer sur le bloc du bas (voir miseEnPageCommandesCarte).
+  const [hauteurEcran, setHauteurEcran] = useState(0);
+  const [hauteurBloc, setHauteurBloc] = useState(0);
+  const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
   const { etat, position, activer } = useLocalisation();
   const [boutiques, setBoutiques] = useState<BoutiqueCarte[] | null>(null);
   // Onglet de départ choisi par la ligne « Autour de moi » (Articles proches / Pleine carte).
@@ -534,7 +540,7 @@ export default function AutourDeMoiScreen() {
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: '#1b2330' }}>
+    <View className="flex-1" style={{ backgroundColor: '#1b2330' }} onLayout={(e) => setHauteurEcran(e.nativeEvent.layout.height)}>
       <CarteLeaflet
         centre={centre}
         zoom={13}
@@ -578,6 +584,7 @@ export default function AutourDeMoiScreen() {
             placeholder="Rechercher un article, une boutique..."
             placeholderTextColor="rgba(0,0,0,0.45)"
             className="flex-1 text-[13.5px] text-[#1A1A1A]"
+            style={{ minWidth: 0 }}
           />
           {/* Recherche par photo : retirée de l'application pour le moment (fonctions IA en pause). */}
           <Pressable
@@ -664,20 +671,20 @@ export default function AutourDeMoiScreen() {
       </View>
 
       {/* Commandes de carte */}
-      <View style={{ position: 'absolute', right: 14, top: insets.top + 140, gap: 10, display: guidage ? 'none' : 'flex' }}>
+      <View style={{ position: 'absolute', right: 14, top: mise.haut, gap: mise.ecart, display: guidage ? 'none' : 'flex' }}>
         {[
           { icone: 'locate' as const, nom: 'Recentrer', action: () => position && carte?.centrer(position.latitude, position.longitude, 15), couleur: BLEU },
           { icone: (sombre ? 'moon' : 'sunny') as 'moon' | 'sunny', nom: sombre ? 'Carte claire' : 'Carte sombre', action: () => { setSatellite(false); setSombre((v) => !v); }, couleur: '#FBBF24' },
           { icone: 'layers' as const, nom: satellite ? 'Plan' : 'Satellite', action: () => setSatellite((v) => !v), couleur: satellite ? '#34D399' : '#fff' },
           { icone: 'add' as const, nom: 'Zoom avant', action: () => carte?.zoomer(1), couleur: '#fff' },
           { icone: 'remove' as const, nom: 'Zoom arrière', action: () => carte?.zoomer(-1), couleur: '#fff' },
-        ].map((c) => (
+        ].slice(0, mise.nombre).map((c) => (
           <Pressable
             key={c.nom}
             onPress={c.action}
             accessibilityLabel={c.nom}
             className="items-center justify-center rounded-full"
-            style={{ width: 44, height: 44, backgroundColor: 'rgba(20,24,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+            style={{ width: mise.taille, height: mise.taille, backgroundColor: 'rgba(20,24,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
             <Ionicons name={c.icone} size={20} color={c.couleur} />
           </Pressable>
         ))}
@@ -703,7 +710,7 @@ export default function AutourDeMoiScreen() {
       ) : null}
 
       {/* Bas : onglets Boutiques / Articles, puis le carrousel */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10, display: guidage ? 'none' : 'flex' }}>
+      <View onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10, display: guidage ? 'none' : 'flex' }}>
         {/* Trajet « M'y rendre » : distance et durée réelles (ligne droite signalée comme approximative) */}
         {trajet ? (
           <View className="self-center flex-row items-center gap-2 rounded-full bg-white" style={{ paddingLeft: 14, paddingRight: 6, paddingVertical: 6 }}>
