@@ -79,3 +79,10 @@ export async function changerPhotoCouverture(userId: string): Promise<boolean> {
   if (erreurProfil) throw new Error(`Enregistrement de la couverture impossible : ${erreurProfil.message}`);
   return true;
 }
+
+/** Retire la photo de couverture : `profiles.cover_url` repasse à null, puis le fichier `{user_id}/cover.jpg` est supprimé du bucket (sans bloquer si la suppression échoue). */
+export async function retirerPhotoCouverture(userId: string): Promise<void> {
+  const { error } = await supabase.from('profiles').update({ cover_url: null, updated_at: new Date().toISOString() }).eq('id', userId);
+  if (error) throw new Error(`Retrait de la couverture impossible : ${error.message}`);
+  await supabase.storage.from(BUCKET_COUVERTURES).remove([`${userId}/cover.jpg`]).catch(() => {});
+}
