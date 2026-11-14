@@ -223,3 +223,17 @@ test("point 10 — carte « Autour de moi » (Facilité) : le bloc du bas est r�
   // la colonne de boutons lit la hauteur mesurée du bloc : elle profite seule de la place libérée
   expect(s).toContain("onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)}");
 });
+
+test("point 11 — Menu (Facilité et Locaux) : « Réglages » et « Mise à jour » côte à côte à toutes les largeurs (avant : à 320 px la 2e tuile passait à la ligne, 48 % + 48 % + 12 px > 288 px)", () => {
+  // calcul de l'ancienne règle : deux tuiles de 48 % et un écart de 12 px dépassent la largeur utile sous 300 px
+  const largeurUtile = (largeurEcran) => largeurEcran - 2 * 16;
+  const ancienTient = (l) => 2 * 0.48 * l + 12 <= l;
+  expect(ancienTient(largeurUtile(320))).toBe(false);
+  expect(ancienTient(largeurUtile(360))).toBe(true);
+  // nouvelle règle : 50 % chacune, 6 px de marge de chaque côté, la rangée recule de 6 px : tient toujours
+  const s = lire("mobile/src/app/menu.tsx");
+  expect(s).toContain("style={{ margin: -6 }}");
+  expect(s).toContain("style={{ width: '50%', padding: 6 }}");
+  expect(s).not.toContain("width: '48%'");
+  expect(s).not.toContain("style={{ gap: 12 }}>\n      {liste.map");
+});

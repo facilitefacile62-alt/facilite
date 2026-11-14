@@ -219,16 +219,18 @@ export default function MenuScreen() {
   );
 
   const grille = (liste: Tuile[]) => (
-    <View className="flex-row flex-wrap" style={{ gap: 12 }}>
+    // Deux colonnes EXACTES : chaque tuile occupe 50 % de la largeur avec 6 px de marge de chaque côté (la rangée recule de 6 px pour compenser). Avant : 48 % + 48 % + un écart
+    // de 12 px dépassait la largeur disponible sous 300 px (320 px de large : 288 px utiles) et la deuxième tuile passait à la ligne.
+    <View className="flex-row flex-wrap" style={{ margin: -6 }}>
       {liste.map((tu) => (
+        <View key={tu.id} style={{ width: '50%', padding: 6 }}>
         <Pressable
-          key={tu.id}
           onPress={() => ouvrirTuile(tu)}
           disabled={tu.miseAJour && !maj.disponible}
           accessibilityRole="button"
           accessibilityState={{ disabled: Boolean(tu.miseAJour && !maj.disponible) }}
           className="bg-white"
-          style={{ width: '48%', borderRadius: 18, padding: 14, height: 132, justifyContent: 'space-between', opacity: tu.miseAJour && !maj.disponible ? 0.45 : 1 }}>
+          style={{ borderRadius: 18, padding: 14, height: 132, justifyContent: 'space-between', opacity: tu.miseAJour && !maj.disponible ? 0.45 : 1 }}>
           <View className="flex-row items-start justify-between">
             <View className="items-center justify-center" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: tu.teinte }}>
               <Text style={{ fontSize: 19 }}>{tu.emoji}</Text>
@@ -248,6 +250,7 @@ export default function MenuScreen() {
             <Text className="text-[12px] mt-0.5" style={{ color: 'rgba(0,0,0,0.5)' }} numberOfLines={2}>{tu.miseAJour && maj.disponible ? t('Version') + ' ' + maj.disponible.version : t(tu.sous)}</Text>
           </View>
         </Pressable>
+        </View>
       ))}
     </View>
   );
