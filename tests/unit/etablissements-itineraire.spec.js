@@ -264,7 +264,7 @@ test("guidage : traits et flèche compensent l'agrandissement x2 de la carte (re
   const c = lire("mobile/src/components/CarteLeaflet.tsx");
   expect(c).toContain("weight: 8.5");
   expect(c).toContain("iconSize: [52, 52], iconAnchor: [26, 26]");
-  expect(c).toContain("function cadreGuidage(actif)"); // cadre 3x : couvre tout l'écran à tout cap
+  expect(c).toContain("function cadreGuidage(actif)"); // cadre carré plus grand que l'écran : couvre l'écran à tout cap (voir guidage-horizon-brume)
 });
 
 test("guidage : le zoom ne peut pas descendre sous le niveau de la rue (pas de vue de toute la région)", () => {
@@ -329,9 +329,9 @@ test("guidage : zoom continu qui suit les doigts (sans paliers entiers), rétabl
   expect(c).toContain("carte.options.zoomSnap = 1; carte.options.zoomDelta = 1;");
 });
 
-test("guidage : cadre de carte 3 fois plus grand (plus de bande vide ni de trajet coupé), zoom conservé entre deux relevés GPS, étiquettes droites", () => {
+test("guidage : cadre de carte carré et plus grand que l'écran (plus de trajet coupé), zoom conservé entre deux relevés GPS, étiquettes droites", () => {
   const c = lire("mobile/src/components/CarteLeaflet.tsx");
-  expect(c).toContain("el.style.width = actif ? '300%' : '';");
+  expect(c).toContain("el.style.width = actif ? cote + 'px' : '';");
   expect(c).toContain("if (!guidageActif) {"); // les réglages du guidage ne se reposent pas à chaque relevé (c'était le re-zoom)
   expect(c).toContain("rotate(var(--rot,0deg))");
   expect(c).not.toContain("scale(2)");

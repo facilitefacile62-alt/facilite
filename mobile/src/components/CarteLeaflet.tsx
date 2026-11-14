@@ -97,6 +97,8 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
 <style>
   html, body { overflow: hidden; }
   html, body, #carte { margin: 0; padding: 0; height: 100%; width: 100%; background: var(--fond, ${sombre ? '#1b2330' : '#e8e4da'}); }
+  /* Brume d'horizon (guidage en vue 3D) : le haut de l'écran se fond dans la couleur du fond, là où le cadre incliné de la carte se termine. Hauteur réglée par le script (majBrume). */
+  #brume { position: fixed; left: 0; right: 0; top: 0; height: 0; pointer-events: none; z-index: 1000; opacity: 0; transition: opacity .6s ease; background: linear-gradient(to bottom, var(--fond, ${sombre ? '#1b2330' : '#e8e4da'}) 0, var(--fond, ${sombre ? '#1b2330' : '#e8e4da'}) var(--brume-plein, 90px), transparent 100%); }
   .leaflet-control-attribution { font-size: 9px; opacity: .7; }
   body.sombre .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
   .etiquette { background: rgba(0,0,0,.72); color: #fff; border: 0; border-radius: 10px; padding: 2px 7px; font: 700 11px system-ui, sans-serif; box-shadow: none; }
@@ -149,6 +151,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
 </style>
 </head><body class="${sombre ? 'sombre' : ''}">
 <div id="carte"></div>
+<div id="brume"></div>
 <script src="${LEAFLET_JS}"></script>
 <script>
   var carte = L.map('carte', { zoomControl: false, attributionControl: true, dragging: ${interactive}, touchZoom: ${interactive}, scrollWheelZoom: ${interactive}, doubleClickZoom: ${interactive}, boxZoom: false, keyboard: false })
@@ -879,26 +882,67 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // Guidage : la carte pivote pour que la direction de la marche soit toujours vers le haut de l'écran (comme Google Maps).
   // Le cadre est 3 fois plus grand que l'écran et décalé vers le bas : la personne est dans le tiers bas de l'écran, on voit la route devant elle. pour que les coins du cadre rotatif restent couverts. cap = null : retour à la carte droite.
   var rotation = 0;
-  // Cadre de la carte 3 fois plus grand que l'écran (centré) pendant le guidage : une fois tourné à n'importe quel cap, il couvre toujours tout l'écran
-  // (sinon des bandes vides apparaissent et la route y est coupée).
+  // Cadre de la carte pendant le guidage : un CARRÉ centré, plus grand que l'écran (3,6 fois sa plus grande dimension, 3200 px au plus pour ne pas charger trop de tuiles). Une fois tourné à
+  // n'importe quel cap puis incliné en vue 3D, il couvre l'écran presque jusqu'en haut ; ce qui reste au-dessus de son bord lointain est caché par la brume d'horizon (majBrume).
+  // Avant (3 fois la largeur sur 4 fois la hauteur), le bord lointain tombait au milieu de l'écran quand on roulait vers l'est ou l'ouest : une bande vide à bord net, route coupée
+  // (demande du 14/11/2026 : « il y a une partie de la carte qui est anormale »).
   function cadreGuidage(actif) {
     var el = document.getElementById('carte');
     var c = carte.getCenter(), z = carte.getZoom();
+    var ecranL = window.innerWidth || 400, ecranH = window.innerHeight || 700;
+    var cote = Math.min(Math.round(3.6 * Math.max(ecranL, ecranH)), 3200);
     el.style.position = actif ? 'absolute' : '';
-    el.style.width = actif ? '300%' : '';
-    el.style.height = actif ? '400%' : '';
-    el.style.left = actif ? '-100%' : '';
-    el.style.top = actif ? '-150%' : '';
+    el.style.width = actif ? cote + 'px' : '';
+    el.style.height = actif ? cote + 'px' : '';
+    el.style.left = actif ? Math.round((ecranL - cote) / 2) + 'px' : '';
+    el.style.top = actif ? Math.round((ecranH - cote) / 2) + 'px' : '';
     carte.invalidateSize({ animate: false });
     carte.setView(c, z, { animate: false });
   }
   var inclinaison = 0; // degrés d'inclinaison (0 = vue à plat, 55 = vue 3D façon Google Maps)
+  var brume = document.getElementById('brume');
+  // Hauteur (px) du VIDE en haut de l'écran, pour la transformation demandée : on suit, pour chaque pixel d'une colonne de l'écran, le point du plan de la carte qu'il montre (homographie
+  // inverse de la transformation) et on cherche le premier pixel qui tombe dans le cadre. Trois colonnes (gauche, milieu, droite) : le bord lointain est penché quand la carte tourne.
+  function videEnHaut(el, transformation) {
+    var H = window.innerHeight, L2 = window.innerWidth;
+    try {
+      var M = new DOMMatrix(transformation);
+      var ow = el.offsetWidth, oh = el.offsetHeight, cx = ow / 2 + el.offsetLeft, cy = oh / 2 + el.offsetTop;
+      var a = M.m11, b = M.m21, c = M.m41, d = M.m12, e = M.m22, f = M.m42, g = M.m14, h = M.m24, i = M.m44;
+      var det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+      if (!det) return Math.round(H * 0.22);
+      var inv = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det, (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det, (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det];
+      var pire = 0;
+      [0.02, 0.5, 0.98].forEach(function (fx) {
+        var u = L2 * fx - cx, premier = H;
+        for (var y = 0; y <= H; y += 3) {
+          var v = y - cy, p = inv[0] * u + inv[1] * v + inv[2], q = inv[3] * u + inv[4] * v + inv[5], r = inv[6] * u + inv[7] * v + inv[8];
+          if (r <= 0) continue;
+          var px = p / r + ow / 2, py = q / r + oh / 2;
+          if (px >= 0 && px <= ow && py >= 0 && py <= oh) { premier = y; break; }
+        }
+        if (premier > pire) pire = premier;
+      });
+      return pire;
+    } catch (err) { return Math.round(H * 0.22); }
+  }
+  // Brume d'horizon : un dégradé du fond vers rien, plein sur toute la hauteur du vide (plus 6 px), qui s'estompe ensuite sur 70 px au moins (ou 10 % de l'écran) : le haut de la carte se fond dans
+  // le fond au lieu de s'arrêter net. Hors vue 3D (carte à plat), elle disparaît.
+  function majBrume(el) {
+    if (!brume) return;
+    if (!inclinaison) { brume.style.opacity = '0'; return; }
+    var H = window.innerHeight, vide = Math.min(videEnHaut(el, el.style.transform), Math.round(H * 0.6));
+    brume.style.height = Math.round(vide + Math.max(70, H * 0.1)) + 'px';
+    brume.style.setProperty('--brume-plein', Math.round(vide + 6) + 'px');
+    brume.style.opacity = '1';
+  }
   function appliquerTransform(el) {
     el.style.transform = 'translateY(' + Math.round(window.innerHeight * 0.2) + 'px)'
       + (inclinaison ? ' perspective(1400px) rotateX(' + inclinaison + 'deg)' : '')
       + ' rotate(' + (-rotation) + 'deg)';
     // Repère et étiquettes se redressent (comme des panneaux debout) : l'écrasement de l'inclinaison est compensé verticalement.
     el.style.setProperty('--ey', inclinaison ? String(1 / Math.cos(inclinaison * Math.PI / 180)) : '1');
+    majBrume(el);
   }
   window.incliner = function (deg) {
     inclinaison = deg || 0;
@@ -909,7 +953,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   var decalageDoigts = 0; // rotation ajoutée à deux doigts ; remise à zéro par « Recentrer » et à l'arrêt du guidage
   window.pivoter = function (capDeg, remiseAZero) {
     var el = document.getElementById('carte');
-    if (capDeg === null || capDeg === undefined) { el.style.transition = ''; el.style.transform = ''; rotation = 0; decalageDoigts = 0; inclinaison = 0; if (guidageActif) cadreGuidage(false); guidageActif = false; carte.options.touchZoom = true; carte.dragging.enable(); carte.setMinZoom(0); carte.options.zoomSnap = 1; carte.options.zoomDelta = 1; return; }
+    if (capDeg === null || capDeg === undefined) { el.style.transition = ''; el.style.transform = ''; if (brume) brume.style.opacity = '0'; rotation = 0; decalageDoigts = 0; inclinaison = 0; if (guidageActif) cadreGuidage(false); guidageActif = false; carte.options.touchZoom = true; carte.dragging.enable(); carte.setMinZoom(0); carte.options.zoomSnap = 1; carte.options.zoomDelta = 1; return; }
     if (!guidageActif) {
     guidageActif = true;
     cadreGuidage(true);
