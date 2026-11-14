@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import ImageVariante from '@/components/ImageVariante';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
@@ -69,6 +69,9 @@ export default function AutourFaciliteScreen() {
   // Hauteurs mesurées : la colonne de boutons ne doit jamais passer sur le bloc du bas (voir miseEnPageCommandesCarte).
   const [hauteurEcran, setHauteurEcran] = useState(0);
   const [hauteurBloc, setHauteurBloc] = useState(0);
+  // Petite largeur : libellés courts, pour que les deux boutons de filtre tiennent côte à côte (« Candidatures spontanées » était coupé à droite).
+  const { width: largeurEcran } = useWindowDimensions();
+  const libellesCourts = largeurEcran < 392;
   const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
   const { position, activer } = useLocalisation();
   const [resultat, setResultat] = useState<ResultatAutour | null>(null);
@@ -358,8 +361,8 @@ export default function AutourFaciliteScreen() {
         {/* Filtres : Toutes les offres · Candidatures spontanées · Autour de moi */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 14 }}>
           {([
-            { id: 'offres' as const, libelle: 'Toutes les offres', icone: 'briefcase' as const, couleur: BLEU },
-            { id: 'spontanees' as const, libelle: 'Candidatures spontanées', icone: 'mail' as const, couleur: VIOLET },
+            { id: 'offres' as const, libelle: 'Toutes les offres', court: 'Offres', icone: 'briefcase' as const, couleur: BLEU },
+            { id: 'spontanees' as const, libelle: 'Candidatures spontanées', court: 'Spontanées', icone: 'mail' as const, couleur: VIOLET },
           ]).map((f) => {
             const actif = vue === f.id;
             return (
@@ -374,7 +377,7 @@ export default function AutourFaciliteScreen() {
                 className="flex-row items-center gap-1.5 rounded-full"
                 style={{ height: 38, paddingHorizontal: 14, backgroundColor: actif ? '#fff' : 'rgba(20,24,33,0.92)', borderWidth: actif ? 0 : 1, borderColor: 'rgba(75,85,99,0.8)' }}>
                 <Ionicons name={f.icone} size={14} color={f.couleur} />
-                <Text className="text-[12.5px] font-black" style={{ color: actif ? '#1A1A1A' : '#fff' }}>{f.libelle}</Text>
+                <Text className="text-[12.5px] font-black" style={{ color: actif ? '#1A1A1A' : '#fff' }}>{libellesCourts ? f.court : f.libelle}</Text>
               </Pressable>
             );
           })}

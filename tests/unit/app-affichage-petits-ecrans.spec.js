@@ -144,3 +144,13 @@ test("point 6 — petits écrans : bandeau vert et illustration réduits, textes
     expect(s.slice(Math.max(0, i - 260), i)).toContain("!compact ?"); // le texte est dans une condition « pas petit écran »
   }
 });
+
+test("point 7 — carte « Autour de moi » (Facilité) : boutons de filtre aux libellés courts sur petite largeur (avant : « Candidatures spontanées » coupé à droite)", () => {
+  const s = lire("mobile/src/app/(tabs)/autour.tsx");
+  expect(s).toContain("useWindowDimensions } from 'react-native';");
+  expect(s).toContain("const libellesCourts = largeurEcran < 392;");
+  expect(s).toContain("libelle: 'Toutes les offres', court: 'Offres'");
+  expect(s).toContain("libelle: 'Candidatures spontanées', court: 'Spontanées'");
+  expect(s).toContain("{libellesCourts ? f.court : f.libelle}");
+  expect(s).not.toContain("{f.libelle}</Text>");
+});
