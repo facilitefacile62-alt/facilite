@@ -555,6 +555,16 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // Deux bulles ne sont ASSOCIÉES en une seule que si leurs boutiques sont à 100 m ou moins l'une de l'autre (demande du 14/11/2026). Plus loin, elles peuvent se recouvrir : un appui sur
   // une bulle (ou sur l'épingle de sa boutique) la met au premier plan.
   var DISTANCE_ASSOCIATION_M = 100;
+  // Bulles fermées PAR LA CROIX, une à une (demande du 14/11/2026 : « la croix ne concerne que sa bulle »). Une bulle fermée reste fermée quand la carte se réorganise (zoom) ; elle revient
+  // quand on touche l'épingle de sa boutique, ou quand le Carrousel est éteint puis rallumé.
+  var bullesFermees = {};
+  function fermerBulle(contenu) {
+    var p = popupsOuverts.filter(function (x) { return x.getContent() === contenu; })[0];
+    if (!p) return;
+    p.__cles.forEach(function (k) { bullesFermees[k] = true; });
+    carte.removeLayer(p);
+    popupsOuverts = popupsOuverts.filter(function (x) { return x !== p; });
+  }
   function metres(a, b) {
     var R = 6371000, rad = Math.PI / 180;
     var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
@@ -564,13 +574,17 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // Premier plan : la bulle touchée passe devant les autres (z-index croissant).
   var zBulle = 1000;
   function amenerAuDessus(p) { var el = p && p.getElement(); if (el) el.style.zIndex = String(++zBulle); }
-  function amenerBoutique(cle) { popupsOuverts.forEach(function (p) { if (p.__cles.indexOf(cle) >= 0) amenerAuDessus(p); }); }
+  function amenerBoutique(cle) {
+    // Bulle fermée par sa croix : toucher l'épingle de sa boutique la rouvre (les autres restent comme elles sont, sauf réorganisation due au zoom).
+    if (bullesFermees[cle]) { delete bullesFermees[cle]; zoomFusion = null; if (donneesPopups) fusionnerPopups(); return; }
+    popupsOuverts.forEach(function (p) { if (p.__cles.indexOf(cle) >= 0) amenerAuDessus(p); });
+  }
   function fermerPopups() {
     popupsOuverts.forEach(function (p) { carte.removeLayer(p); });
     popupsOuverts = [];
   }
   function groupesPopups() {
-    var liste = donneesPopups || [];
+    var liste = (donneesPopups || []).filter(function (d) { return !bullesFermees[d.cle]; });
     var parent = liste.map(function (_, i) { return i; });
     function racine(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
     pairesFusion.forEach(function (pr) {
@@ -612,6 +626,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       var bandeClic = el.querySelector('.pb-liste');
       if (f && bandeClic) { bandeClic.scrollBy({ left: f.getAttribute('data-fl') === 'g' ? -176 : 176, behavior: 'smooth' }); return; }
       var t = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (t && t.getAttribute('data-act') === 'fermer-carrousel') { fermerBulle(el); return; }
       if (t && t.getAttribute('data-act') !== 'rien') envoyer(t.getAttribute('data-act'));
     });
     var bande = el.querySelector('.pb-liste');
@@ -747,6 +762,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   }
   window.majPopups = function (liste) {
     fermerPopups();
+    if (!liste || !liste.length) bullesFermees = {};
     donneesPopups = liste && liste.length ? liste : null;
     zoomFusion = null;
     pairesFusion = [];

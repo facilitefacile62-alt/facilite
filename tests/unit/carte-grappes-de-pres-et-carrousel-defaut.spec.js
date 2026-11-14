@@ -31,7 +31,6 @@ test("Carrousel de Locaux : activé par défaut, et de nouveau activé à chaque
   // à chaque retour sur la carte (événement « focus » de la navigation), sauf pendant un guidage
   expect(a).toContain("return navigation.addListener('focus', () => {\n      if (!guidageEnCours.current) setCarrousel(true);\n    });");
   expect(a).toContain("guidageEnCours.current = guidage !== null;");
-  // le comportement existant reste : la croix d'une bulle éteint le Carrousel, le guidage l'éteint puis le rétablit
-  expect(a).toContain("if (id === 'fermer-carrousel') {\n        setCarrousel(false);");
+  // la croix d'une bulle n'éteint PLUS le Carrousel (elle ne ferme que sa bulle : voir carrousel-croix-par-bulle.spec.js) ; le guidage l'éteint puis le rétablit
   expect(a).toContain("carrouselAvantGuidage.current = carrousel;");
 });

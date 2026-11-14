@@ -74,7 +74,8 @@ test("association seulement entre boutiques à 100 m ou moins ; plus loin, les b
 test("un appui sur une bulle, ou sur l'épingle de sa boutique, la met au premier plan (elle ne reste pas cachée sous une autre)", () => {
   const c = carte();
   expect(c).toContain("function amenerAuDessus(p) { var el = p && p.getElement(); if (el) el.style.zIndex = String(++zBulle); }");
-  expect(c).toContain("function amenerBoutique(cle) { popupsOuverts.forEach(function (p) { if (p.__cles.indexOf(cle) >= 0) amenerAuDessus(p); }); }");
+  expect(c).toContain("function amenerBoutique(cle) {");
+  expect(c).toContain("popupsOuverts.forEach(function (p) { if (p.__cles.indexOf(cle) >= 0) amenerAuDessus(p); });");
   expect(c).toContain("['pointerdown', 'touchstart', 'mousedown'].forEach(function (ev) { contenant.addEventListener(ev, function () { amenerAuDessus(p); }, true); });");
   // l'appui sur l'épingle amène la bulle de SA boutique au premier plan, avant tout le reste du traitement du clic
   expect(c).toContain("amenerBoutique(m.id);");

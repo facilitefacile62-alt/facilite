@@ -320,8 +320,7 @@ export default function AutourDeMoiScreen() {
         return;
       }
       if (id === 'fermer-carrousel') {
-        setCarrousel(false);
-        carte?.restaurerVue();
+        // La croix d'une bulle ne ferme QUE sa bulle, dans la page de la carte : le Carrousel reste activé et la carte ne change pas de zoom.
         return;
       }
       if (id.startsWith('boutique:')) {
