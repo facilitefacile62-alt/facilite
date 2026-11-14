@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoCle } from '@/components/EcranConnexion';
 import { SITE_URL } from '@/lib/webEcrans';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // Gabarit des deux écrans « connexion par e-mail » et « mot de passe » (maquettes du 30/10/2026, dossier Telechargement-connexion-email) :
 // bandeau vert #0B3D2A de 150 px avec le logo clé FIXE (halo 88, rond 62, clé 40), feuille crème #F7F4EE aux coins du haut arrondis à 20 px,
@@ -65,11 +66,12 @@ function LiensBas() {
 
 export default function EcranConnexionRefonte({ children, retour }: { children: ReactNode; retour?: () => void }) {
   const insets = useSafeAreaInsets();
+  const compact = useEcranCompact();
   const clavier = useClavierOuvert();
   return (
     <View className="flex-1" style={{ backgroundColor: BANDEAU }}>
-      <View style={{ height: insets.top + 150, paddingTop: insets.top, alignItems: 'center', justifyContent: 'center' }}>
-        <LogoCle taille={88} />
+      <View style={{ height: insets.top + (compact ? 92 : 150), paddingTop: insets.top, alignItems: 'center', justifyContent: 'center' }}>
+        <LogoCle taille={compact ? 60 : 88} />
         {retour ? (
           <Pressable
             onPress={retour}
@@ -87,7 +89,7 @@ export default function EcranConnexionRefonte({ children, retour }: { children: 
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingTop: 22, paddingBottom: clavier ? 16 : Math.max(insets.bottom, 12) + 4, gap: 14 }}>
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 18, paddingTop: compact ? 14 : 22, paddingBottom: clavier ? 16 : Math.max(insets.bottom, 12) + 4, gap: 14 }}>
           {children}
           <View style={{ flexGrow: 1, minHeight: 12 }} />
           {!clavier ? <LiensBas /> : null}

@@ -6,10 +6,12 @@ import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from 'reac
 import BandeauOnboarding from '@/components/BandeauOnboarding';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // Onboarding — Profil express (visiteur), maquette « Onboarding — Profil express ».
 export default function OnboardingProfilExpressScreen() {
   const router = useRouter();
+  const compact = useEcranCompact();
   const { user, profile } = useAuth();
   const connu = (profile?.full_name as string | undefined) ?? '';
   const [prenom, setPrenom] = useState(connu.split(' ')[0] ?? '');
@@ -41,8 +43,8 @@ export default function OnboardingProfilExpressScreen() {
 
   return (
     <BandeauOnboarding image={require('../../../assets/images/onboarding/onboarding-express-v2.jpg')} centrage={30} retour>
-      <Text className="text-[24px] font-bold text-[#111] text-center">Profil express</Text>
-      <Text className="text-[14.5px] text-center mt-2 mb-4" style={{ color: 'rgba(0,0,0,0.5)' }}>Juste votre nom pour commencer vos achats.</Text>
+      <Text className={`text-[24px] font-bold text-[#111] text-center${compact ? ' mb-3' : ''}`}>Profil express</Text>
+      {!compact ? <Text className="text-[14.5px] text-center mt-2 mb-4" style={{ color: 'rgba(0,0,0,0.5)' }}>Juste votre nom pour commencer vos achats.</Text> : null}
 
       <Text className="text-[13.5px] font-black text-[#111] mb-1.5">Prénom</Text>
       <TextInput value={prenom} onChangeText={setPrenom} placeholder="Votre prénom" placeholderTextColor="rgba(0,0,0,0.35)" style={champ} />
@@ -62,7 +64,7 @@ export default function OnboardingProfilExpressScreen() {
             <Ionicons name="cart-outline" size={22} color="#fff" />
             <View>
               <Text className="text-[16px] font-black text-white">Accéder à la marketplace</Text>
-              <Text className="text-[12px] text-white/85">Découvrir et acheter des articles</Text>
+              {!compact ? <Text className="text-[12px] text-white/85">Découvrir et acheter des articles</Text> : null}
             </View>
           </>
         )}

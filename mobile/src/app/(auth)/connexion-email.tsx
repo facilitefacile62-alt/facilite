@@ -15,6 +15,7 @@ import { messageErreurGoogle, messageRefusConnexion } from '@/lib/connexionAppli
 import { useFonctionnalite } from '@/lib/featureFlags';
 import { seConnecterAvecGoogle } from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // Écran 15 — connexion par e-mail et mot de passe (ou Google). Atteint depuis
 // « Besoin d'aide pour te connecter ? ». Mise à jour du 12/10/2026 : même
@@ -25,6 +26,7 @@ import { supabase } from '@/lib/supabase';
 
 export default function ConnexionEmailScreen({ racine = false }: { racine?: boolean } = {}) {
   const router = useRouter();
+  const compact = useEcranCompact();
   // Interrupteurs de l'application (fermés par défaut, illisible = fermé) : inscription, « mot de passe oublié », lien magique.
   const inscriptionOuverte = useFonctionnalite('feat_app_inscription');
   const motDePasseOublieOuvert = useFonctionnalite('feat_app_mot_de_passe_oublie');
@@ -110,10 +112,12 @@ export default function ConnexionEmailScreen({ racine = false }: { racine?: bool
 
   return (
     <EcranConnexion retour={racine ? undefined : retour}>
-      <Text className="text-[26px] font-black text-[#111] mt-1">Connexion</Text>
-      <Text className="text-[15px] mt-1.5 mb-5" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
-        Saisis tes identifiants pour te connecter.
-      </Text>
+      <Text className={`text-[26px] font-black text-[#111] mt-1${compact ? ' mb-4' : ''}`}>Connexion</Text>
+      {!compact ? (
+        <Text className="text-[15px] mt-1.5 mb-5" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
+          Saisis tes identifiants pour te connecter.
+        </Text>
+      ) : null}
 
       {etape === 1 ? (
         <>

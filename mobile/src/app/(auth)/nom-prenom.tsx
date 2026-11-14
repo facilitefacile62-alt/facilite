@@ -8,6 +8,7 @@ import SelecteurDateNaissance, { dateValide } from '@/components/SelecteurDateNa
 import { useAuth } from '@/context/AuthContext';
 import { marquerNomConfirme, nomPropose } from '@/lib/preferencesConnexion';
 import { supabase } from '@/lib/supabase';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // « Comment t'appelles-tu ? » — écrans 07 et 13 (et leurs versions avec
 // clavier), montrés UNE SEULE FOIS, à la toute première connexion d'un
@@ -31,6 +32,7 @@ const champStyle = {
 
 export default function NomPrenomScreen() {
   const router = useRouter();
+  const compact = useEcranCompact();
   const { user, signOut, refreshProfile } = useAuth();
   // Date de naissance (facultative) : gardée pour souhaiter l'anniversaire.
   const [naissance, setNaissance] = useState('');
@@ -71,13 +73,15 @@ export default function NomPrenomScreen() {
   return (
     <EcranConnexion retour={retour}>
       {/* Le titre « Comment t'appelles-tu ? » est retiré (14/11/2026) : à 360 px de large le « ? » restait seul sur sa ligne ; la phrase qui suit dit déjà quoi saisir. */}
-      <Text className="text-[15px] mt-3 mb-5" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
-        {propose.depuisCompte
-          ? 'Nous avons repris le nom de ton compte. Vérifie-le ou corrige-le.'
-          : 'Ton numéro est vérifié. Indique ton prénom et ton nom pour créer ton compte.'}
-      </Text>
+      {!compact ? (
+        <Text className="text-[15px] mt-3 mb-5" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
+          {propose.depuisCompte
+            ? 'Nous avons repris le nom de ton compte. Vérifie-le ou corrige-le.'
+            : 'Ton numéro est vérifié. Indique ton prénom et ton nom pour créer ton compte.'}
+        </Text>
+      ) : null}
 
-      <Text className="text-[15px] font-black text-[#111] mb-2">Prénom</Text>
+      <Text className={`text-[15px] font-black text-[#111] mb-2${compact ? ' mt-3' : ''}`}>Prénom</Text>
       <TextInput
         value={prenom}
         onChangeText={setPrenom}
@@ -103,7 +107,7 @@ export default function NomPrenomScreen() {
 
       <View className="mt-4">
         <SelecteurDateNaissance valeur={naissance} onChange={setNaissance} />
-        <Text className="text-[12.5px] mt-1.5 ml-1" style={{ color: 'rgba(0,0,0,0.45)' }}>Facultatif — pour te souhaiter bon anniversaire.</Text>
+        {!compact ? <Text className="text-[12.5px] mt-1.5 ml-1" style={{ color: 'rgba(0,0,0,0.45)' }}>Facultatif — pour te souhaiter bon anniversaire.</Text> : null}
       </View>
 
       <View className="mt-5">

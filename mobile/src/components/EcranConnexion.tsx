@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CleLogo from '@/components/CleLogo';
 import { SITE_URL } from '@/lib/webEcrans';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // Gabarit commun des écrans de connexion 03 à 14 (spécification du
 // 12/10/2026) : bandeau vert foncé #0B3D2A avec le logo clé FIXE (même taille,
@@ -78,18 +79,19 @@ export function LiensLegaux() {
 export default function EcranConnexion({ children, retour }: { children: ReactNode; retour?: () => void }) {
   const insets = useSafeAreaInsets();
   const clavier = useClavierOuvert();
+  const compact = useEcranCompact();
 
   return (
     <View className="flex-1" style={{ backgroundColor: VERT_BANDEAU }}>
-      <View className="items-center justify-center" style={{ paddingTop: insets.top, height: insets.top + 108 }}>
-        <LogoCle />
+      <View className="items-center justify-center" style={{ paddingTop: insets.top, height: insets.top + (compact ? 62 : 108) }}>
+        <LogoCle taille={compact ? 54 : 90} />
       </View>
 
       <View className="flex-1" style={{ backgroundColor: CREME, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 28, paddingTop: retour ? 6 : 24, paddingBottom: clavier ? 16 : Math.max(insets.bottom, 12) + 4 }}>
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 28, paddingTop: retour ? 6 : compact ? 12 : 24, paddingBottom: clavier ? 16 : Math.max(insets.bottom, 12) + 4 }}>
           {retour ? (
             <Pressable
               onPress={retour}
@@ -103,7 +105,7 @@ export default function EcranConnexion({ children, retour }: { children: ReactNo
           {children}
           {/* Liens légaux dans le flux : en bas de la feuille si le contenu est court,
               sous le contenu s'il est long (écran 17), jamais par-dessus. */}
-          <View style={{ flexGrow: 1, minHeight: 20 }} />
+          <View style={{ flexGrow: 1, minHeight: compact ? 8 : 20 }} />
           {!clavier ? <LiensLegaux /> : null}
         </ScrollView>
       </View>

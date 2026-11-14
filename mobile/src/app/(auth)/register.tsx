@@ -20,6 +20,7 @@ import { useFonctionnalite } from '@/lib/featureFlags';
 import { LIBELLE_UTILISER_EMAIL, MESSAGE_CODE_TARDE, libelleRenvoi } from '@/lib/messagesCode';
 import { seConnecterAvecGoogle } from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // Écran 17 — inscription. Port de src/app/register/page.js : Nom/Prénom
 // concaténés en un seul full_name (le déclencheur handle_new_user l'attend),
@@ -35,6 +36,7 @@ type Methode = 'telephone' | 'email';
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const compact = useEcranCompact();
   const [methodeChoisie, setMethode] = useState<Methode>('email');
   // Interrupteur feat_connexion_telephone (fermé par défaut) : fermé, l'inscription se fait par Google ou par e-mail seulement.
   const telephoneOuvert = useFonctionnalite('feat_connexion_telephone');
@@ -141,10 +143,12 @@ export default function RegisterScreen() {
 
   return (
     <EcranConnexion retour={retour}>
-      <Text className="text-[26px] font-black text-[#111] mt-1">Sign Up</Text>
-      <Text className="text-[15px] mt-1.5 mb-4" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
-        Create your account to get started.
-      </Text>
+      <Text className={`text-[26px] font-black text-[#111] mt-1${compact ? ' mb-3' : ''}`}>Sign Up</Text>
+      {!compact ? (
+        <Text className="text-[15px] mt-1.5 mb-4" style={{ color: 'rgba(0,0,0,0.55)', lineHeight: 21 }}>
+          Create your account to get started.
+        </Text>
+      ) : null}
 
       {codeEnvoye ? (
         <View className="gap-3.5">

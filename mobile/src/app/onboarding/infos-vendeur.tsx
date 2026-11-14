@@ -11,12 +11,14 @@ import { terminerOnboarding } from '@/lib/onboarding';
 import { creerBoutique, enregistrerIdentiteVendeur } from '@/lib/vendeur';
 import { useLocalisation } from '@/lib/useLocalisation';
 import type { Position } from '@/lib/marketplace';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // Onboarding — Infos vendeur (maquette « Onboarding — Infos vendeur ») :
 // identité et boutique réunies en un seul écran, à la différence du parcours
 // « Devenir Vendeur » en 2 étapes utilisé plus tard depuis le profil.
 export default function OnboardingInfosVendeurScreen() {
   const router = useRouter();
+  const compact = useEcranCompact();
   const { user, profile } = useAuth();
   const { activer } = useLocalisation();
   const connu = (profile?.full_name as string | undefined) ?? '';
@@ -84,8 +86,8 @@ export default function OnboardingInfosVendeurScreen() {
             </View>
           </View>
 
-          <Text className="text-[22px] font-bold text-[#111]">Informations Vendeur &amp; Boutique</Text>
-          <Text className="text-[14px] mt-1 mb-4" style={{ color: 'rgba(0,0,0,0.5)' }}>Ces informations apparaîtront sur votre boutique.</Text>
+          <Text className={`text-[22px] font-bold text-[#111]${compact ? ' mb-3' : ''}`}>Informations Vendeur &amp; Boutique</Text>
+          {!compact ? <Text className="text-[14px] mt-1 mb-4" style={{ color: 'rgba(0,0,0,0.5)' }}>Ces informations apparaîtront sur votre boutique.</Text> : null}
 
           <View className="flex-row gap-3">
             <View className="flex-1">

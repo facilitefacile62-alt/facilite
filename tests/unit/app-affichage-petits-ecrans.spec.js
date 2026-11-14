@@ -107,3 +107,40 @@ test("point 5 — « Nom et prénom » : le titre « Comment t'appelles-tu ? » 
   expect(n).toContain("Prénom</Text>");
   expect(n).toContain("Nom</Text>");
 });
+
+test("point 6 — petits écrans : bandeau vert et illustration réduits, textes de détail retirés (avant : jusqu'à 156 px de contenu caché à 320×568)", () => {
+  const { estPetitEcran, HAUTEUR_UTILE_PETIT_ECRAN } = charger("mobile/src/lib/ecranCompactLogique.ts");
+  expect(HAUTEUR_UTILE_PETIT_ECRAN).toBe(690);
+  // hauteur utile = hauteur de la fenêtre moins la barre d'état et la barre de navigation
+  for (const h of [568, 640, 667]) expect(estPetitEcran(h)).toBe(true);
+  for (const h of [720, 800, 812, 915]) expect(estPetitEcran(h)).toBe(false);
+  expect(estPetitEcran(720 - 24 - 48)).toBe(true); // un 360×720 avec ses barres
+  expect(estPetitEcran(0)).toBe(false); // hauteur inconnue : mise en page habituelle
+  // gabarits : bandeau et logo réduits, espace avant les liens légaux réduit
+  const e = lire("mobile/src/components/EcranConnexion.tsx");
+  expect(e).toContain("height: insets.top + (compact ? 62 : 108)");
+  expect(e).toContain("<LogoCle taille={compact ? 54 : 90} />");
+  expect(e).toContain("minHeight: compact ? 8 : 20");
+  const r = lire("mobile/src/components/EcranConnexionRefonte.tsx");
+  expect(r).toContain("height: insets.top + (compact ? 92 : 150)");
+  expect(r).toContain("<LogoCle taille={compact ? 60 : 88} />");
+  expect(lire("mobile/src/components/BandeauOnboarding.tsx")).toContain("height: compact ? 130 : 250");
+  // textes de détail retirés sur petit écran, titres et champs inchangés
+  const detail = [
+    ["mobile/src/app/onboarding/mot-de-passe.tsx", "Facultatif. Il te servira si le code de confirmation n’arrive pas"],
+    ["mobile/src/app/(auth)/nom-prenom.tsx", "Ton numéro est vérifié. Indique ton prénom et ton nom pour créer ton compte."],
+    ["mobile/src/app/(auth)/nom-prenom.tsx", "Facultatif — pour te souhaiter bon anniversaire."],
+    ["mobile/src/app/(auth)/connexion-email.tsx", "Saisis tes identifiants pour te connecter."],
+    ["mobile/src/app/(auth)/register.tsx", "Create your account to get started."],
+    ["mobile/src/app/onboarding/infos-vendeur.tsx", "Ces informations apparaîtront sur votre boutique."],
+    ["mobile/src/app/onboarding/profil-express.tsx", "Juste votre nom pour commencer vos achats."],
+    ["mobile/src/app/onboarding/profil-express.tsx", "Découvrir et acheter des articles"],
+  ];
+  for (const [f, texte] of detail) {
+    const s = lire(f);
+    expect(s).toContain("useEcranCompact");
+    const i = s.indexOf(texte);
+    expect(i).toBeGreaterThan(0);
+    expect(s.slice(Math.max(0, i - 260), i)).toContain("!compact ?"); // le texte est dans une condition « pas petit écran »
+  }
+});

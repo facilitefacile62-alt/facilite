@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEcranCompact } from '@/lib/ecranCompact';
 
 // Gabarit des écrans d'onboarding 23 à 26 : illustration pleine largeur de
 // 250 px (recadrée `cover`, centrée à `centrage` % en hauteur), sous laquelle
@@ -23,6 +24,7 @@ export default function BandeauOnboarding({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const compact = useEcranCompact();
   return (
     <View className="flex-1" style={{ backgroundColor: '#FAF6F1' }}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
@@ -33,7 +35,7 @@ export default function BandeauOnboarding({
             source={image}
             contentFit="cover"
             contentPosition={{ top: `${centrage}%`, left: '50%' }}
-            style={{ width: '100%', height: 250 }}
+            style={{ width: '100%', height: compact ? 130 : 250 }}
           />
         </View>
         <View
