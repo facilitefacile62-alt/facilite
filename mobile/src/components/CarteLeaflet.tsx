@@ -130,9 +130,12 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   .popup-carrousel .pb-art { width: 80px; }
   .popup-carrousel .pb-photo { width: 80px; height: 96px; }
   .popup-carrousel .pb-titre { font-size: 10.5px; }
-  .popup-carrousel .pb-it { display: block; margin-top: 4px; padding: 6px 0; border-radius: 10px; background: #10B981; color: #fff; text-align: center; font: 800 11px system-ui, sans-serif; cursor: pointer; }
-  .popup-carrousel .pb-it { border-radius: 999px; background: #0F766E; }
-  .popup-carrousel .pb-it.pb-dem { margin-top: 3px; background: #CCFBF1; color: #0F766E; }
+  /* Un seul couple de boutons sous les produits (modèle du 14/11/2026) : Itinéraire plein, Démarrer clair bordé, côte à côte. */
+  .popup-carrousel .pb-actions { display: flex; gap: 8px; padding: 6px 12px 4px; }
+  .popup-carrousel .pb-bt { flex: 1; min-width: 0; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; font: 800 11.5px system-ui, sans-serif; cursor: pointer; white-space: nowrap; box-sizing: border-box; }
+  .popup-carrousel .pb-bt svg { flex: none; }
+  .popup-carrousel .pb-bt-it { background: #10B981; color: #fff; }
+  .popup-carrousel .pb-bt-dem { background: #D1FAE5; color: #065F46; border: 1.5px solid #10B981; }
   .popup-carrousel .pb-fenetre-ic { width: 140px; margin: 0 auto 4px; overflow: hidden; height: 30px; position: relative; }
   .popup-carrousel .pb-piste-ic { position: relative; height: 30px; }
   .popup-carrousel .pb-ic { position: absolute; top: 1px; left: 0; width: 26px; height: 26px; border-radius: 9999px; overflow: hidden; background: #fff; border: 2px solid #E2E8F0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; padding: 0; }
@@ -569,10 +572,13 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       var a = x.a;
       return '<div class="pb-art" data-bde="' + esc(x.b) + '"><div data-act="article:' + esc(a.id) + '"><div class="pb-photo">'
         + (a.photo ? '<img src="' + esc(a.photo) + '" />' : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:34px">' + esc(a.icone || '') + '</div>')
-        + '<span class="pb-prix">' + esc(a.prix) + '</span></div><div class="pb-titre">' + esc(a.titre) + '</div></div>'
-        + '<div class="pb-it" data-act="itineraire:' + esc(x.b) + '">Itinéraire</div>'
-        + '<div class="pb-it pb-dem" data-act="demarrer:' + esc(x.b) + '">Démarrer</div></div>';
+        + '<span class="pb-prix">' + esc(a.prix) + '</span></div><div class="pb-titre">' + esc(a.titre) + '</div></div></div>';
     }).join('');
+    // Boutique visée par les deux boutons : celle de l'article le plus à gauche (une seule boutique : toujours la même).
+    var icItineraire = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5L21 3l-8.5 18-2-7.5z"/></svg>';
+    var icDemarrer = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
+    var boutonsHtml = '<div class="pb-actions"><div class="pb-bt pb-bt-it" data-act="itineraire:' + esc(membres[0].cle) + '">' + icItineraire + 'Itinéraire</div>'
+      + '<div class="pb-bt pb-bt-dem" data-act="demarrer:' + esc(membres[0].cle) + '">' + icDemarrer + 'Démarrer</div></div>';
     var icones = multi ? '<div class="pb-fenetre-ic"><div class="pb-piste-ic">' + membres.map(function (m) {
       var a = m.avatar || {};
       return '<div class="pb-ic" data-ic="' + esc(m.cle) + '" data-act="boutique:' + esc(m.cle) + '" title="' + esc(m.titre) + '">' + (a.uri ? '<img src="' + esc(a.uri) + '" />' : esc(a.emoji || '🏪')) + '</div>';
@@ -581,7 +587,8 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       + (multi ? '<div class="pb-compte">' + membres.length + ' boutiques · ' + arts.length + ' article' + (arts.length > 1 ? 's' : '') + '</div>' : (membres[0].sous ? '<div class="pb-lieu">📍 ' + esc(membres[0].sous) + '</div>' : ''))
       + '</div><div class="pb-x" data-act="fermer-carrousel">✕</div></div>'
       + '<div class="pb-conteneur">' + (arts.length ? '<div class="pb-liste">' + cartes + '</div>' : '<div class="pb-vide">Aucun article.</div>')
-      + '<div class="pb-fleche" data-fl="g" style="left:-4px">‹</div><div class="pb-fleche" data-fl="d" style="right:-4px">›</div></div>';
+      + '<div class="pb-fleche" data-fl="g" style="left:-4px">‹</div><div class="pb-fleche" data-fl="d" style="right:-4px">›</div></div>'
+      + boutonsHtml;
     el.addEventListener('click', function (e) {
       var f = e.target.closest ? e.target.closest('[data-fl]') : null;
       var bandeClic = el.querySelector('.pb-liste');
@@ -592,9 +599,17 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     var bande = el.querySelector('.pb-liste');
     if (bande) {
       var fg = el.querySelector('[data-fl="g"]'), fd = el.querySelector('[data-fl="d"]');
+      var boutonIt = el.querySelector('.pb-bt-it'), boutonDem = el.querySelector('.pb-bt-dem');
+      var viser = function () {
+        if (!multi || !boutonIt || !boutonDem) return;
+        var z = bande.getBoundingClientRect(), cible = null;
+        bande.querySelectorAll('.pb-art').forEach(function (c) { if (cible === null && c.getBoundingClientRect().right > z.left + 8) cible = c.getAttribute('data-bde'); });
+        if (cible) { boutonIt.setAttribute('data-act', 'itineraire:' + cible); boutonDem.setAttribute('data-act', 'demarrer:' + cible); }
+      };
       var maj = function () {
         fg.style.display = bande.scrollLeft > 2 ? 'block' : 'none';
         fd.style.display = bande.scrollLeft + bande.clientWidth < bande.scrollWidth - 2 ? 'block' : 'none';
+        viser();
       };
       bande.addEventListener('scroll', maj);
       setTimeout(maj, 60); setTimeout(maj, 400);
