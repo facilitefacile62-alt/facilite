@@ -154,3 +154,36 @@ test("point 7 — carte « Autour de moi » (Facilité) : boutons de filtre aux 
   expect(s).toContain("{libellesCourts ? f.court : f.libelle}");
   expect(s).not.toContain("{f.libelle}</Text>");
 });
+
+test("point 8 — page Offres : le bandeau vert ne garde que le titre « Offres d'Emploi Disponibles », sur UNE ligne à toutes les largeurs (avant : eyebrow, phrase d'explication et pastille ; titre sur deux lignes)", () => {
+  const { taillePoliceTitreOffres, TAILLE_TITRE_OFFRES_NORMALE, TAILLE_TITRE_OFFRES_MIN, LARGEUR_TITRE_OFFRES_EN_EM, MARGES_HORIZONTALES_BANDEAU_OFFRES } = charger("mobile/src/lib/tailleTitreOffres.ts");
+  expect(TAILLE_TITRE_OFFRES_NORMALE).toBe(19);
+  expect(MARGES_HORIZONTALES_BANDEAU_OFFRES).toBe(62);
+  // le titre (16 em par prudence) tient dans la largeur disponible aux 14 tailles de téléphone
+  const largeurs = [320, 344, 360, 375, 384, 390, 393, 412, 414, 430];
+  for (const largeur of largeurs) {
+    const taille = taillePoliceTitreOffres(largeur);
+    expect(taille * LARGEUR_TITRE_OFFRES_EN_EM).toBeLessThanOrEqual(largeur - MARGES_HORIZONTALES_BANDEAU_OFFRES);
+    expect(taille).toBeLessThanOrEqual(TAILLE_TITRE_OFFRES_NORMALE);
+    expect(taille).toBeGreaterThanOrEqual(TAILLE_TITRE_OFFRES_MIN);
+  }
+  expect(taillePoliceTitreOffres(320)).toBe(16.1);
+  expect(taillePoliceTitreOffres(360)).toBe(18.6);
+  expect(taillePoliceTitreOffres(412)).toBe(19);
+  // jamais au-dessus de la taille normale, jamais sous le plancher ; valeur absurde : taille normale
+  expect(taillePoliceTitreOffres(2000)).toBe(19);
+  expect(taillePoliceTitreOffres(100)).toBe(14);
+  expect(taillePoliceTitreOffres(0)).toBe(19);
+  // plus l'écran est large, plus la police grandit (jamais l'inverse)
+  let precedent = 0;
+  for (let l = 280; l <= 450; l += 5) { const t = taillePoliceTitreOffres(l); expect(t).toBeGreaterThanOrEqual(precedent); precedent = t; }
+
+  const source = lire("mobile/src/app/(tabs)/offres.tsx");
+  expect(source).toContain("Offres d&apos;Emploi Disponibles");
+  expect(source).not.toContain("CATALOGUE DES EMPLOIS");
+  expect(source).not.toContain("Explorez toutes les opportunités");
+  expect(source).not.toContain("briefcase-outline");
+  expect(source).toContain("taillePoliceTitreOffres(largeurEcran)");
+  expect(source).toContain("numberOfLines={1}");
+  expect(source).not.toContain("maxWidth: '82%'");
+});

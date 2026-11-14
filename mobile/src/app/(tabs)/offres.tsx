@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { arreterAudioSiHorsEcran } from '@/components/BoutonAudioOffre';
 import CarteOffre from '@/components/CarteOffre';
 import FaciliteHeader from '@/components/FaciliteHeader';
 import { useAuth } from '@/context/AuthContext';
+import { taillePoliceTitreOffres } from '@/lib/tailleTitreOffres';
 import { useCandidateMatchScores } from '@/lib/useCandidateMatchScores';
 import { compterOffres, useOffresReelles, type EtatOffres } from '@/lib/useOffresReelles';
 
@@ -31,6 +32,7 @@ const surVisibles = ({ viewableItems }: { viewableItems: { key: string }[] }) =>
 
 export default function OffresScreen() {
   const router = useRouter();
+  const { width: largeurEcran } = useWindowDimensions();
   const { user } = useAuth();
   const [etat, setEtat] = useState<EtatOffres>('disponibles');
   const [limite, setLimite] = useState(PAS_PAGINATION);
@@ -72,31 +74,15 @@ export default function OffresScreen() {
           ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
           ListHeaderComponent={
             <View style={{ marginBottom: 12, marginTop: 10, gap: 10 }}>
-              <LinearGradient
-                colors={['#0d3b34', '#0f4f42']}
-                style={{ borderRadius: 18, padding: 18, position: 'relative' }}>
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: 14,
-                    right: 14,
-                    width: 36,
-                    height: 36,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(255,255,255,0.12)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <Ionicons name="briefcase-outline" size={18} color="#9FE9D4" />
-                </View>
-                <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: '#6EE7C9' }}>
-                  CATALOGUE DES EMPLOIS
-                </Text>
-                <Text style={{ color: '#FFFFFF', fontSize: 19, fontWeight: '900', marginTop: 5, maxWidth: '82%' }}>
+              <LinearGradient colors={['#0d3b34', '#0f4f42']} style={{ borderRadius: 18, padding: 18 }}>
+                {/* Titre seul, sur UNE ligne à toutes les largeurs (demande du 14/11/2026 : plus de
+                    sur-titre, plus de phrase d'explication, plus de pastille). */}
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  style={{ color: '#FFFFFF', fontSize: taillePoliceTitreOffres(largeurEcran), fontWeight: '900' }}>
                   Offres d&apos;Emploi Disponibles
-                </Text>
-                <Text style={{ color: '#D8F3EA', fontSize: 12.5, lineHeight: 19, marginTop: 6 }}>
-                  Explorez toutes les opportunités publiées par nos recruteurs au Sénégal et postulez en un clic.
                 </Text>
               </LinearGradient>
 
