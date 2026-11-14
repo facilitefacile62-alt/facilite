@@ -201,3 +201,25 @@ test("point 9 — Extracteur et Candidature spontanée : le bandeau vert ne gard
   expect(spontanee).toContain("Voir les dépôts physiques");
   expect(spontanee).toContain("Toutes les entreprises (");
 });
+
+test("point 10 — carte « Autour de moi » (Facilité) : le bloc du bas est réduit d'environ un quart (avant : 212 px de haut, 158 px mesurés après), zones tactiles gardées à 44 px", () => {
+  const { BLOC_CARTE } = charger("mobile/src/lib/dimensionsBlocCarte.ts");
+  // hauteur MESURÉE dans l'aperçu aux 14 tailles : 34 + 46 + 100 + écarts = 212 px avant ; 27 + 36 + 75 + écarts = 158 px après
+  const apres = 27 + 36 + 75 + 2 * BLOC_CARTE.ecartEntreBlocs + BLOC_CARTE.margeBas;
+  expect(apres).toBeLessThanOrEqual(160);
+  expect(apres).toBeLessThan(212 * 0.78);
+  // la bascule et les flèches restent faciles à toucher grâce à la zone tactile élargie
+  expect(BLOC_CARTE.bascule.hauteur + 2 * BLOC_CARTE.bascule.zoneTactile).toBeGreaterThanOrEqual(44);
+  expect(BLOC_CARTE.fleche.taille + 2 * BLOC_CARTE.fleche.zoneTactile).toBeGreaterThanOrEqual(44);
+  // les textes restent lisibles
+  expect(BLOC_CARTE.bandeau.texte).toBeGreaterThanOrEqual(11);
+  expect(BLOC_CARTE.bascule.texte).toBeGreaterThanOrEqual(12);
+  expect(BLOC_CARTE.pastille.ville).toBeGreaterThanOrEqual(10);
+  expect(BLOC_CARTE.pastille.texte).toBeGreaterThanOrEqual(9);
+  const s = lire("mobile/src/app/(tabs)/autour.tsx");
+  expect(s).toContain("import { BLOC_CARTE } from '@/lib/dimensionsBlocCarte';");
+  for (const brut of ["minHeight: 100", "height: 38, paddingHorizontal: 22", "width: 124", "width: 66", "width: actif ? 52 : 46", "paddingBottom: 12, gap: 10"]) expect(s).not.toContain(brut);
+  for (const lu of ["BLOC_CARTE.margeBas", "BLOC_CARTE.bascule.hauteur", "BLOC_CARTE.panneau.hauteurMin", "BLOC_CARTE.pastille.diametreActif", "BLOC_CARTE.offre.largeur", "BLOC_CARTE.fleche.taille"]) expect(s).toContain(lu);
+  // la colonne de boutons lit la hauteur mesurée du bloc : elle profite seule de la place libérée
+  expect(s).toContain("onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)}");
+});

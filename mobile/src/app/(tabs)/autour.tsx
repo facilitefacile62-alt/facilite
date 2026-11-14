@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BLOC_CARTE } from '@/lib/dimensionsBlocCarte';
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
 
 import CarteLeaflet, { type CommandesCarte, type MarqueurCarte, type PopupBoutique } from '@/components/CarteLeaflet';
@@ -410,10 +411,10 @@ export default function AutourFaciliteScreen() {
         </View>
       ) : null}
 
-      <View onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10 }}>
-        <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: courantSp || vue === 'spontanees' ? 'rgba(124,58,237,0.96)' : 'rgba(24,119,242,0.96)', paddingHorizontal: 16, paddingVertical: 9, maxWidth: '100%' }}>
-          <Ionicons name={vue === 'spontanees' ? 'mail' : 'briefcase'} size={13} color="#fff" />
-          <Text className="text-[12px] font-extrabold text-white" numberOfLines={1}>
+      <View onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs }}>
+        <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: courantSp || vue === 'spontanees' ? 'rgba(124,58,237,0.96)' : 'rgba(24,119,242,0.96)', paddingHorizontal: BLOC_CARTE.bandeau.paddingHorizontal, paddingVertical: BLOC_CARTE.bandeau.paddingVertical, maxWidth: '100%' }}>
+          <Ionicons name={vue === 'spontanees' ? 'mail' : 'briefcase'} size={BLOC_CARTE.bandeau.icone} color="#fff" />
+          <Text className="font-extrabold text-white" style={{ fontSize: BLOC_CARTE.bandeau.texte }} numberOfLines={1}>
             {courantSp
               ? `${libelleSpontanees(courantSp.entreprises.length)} de candidature spontanée à ${courantSp.ville}`
               : courantEnt
@@ -429,7 +430,7 @@ export default function AutourFaciliteScreen() {
         </View>
 
         {vue === 'offres' ? (
-          <View className="flex-row self-center rounded-full p-1" style={{ backgroundColor: 'rgba(20,24,33,0.9)' }}>
+          <View className="flex-row self-center rounded-full" style={{ backgroundColor: 'rgba(20,24,33,0.9)', padding: BLOC_CARTE.bascule.cadre }}>
             {([
               { id: 'entreprises' as const, libelle: 'Entreprises' },
               { id: 'offres' as const, libelle: 'Offres' },
@@ -441,16 +442,17 @@ export default function AutourFaciliteScreen() {
                   onPress={() => setOnglet(o.id)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: actif }}
+                  hitSlop={{ top: BLOC_CARTE.bascule.zoneTactile, bottom: BLOC_CARTE.bascule.zoneTactile }}
                   className="rounded-full items-center justify-center"
-                  style={{ height: 38, paddingHorizontal: 22, backgroundColor: actif ? '#fff' : 'transparent' }}>
-                  <Text className="text-[13.5px] font-black" style={{ color: actif ? '#1A1A1A' : 'rgba(255,255,255,0.75)' }}>{o.libelle}</Text>
+                  style={{ height: BLOC_CARTE.bascule.hauteur, paddingHorizontal: BLOC_CARTE.bascule.paddingHorizontal, backgroundColor: actif ? '#fff' : 'transparent' }}>
+                  <Text className="font-black" style={{ fontSize: BLOC_CARTE.bascule.texte, color: actif ? '#1A1A1A' : 'rgba(255,255,255,0.75)' }}>{o.libelle}</Text>
                 </Pressable>
               );
             })}
           </View>
         ) : null}
 
-        <View className="rounded-[20px] py-2" style={{ backgroundColor: 'rgba(20,24,33,0.92)', minHeight: 100 }}>
+        <View style={{ backgroundColor: 'rgba(20,24,33,0.92)', borderRadius: BLOC_CARTE.panneau.rayon, paddingVertical: BLOC_CARTE.panneau.paddingVertical, minHeight: BLOC_CARTE.panneau.hauteurMin }}>
           {/* Flèches FIXES (elles ne défilent pas), à la couleur de la barre de navigation du bas. */}
           {([
             { sens: -1, cote: 'left', icone: 'chevron-back', nom: 'Précédent' },
@@ -465,10 +467,10 @@ export default function AutourFaciliteScreen() {
                 (offresActif ? listeOffres : listePastilles).current?.scrollToOffset({ offset: cible, animated: true });
               }}
               accessibilityLabel={f.nom}
-              hitSlop={6}
+              hitSlop={BLOC_CARTE.fleche.zoneTactile}
               className="absolute items-center justify-center rounded-full"
-              style={{ [f.cote]: 6, top: 34, width: 32, height: 32, backgroundColor: '#e3dbcc', zIndex: 5, boxShadow: '0 2px 6px rgba(0,0,0,0.35)' }}>
-              <Ionicons name={f.icone} size={18} color="#1A1A1A" />
+              style={{ [f.cote]: 6, top: BLOC_CARTE.fleche.haut, width: BLOC_CARTE.fleche.taille, height: BLOC_CARTE.fleche.taille, backgroundColor: '#e3dbcc', zIndex: 5, boxShadow: '0 2px 6px rgba(0,0,0,0.35)' }}>
+              <Ionicons name={f.icone} size={BLOC_CARTE.fleche.icone} color="#1A1A1A" />
             </Pressable>
           ))}
           {(vue === 'offres' ? groupes.length === 0 && sansVilleFiltrees.length === 0 : groupesSpontanes.length + LIEUX.length === 0) ? (
@@ -486,16 +488,16 @@ export default function AutourFaciliteScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ paddingHorizontal: 12, gap: 12 }}
               renderItem={({ item }) => (
-                <Pressable onPress={() => router.push(`/offre/${item.id}` as Href)} style={{ width: 124 }}>
-                  <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: 124, height: 70, backgroundColor: '#E4DED2' }}>
+                <Pressable onPress={() => router.push(`/offre/${item.id}` as Href)} style={{ width: BLOC_CARTE.offre.largeur }}>
+                  <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage, backgroundColor: '#E4DED2' }}>
                     {item.affiche && !item.affiche.startsWith('data:') ? (
-                      <ImageVariante uri={item.affiche} largeur={480} alt={item.titre} style={{ width: 124, height: 70 }} contentFit="cover" />
+                      <ImageVariante uri={item.affiche} largeur={480} alt={item.titre} style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage }} contentFit="cover" />
                     ) : (
                       <Ionicons name="briefcase-outline" size={22} color="rgba(0,0,0,0.3)" />
                     )}
                   </View>
-                  <Text className="text-[11.5px] font-bold text-white mt-1.5" numberOfLines={1}>{item.titre}</Text>
-                  <Text className="text-[10.5px]" style={{ color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.entreprise} · {item.ville}</Text>
+                  <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre, marginTop: BLOC_CARTE.offre.ecartTexte }} numberOfLines={1}>{item.titre}</Text>
+                  <Text style={{ fontSize: BLOC_CARTE.offre.entreprise, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.entreprise} · {item.ville}</Text>
                 </Pressable>
               )}
             />
@@ -512,14 +514,14 @@ export default function AutourFaciliteScreen() {
               renderItem={({ item }) => {
                 const actif = selection === item.cle;
                 return (
-                  <Pressable onPress={() => choisirVille(item.cle)} className="items-center" style={{ width: 66 }}>
+                  <Pressable onPress={() => choisirVille(item.cle)} className="items-center" style={{ width: BLOC_CARTE.pastille.largeur }}>
                     <View
                       className="items-center justify-center rounded-full"
-                      style={{ width: actif ? 52 : 46, height: actif ? 52 : 46, backgroundColor: item.couleur, borderWidth: actif ? 3 : 2, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
-                      <Text className="text-[20px] font-black text-white">{item.n}</Text>
+                      style={{ width: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, height: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, backgroundColor: item.couleur, borderWidth: actif ? BLOC_CARTE.pastille.bordureActive : BLOC_CARTE.pastille.bordure, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
+                      <Text className="font-black text-white" style={{ fontSize: BLOC_CARTE.pastille.nombre }}>{item.n}</Text>
                     </View>
-                    <Text className="text-[11.5px] font-bold text-white mt-1.5 text-center" numberOfLines={1}>{item.ville}</Text>
-                    <Text className="text-[10.5px]" style={{ color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.texte}</Text>
+                    <Text className="font-bold text-white text-center" style={{ fontSize: BLOC_CARTE.pastille.ville, marginTop: BLOC_CARTE.pastille.ecartTexte }} numberOfLines={1}>{item.ville}</Text>
+                    <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.texte}</Text>
                   </Pressable>
                 );
               }}
