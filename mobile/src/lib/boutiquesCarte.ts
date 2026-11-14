@@ -1,3 +1,4 @@
+import { ensemblesDeProduits, garderBoutiquesAvecProduits } from '@/lib/boutiquesAvecProduitsLogique';
 import { distanceKm, type Position } from '@/lib/marketplace';
 import { supabase } from '@/lib/supabase';
 
@@ -37,11 +38,11 @@ export async function chargerBoutiquesCarte(depuis: Position | null): Promise<Bo
     .limit(200);
   if (error) throw new Error(error.message);
 
-  // Boutiques qui ont au moins un article actif en stock (une seule requête légère).
-  const { data: enStockData } = await supabase.from('marketplace_items').select('store_id').eq('actif', true).gt('quantite', 0).limit(2000);
-  const idsEnStock = new Set((enStockData ?? []).map((r) => r.store_id as string));
+  // Articles actifs (une seule requête légère) : on en tire les boutiques qui ont au moins un produit (les autres n'ont ni bulle ni point sur la carte) et celles qui ont du stock.
+  const { data: articlesData, error: erreurArticles } = await supabase.from('marketplace_items').select('store_id, quantite').eq('actif', true).limit(5000);
+  const { avecProduit, enStock: idsEnStock } = ensemblesDeProduits((articlesData ?? []) as { store_id: string | null; quantite: number | null }[]);
 
-  const liste = (data ?? []).map((b) => ({
+  const toutes = (data ?? []).map((b) => ({
     id: b.id as string,
     nom: (b.nom as string) || 'Boutique',
     quartier: (b.quartier as string | null) ?? null,
@@ -55,5 +56,7 @@ export async function chargerBoutiquesCarte(depuis: Position | null): Promise<Bo
     enStock: idsEnStock.has(b.id as string),
     telephone: (b.telephone_whatsapp as string | null) ?? null,
   }));
+  // Lecture des articles en échec : on ne cache aucune boutique (voir garderBoutiquesAvecProduits).
+  const liste = garderBoutiquesAvecProduits(toutes, avecProduit, !erreurArticles);
   return liste.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
 }
