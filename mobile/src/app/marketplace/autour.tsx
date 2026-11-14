@@ -583,7 +583,6 @@ export default function AutourDeMoiScreen() {
         regions
         margeHaut={insets.top + 125}
         margeBas={265}
-        margeBasBulles={hauteurBloc > 0 ? hauteurBloc + 14 : undefined}
         ajuster={!guidage && !selection && !routeActive && cleListe !== cleAjustee}
         focus={selection ?? (routeActive ? boutiqueParam ?? null : null)}
         popup={carrousel ? null : popup}
