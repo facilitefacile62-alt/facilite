@@ -59,8 +59,8 @@ test("point 2 — Messages : les pastilles de filtre passent à la ligne au lieu
 
 test("point 3 — Candidature spontanée : les deux filtres passent à la ligne (avant : « Stations-Services » dépassait de l'écran jusqu'à 384 px de large)", () => {
   const c = lire("mobile/src/app/candidature-spontanee.tsx");
-  expect(c).toContain('<View className="flex-row flex-wrap gap-2 mt-4">');
-  expect(c).not.toContain('<View className="flex-row gap-2 mt-4">\n                <Pressable\n                  onPress={() => setFiltre(\'toutes\')}');
+  expect(c).toContain('<View className="flex-row flex-wrap gap-2 mt-3">');
+  expect(c).not.toContain('<View className="flex-row gap-2 mt-3">\n                <Pressable\n                  onPress={() => setFiltre(\'toutes\')}');
 });
 
 test("point 4 — carte « Autour de moi » : la colonne de boutons ne passe plus sur le bloc du bas (avant : 4 recouvrements à 320×568, 1 à 360×640, 1 à 375×667)", () => {
@@ -200,8 +200,8 @@ test("point 9 — Extracteur et Candidature spontanée : le bandeau vert ne gard
   // l'encadré bleu « emplois de journalier » et son bouton (sans écran derrière lui) sont retirés aussi
   for (const retire of ["Vous recherchez plutôt", "Voir les dépôts physiques", "Découvrez notre répertoire", "BIENTOT", "Alert"]) expect(spontanee).not.toContain(retire);
   // le reste de l'écran est intact : filtres, recherche, cartes d'entreprises
-  expect(spontanee).toContain("Toutes les entreprises (");
-  expect(spontanee).toContain("Stations-Services (");
+  expect(spontanee).toContain("'Toutes les entreprises'");
+  expect(spontanee).toContain("'Stations-Services'");
   expect(spontanee).toContain("Rechercher une entreprise ou un domaine");
 });
 
@@ -239,4 +239,29 @@ test("point 11 — Menu (Facilité et Locaux) : « Réglages » et « Mise à jo
   expect(s).toContain("style={{ width: '50%', padding: 6 }}");
   expect(s).not.toContain("width: '48%'");
   expect(s).not.toContain("style={{ gap: 12 }}>\n      {liste.map");
+});
+
+test("point 13 — Candidature spontanée : écran mis en ordre, filtres côte à côte sur une ligne, écritures réduites (avant : filtres l'un sous l'autre à 320 px, titre 20 px, cartes de 110 px)", () => {
+  const s = lire("mobile/src/app/candidature-spontanee.tsx");
+  // filtres : libellés courts sous 412 px de large pour tenir sur une ligne, libellés complets au-dessus
+  expect(s).toContain("const libellesCourts = largeurEcran < 412;");
+  expect(s).toContain("{libellesCourts ? 'Toutes' : 'Toutes les entreprises'} ({SPONTANEOUS_COMPANIES.length})");
+  expect(s).toContain("⛽ {libellesCourts ? 'Stations' : 'Stations-Services'} ({STATIONS.length})");
+  // largeur des deux filtres (≈ 6,2 px par caractère à 11,5 px, 24 px de marges, 8 px d'écart) : une ligne dès 320 px avec les libellés courts, et dès 412 px avec les complets
+  const largeurChip = (libelle) => libelle.length * 6.2 + 24;
+  const tientSurUneLigne = (largeurEcran, a, b) => largeurChip(a) + largeurChip(b) + 8 <= largeurEcran - 24;
+  expect(tientSurUneLigne(320, "Toutes (178)", "⛽ Stations (10)")).toBe(true);
+  expect(tientSurUneLigne(411, "Toutes (178)", "⛽ Stations (10)")).toBe(true);
+  expect(tientSurUneLigne(412, "Toutes les entreprises (178)", "⛽ Stations-Services (10)")).toBe(true);
+  // la ligne reste en « flex-wrap » : jamais coupée si le téléphone agrandit le texte
+  expect(s).toContain('<View className="flex-row flex-wrap gap-2 mt-3">');
+  // écritures réduites
+  for (const [avant, apres] of [["text-[20px] font-extrabold leading-6", "text-[17px] font-extrabold leading-[22px]"], ["text-[15px] font-extrabold text-[#1A1A1A]", "text-[13.5px] font-extrabold text-[#1A1A1A]"], ["h-[110px]", "h-[90px]"], ["flex-1 text-[13px]", "flex-1 text-[12px]"]]) {
+    expect(s).not.toContain(avant);
+    expect(s).toContain(apres);
+  }
+  expect(s).not.toContain("text-[12.5px] font-bold");
+  expect(s).toContain("text-[11.5px] font-bold");
+  // placeholder raccourci sur très petite largeur (avant : « …un domain » coupé à 320 px)
+  expect(s).toContain("largeurEcran < 360 ? 'Rechercher une entreprise' : 'Rechercher une entreprise ou un domaine'");
 });

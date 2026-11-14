@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
@@ -34,6 +34,9 @@ const STATIONS = SPONTANEOUS_COMPANIES.filter(estStation);
 
 export default function CandidatureSpontaneeScreen() {
   const router = useRouter();
+  // Sous 412 px de large, les deux filtres prennent des libellés courts pour tenir côte à côte sur UNE ligne.
+  const { width: largeurEcran } = useWindowDimensions();
+  const libellesCourts = largeurEcran < 412;
   const [filtre, setFiltre] = useState<Filtre>('toutes');
   const [recherche, setRecherche] = useState('');
 
@@ -52,57 +55,57 @@ export default function CandidatureSpontaneeScreen() {
         <FlatList
           data={listeAffichee}
           keyExtractor={(item) => item.id}
-          contentContainerClassName="px-3 pt-3.5 pb-8"
+          contentContainerClassName="px-3 pt-3 pb-8"
           showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View className="h-3" />}
+          ItemSeparatorComponent={() => <View className="h-2.5" />}
           ListHeaderComponent={
-            <View className="mb-3.5">
-              <LinearGradient colors={['#0d3b34', '#0f4f42']} style={{ borderRadius: 18, padding: 18 }}>
+            <View className="mb-3">
+              <LinearGradient colors={['#0d3b34', '#0f4f42']} style={{ borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16 }}>
                 {/* Titre seul (demande du 14/11/2026) : sur-titre et phrase d'explication retirés, leur texte ira dans la page d'aide. */}
-                <Text className="text-white text-[20px] font-extrabold leading-6">
+                <Text className="text-white text-[17px] font-extrabold leading-[22px]">
                   Répertoire Officiel des Entreprises
                 </Text>
               </LinearGradient>
 
-              <View className="flex-row flex-wrap gap-2 mt-4">
+              <View className="flex-row flex-wrap gap-2 mt-3">
                 <Pressable
                   onPress={() => setFiltre('toutes')}
-                  className={`rounded-full px-4 py-2.5 ${filtre === 'toutes' ? 'bg-[#1A1A1A]' : 'bg-white border border-black/10'}`}>
-                  <Text className={`text-[12.5px] font-bold ${filtre === 'toutes' ? 'text-white' : 'text-black/60'}`}>
-                    Toutes les entreprises ({SPONTANEOUS_COMPANIES.length})
+                  className={`rounded-full px-3 py-2 ${filtre === 'toutes' ? 'bg-[#1A1A1A]' : 'bg-white border border-black/10'}`}>
+                  <Text className={`text-[11.5px] font-bold ${filtre === 'toutes' ? 'text-white' : 'text-black/60'}`}>
+                    {libellesCourts ? 'Toutes' : 'Toutes les entreprises'} ({SPONTANEOUS_COMPANIES.length})
                   </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setFiltre('stations')}
-                  className={`rounded-full px-4 py-2.5 ${filtre === 'stations' ? 'bg-[#1A1A1A]' : 'bg-white border border-black/10'}`}>
-                  <Text className={`text-[12.5px] font-bold ${filtre === 'stations' ? 'text-white' : 'text-black/60'}`}>
-                    ⛽ Stations-Services ({STATIONS.length})
+                  className={`rounded-full px-3 py-2 ${filtre === 'stations' ? 'bg-[#1A1A1A]' : 'bg-white border border-black/10'}`}>
+                  <Text className={`text-[11.5px] font-bold ${filtre === 'stations' ? 'text-white' : 'text-black/60'}`}>
+                    ⛽ {libellesCourts ? 'Stations' : 'Stations-Services'} ({STATIONS.length})
                   </Text>
                 </Pressable>
               </View>
 
-              <View className="flex-row items-center gap-2.5 bg-white border border-black/[0.08] rounded-full px-4 py-3 mt-3">
-                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+              <View className="flex-row items-center gap-2 bg-white border border-black/[0.08] rounded-full px-3.5 py-2 mt-2.5">
+                <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                   <Circle cx={10.5} cy={10.5} r={6.5} stroke="rgba(0,0,0,0.4)" strokeWidth={1.8} />
                   <Line x1={15.5} y1={15.5} x2={20.5} y2={20.5} stroke="rgba(0,0,0,0.4)" strokeWidth={1.8} strokeLinecap="round" />
                 </Svg>
                 <TextInput
                   value={recherche}
                   onChangeText={setRecherche}
-                  placeholder="Rechercher une entreprise ou un domaine"
+                  placeholder={largeurEcran < 360 ? 'Rechercher une entreprise' : 'Rechercher une entreprise ou un domaine'}
                   placeholderTextColor="rgba(0,0,0,0.35)"
-                  className="flex-1 text-[13px] text-[#1A1A1A]"
+                  className="flex-1 text-[12px] text-[#1A1A1A]"
                 />
               </View>
 
-              <Text className="text-center text-[11px] font-bold tracking-wide text-black/40 mt-2.5">
+              <Text className="text-center text-[10px] font-bold tracking-wide text-black/40 mt-2">
                 {listeAffichee.length} ENTREPRISE{listeAffichee.length > 1 ? 'S' : ''} RÉPERTORIÉE
                 {listeAffichee.length > 1 ? 'S' : ''}
               </Text>
             </View>
           }
           ListEmptyComponent={
-            <Text className="text-center py-10 text-[12.5px] text-black/40 font-medium">
+            <Text className="text-center py-8 text-[11.5px] text-black/40 font-medium">
               Aucune entreprise ne correspond à cette recherche.
             </Text>
           }
@@ -119,7 +122,7 @@ function CarteEntreprise({ entreprise }: { entreprise: EntrepriseSpontanee }) {
     <Pressable
       onPress={() => router.push(`/entreprise/${entreprise.slug}`)}
       className="bg-white rounded-2xl overflow-hidden shadow-xs">
-      <View className="h-[110px] relative overflow-hidden">
+      <View className="h-[90px] relative overflow-hidden">
         {entreprise.image_url ? (
           <Image
             source={{ uri: entreprise.image_url }}
@@ -136,17 +139,17 @@ function CarteEntreprise({ entreprise }: { entreprise: EntrepriseSpontanee }) {
             style={{ width: '100%', height: '100%' }}
           />
         )}
-        <View className="absolute top-2.5 right-2.5 bg-white rounded-full px-2.5 py-1">
-          <Text className="text-[11px] font-bold text-[#2563EB]">
+        <View className="absolute top-2 right-2 bg-white rounded-full px-2 py-0.5">
+          <Text className="text-[10px] font-bold text-[#2563EB]">
             {entreprise.contactType === 'url' ? '🌐 Lien Web' : '✉️ Email'}
           </Text>
         </View>
       </View>
-      <View className="p-3.5">
-        <Text className="text-[15px] font-extrabold text-[#1A1A1A]" numberOfLines={1}>
+      <View className="px-3 py-2.5">
+        <Text className="text-[13.5px] font-extrabold text-[#1A1A1A]" numberOfLines={1}>
           {entreprise.company}
         </Text>
-        <Text className="text-[12px] text-black/50 mt-1" numberOfLines={2}>
+        <Text className="text-[11px] text-black/50 mt-0.5" numberOfLines={2}>
           {entreprise.domains}
         </Text>
       </View>
