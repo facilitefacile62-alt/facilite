@@ -26,10 +26,11 @@ test("grappes : de près (zoom 17 et plus), seules les boutiques quasi confondue
 
 test("Carrousel de Locaux : activé par défaut, et de nouveau activé à chaque retour sur la carte (sauf pendant un guidage)", () => {
   const a = lire("mobile/src/app/marketplace/autour.tsx");
-  expect(a).toContain("import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';");
+  expect(a).toContain("import { useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-router';");
   expect(a).toContain("const [carrousel, setCarrousel] = useState(true);");
-  expect(a).toContain("      if (!guidage) setCarrousel(true);\n    }, [guidage])");
-  expect(a).toContain("useFocusEffect(");
+  // à chaque retour sur la carte (événement « focus » de la navigation), sauf pendant un guidage
+  expect(a).toContain("return navigation.addListener('focus', () => {\n      if (!guidageEnCours.current) setCarrousel(true);\n    });");
+  expect(a).toContain("guidageEnCours.current = guidage !== null;");
   // le comportement existant reste : la croix d'une bulle éteint le Carrousel, le guidage l'éteint puis le rétablit
   expect(a).toContain("if (id === 'fermer-carrousel') {\n        setCarrousel(false);");
   expect(a).toContain("carrouselAvantGuidage.current = carrousel;");
