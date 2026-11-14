@@ -243,10 +243,13 @@ export default function AutourDeMoiScreen() {
   const capVehicule = useRef(0);
   const capGps = useRef<number | null>(null);
   const [nordHaut, setNordHaut] = useState(false);
+  // Vue 3D (carte inclinée, comme Google Maps) : activée au démarrage du guidage, basculable en 2D.
+  const [vue3d, setVue3d] = useState(true);
   // La carte suit la personne tant qu'elle n'est pas déplacée à la main ; « Recentrer » la remet à sa suite.
   const [suivi, setSuivi] = useState(true);
   useEffect(() => {
     setSuivi(true);
+    setVue3d(true);
   }, [guidage]);
   const dernierReleve = useRef(0);
   const dernierePosition = useRef<Position | null>(null);
@@ -417,24 +420,28 @@ export default function AutourDeMoiScreen() {
     return guidage && trajet && p ? etatGuidage(trajet.points as PointTrace[], p, virages) : null;
   }, [guidage, trajet, positionLive, position, virages]);
   useEffect(() => {
-    if (!guidage || !positionLive) return;
-    if (suivi) carte?.centrer(positionLive.latitude, positionLive.longitude, 18);
+    // Sans relevé GPS tout de suite (intérieur, démarrage lent), le guidage part de la dernière position connue : la vue 3D et la rotation sont actives dès le départ.
+    const pl = positionLive ?? position;
+    if (!guidage || !pl) return;
+    // Le suivi garde le zoom choisi par la personne (sinon chaque relevé GPS re-zoomait la carte) ; seul « Recentrer » remet le zoom 18.
+    if (suivi) carte?.centrer(pl.latitude, pl.longitude);
     // La flèche s'oriente dans le sens du déplacement (cap entre deux positions éloignées d'au moins 3 m).
     const prec = dernierePosition.current;
-    if (prec && distanceM([prec.latitude, prec.longitude], [positionLive.latitude, positionLive.longitude]) >= 3) {
-      capVehicule.current = cap([prec.latitude, prec.longitude], [positionLive.latitude, positionLive.longitude]);
-      dernierePosition.current = positionLive;
-    } else if (!prec) dernierePosition.current = positionLive;
+    if (prec && distanceM([prec.latitude, prec.longitude], [pl.latitude, pl.longitude]) >= 3) {
+      capVehicule.current = cap([prec.latitude, prec.longitude], [pl.latitude, pl.longitude]);
+      dernierePosition.current = pl;
+    } else if (!prec) dernierePosition.current = pl;
     if (capGps.current !== null) capVehicule.current = capGps.current;
     // La carte pivote : la direction de la marche est toujours vers le haut ; la flèche reste donc droite.
     // Nord en haut (boussole touchée) : la carte reste droite et la voiture tourne ; sinon la carte pivote et la voiture reste droite.
+    carte?.incliner(vue3d ? 55 : 0);
     carte?.pivoter(nordHaut ? 0 : capVehicule.current);
-    carte?.vehicule(positionLive.latitude, positionLive.longitude, nordHaut ? capVehicule.current : 0);
+    carte?.vehicule(pl.latitude, pl.longitude, nordHaut ? capVehicule.current : 0);
     if (consigne?.horsTrace && Date.now() - dernierRecalcul.current > 15000) {
       dernierRecalcul.current = Date.now();
-      calculerItineraire(positionLive, { latitude: guidage.latitude, longitude: guidage.longitude }).then(setTrajet);
+      calculerItineraire(pl, { latitude: guidage.latitude, longitude: guidage.longitude }).then(setTrajet);
     }
-  }, [guidage, positionLive, consigne?.horsTrace, carte, nordHaut, suivi]);
+  }, [guidage, positionLive, position, consigne?.horsTrace, carte, nordHaut, suivi, vue3d]);
   // Durée restante : la durée du trajet au prorata de la distance restante (à défaut, 5 km/h à pied, 30 km/h en voiture).
   const minutesRestantes = useMemo(() => {
     if (!consigne || !trajet) return null;
@@ -503,17 +510,27 @@ export default function AutourDeMoiScreen() {
     }
   }, [guidage, carrousel]);
   const [articlesToutes, setArticlesToutes] = useState<Record<string, ArticleMarketplace[]>>({});
+  const articlesChargees = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!carrousel) return;
+    // Les articles de TOUTES les boutiques sont chargés ensemble puis posés d'un seul coup : un arrivage par boutique reconstruisait toutes les bulles
+    // à chaque fois (clignotement pendant plusieurs secondes). Les boutiques déjà chargées ne sont pas redemandées.
+    const aCharger = visibles.filter((b) => !articlesChargees.current.has(b.id));
+    if (aCharger.length === 0) return;
     let annule = false;
-    visibles.forEach((b) => {
-      chargerArticles({ boutiqueId: b.id, limite: 20 })
-        .then((liste) => {
-          if (!annule) setArticlesToutes((prev) => ({ ...prev, [b.id]: liste }));
-        })
-        .catch(() => {
-          if (!annule) setArticlesToutes((prev) => ({ ...prev, [b.id]: [] }));
-        });
+    Promise.all(
+      aCharger.map((b) =>
+        Promise.race([
+          chargerArticles({ boutiqueId: b.id, limite: 20 }),
+          new Promise<ArticleMarketplace[]>((resoudre) => setTimeout(() => resoudre([]), 6000)), // une boutique lente ne bloque pas les autres
+        ])
+          .catch(() => [] as ArticleMarketplace[])
+          .then((liste) => [b.id, liste] as const)
+      )
+    ).then((entrees) => {
+      if (annule) return;
+      entrees.forEach(([id]) => articlesChargees.current.add(id));
+      setArticlesToutes((prev) => ({ ...prev, ...Object.fromEntries(entrees) }));
     });
     return () => {
       annule = true;
@@ -521,6 +538,7 @@ export default function AutourDeMoiScreen() {
   }, [carrousel, visibles]);
   const popups = useMemo<PopupBoutique[] | null>(() => {
     if (!carrousel) return null;
+    if (!visibles.every((b) => b.id in articlesToutes)) return null; // articles pas encore tous arrivés : pas de bulles à moitié remplies
     return visibles.map((b) => ({
       cle: b.id,
       lat: b.latitude,
@@ -561,6 +579,8 @@ export default function AutourDeMoiScreen() {
                 points: trajet.points,
                 approximatif: trajet.approximatif,
                 navigation: guidage != null,
+                destinationNom: guidage?.nom,
+                destination: guidage ? { lat: guidage.latitude, lng: guidage.longitude } : undefined,
                 alternatives: (trajet.alternatives ?? []).map((x) => ({ points: x.points, libelle: libelleDifference(trajet.dureeMin, x.dureeMin) })),
               }
             : null
@@ -699,6 +719,8 @@ export default function AutourDeMoiScreen() {
           vitesseKmh={vitesseKmh}
           nordHaut={nordHaut}
           onBoussole={() => setNordHaut((v) => !v)}
+          vue3d={vue3d}
+          onVue3d={() => setVue3d((v) => !v)}
           onArreter={arreterGuidage}
           onRecentrer={() => {
             const p = positionLive ?? position;

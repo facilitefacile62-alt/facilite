@@ -203,24 +203,24 @@ test("guidage façon Google : « Puis » le virage suivant, instruction sans dis
 test("guidage : trait cyan épais bordé de blanc (sans recadrage) et flèche du véhicule orientée dans le sens de la marche", () => {
   const c = lire("mobile/src/components/CarteLeaflet.tsx");
   expect(c).toContain("navigation?: boolean");
-  expect(c).toContain("color: '#22D3EE', weight: 4");
+  expect(c).toContain("color: '#22D3EE', weight: 5.5");
   expect(c).toContain("window.majVehicule = function");
   expect(c).toContain("rotate(' + (capDeg || 0) + 'deg)");
   const a = lire("mobile/src/app/marketplace/autour.tsx");
   expect(a).toContain("navigation: guidage != null");
-  expect(a).toContain("carte?.vehicule(positionLive.latitude, positionLive.longitude, nordHaut ? capVehicule.current : 0)");
+  expect(a).toContain("carte?.vehicule(pl.latitude, pl.longitude, nordHaut ? capVehicule.current : 0)");
   expect(a).toContain("carte?.vehicule(null)"); // la flèche disparaît à l'arrêt
 });
 
 test("guidage : la carte pivote selon le cap (direction de la marche vers le haut) et le suivi GPS a un relevé de secours", () => {
   const c = lire("mobile/src/components/CarteLeaflet.tsx");
   expect(c).toContain("window.pivoter = function");
-  expect(c).toContain("rotate(' + (-rotation) + 'deg) scale(2)");
+  expect(c).toContain("rotate(' + (-rotation) + 'deg)");
   expect(c).toContain("((capDeg + decalageDoigts - rotation + 540) % 360) - 180"); // plus court chemin, pas de tour complet
   expect(c).toContain("overflow: hidden");
   const a = lire("mobile/src/app/marketplace/autour.tsx");
   expect(a).toContain("carte?.pivoter(nordHaut ? 0 : capVehicule.current);");
-  expect(a).toContain("carte?.vehicule(positionLive.latitude, positionLive.longitude, nordHaut ? capVehicule.current : 0)"); // flèche droite : c'est la carte qui tourne
+  expect(a).toContain("carte?.vehicule(pl.latitude, pl.longitude, nordHaut ? capVehicule.current : 0)"); // flèche droite : c'est la carte qui tourne
   expect(a).toContain("carte?.pivoter(null)"); // carte droite à l'arrêt
   expect(a).toContain("Location.Accuracy.High");
   expect(a).toContain("getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })"); // secours si le suivi continu est muet
@@ -250,7 +250,7 @@ test("guidage : la carte se déplace au doigt (corrigé de la rotation), arrête
   expect(c).toContain("carte.dragging.enable()");
   const a = lire("mobile/src/app/marketplace/autour.tsx");
   expect(a).toContain("if (id === 'carte-deplacee') {");
-  expect(a).toContain("if (suivi) carte?.centrer(positionLive.latitude, positionLive.longitude, 18)");
+  expect(a).toContain("if (suivi) carte?.centrer(pl.latitude, pl.longitude);"); // garde le zoom de la personne
   expect(a).toMatch(/setSuivi\(true\);\s+if \(p\) carte\?\.centrer/);
 });
 
@@ -262,14 +262,14 @@ test("guidage : plus de ronds de boutiques ni de recadrage sur les boutiques —
 
 test("guidage : traits et flèche compensent l'agrandissement x2 de la carte (rendu 8/13 px, flèche 52 px au lieu de 16/26 et 88 px)", () => {
   const c = lire("mobile/src/components/CarteLeaflet.tsx");
-  expect(c).toContain("weight: 6.5");
-  expect(c).toContain("iconSize: [26, 26], iconAnchor: [13, 13]");
-  expect(c).toContain("scale(2)");
+  expect(c).toContain("weight: 8.5");
+  expect(c).toContain("iconSize: [52, 52], iconAnchor: [26, 26]");
+  expect(c).toContain("function cadreGuidage(actif)"); // cadre 3x : couvre tout l'écran à tout cap
 });
 
 test("guidage : le zoom ne peut pas descendre sous le niveau de la rue (pas de vue de toute la région)", () => {
   const c = lire("mobile/src/components/CarteLeaflet.tsx");
-  expect(c).toContain("carte.setMinZoom(16)");
+  expect(c).toContain("carte.setMinZoom(5)");
   expect(c).toContain("carte.setMinZoom(0)"); // levé à l'arrêt du guidage
   expect(c).toContain("if (carte.getZoom() < 17) carte.setZoom(17");
 });
@@ -315,4 +315,102 @@ test("alternatives (application) : libellés de différence et échange du traje
   const c = lire("mobile/src/components/CarteLeaflet.tsx");
   expect(c).toContain("envoyer('alternative:' + i)");
   expect(lire("mobile/src/app/marketplace/autour.tsx")).toContain("id.startsWith('alternative:')");
+});
+
+test("guidage : dézoomer reste possible — le suivi GPS ne re-zoome plus la carte (seul « Recentrer » remet le zoom 18)", () => {
+  const a = lire("mobile/src/app/marketplace/autour.tsx");
+  expect(a).toContain("if (suivi) carte?.centrer(pl.latitude, pl.longitude);");
+  expect(a).toMatch(/setSuivi\(true\);\s+if \(p\) carte\?\.centrer\(p\.latitude, p\.longitude, 18\)/);
+});
+
+test("guidage : zoom continu qui suit les doigts (sans paliers entiers), rétabli à l'arrêt", () => {
+  const c = lire("mobile/src/components/CarteLeaflet.tsx");
+  expect(c).toContain("carte.options.zoomSnap = 0;");
+  expect(c).toContain("carte.options.zoomSnap = 1; carte.options.zoomDelta = 1;");
+});
+
+test("guidage : cadre de carte 3 fois plus grand (plus de bande vide ni de trajet coupé), zoom conservé entre deux relevés GPS, étiquettes droites", () => {
+  const c = lire("mobile/src/components/CarteLeaflet.tsx");
+  expect(c).toContain("el.style.width = actif ? '300%' : '';");
+  expect(c).toContain("if (!guidageActif) {"); // les réglages du guidage ne se reposent pas à chaque relevé (c'était le re-zoom)
+  expect(c).toContain("rotate(var(--rot,0deg))");
+  expect(c).not.toContain("scale(2)");
+});
+
+test("guidage : repère rouge de la destination au bout du trajet (comme Google Maps), droit malgré la rotation, retiré avec le trajet", () => {
+  const c = lire("mobile/src/components/CarteLeaflet.tsx");
+  expect(c).toContain("var epingleDestination = null;");
+  expect(c).toContain("fill=\"#EA4335\"");
+  expect(c).toContain("var fin = t.points[t.points.length - 1];");
+  expect(c).toContain("if (epingleDestination) { carte.removeLayer(epingleDestination); epingleDestination = null; }");
+});
+
+test("guidage : le nom de la destination s'écrit à côté du repère rouge (comme Google Maps)", () => {
+  expect(lire("mobile/src/components/CarteLeaflet.tsx")).toContain("t.destinationNom ?");
+  expect(lire("mobile/src/app/marketplace/autour.tsx")).toContain("destinationNom: guidage?.nom,");
+});
+
+test("guidage : repère à l'emplacement réel de la destination, relié au bout de la route par des pointillés et un point blanc (comme Google Maps)", () => {
+  const c = lire("mobile/src/components/CarteLeaflet.tsx");
+  expect(c).toContain("var dest = t.destination ? [t.destination.lat, t.destination.lng] : fin;");
+  expect(c).toContain("if (carte.distance(fin, dest) > 8) {");
+  expect(c).toContain("dashArray: '1 8'");
+  expect(lire("mobile/src/app/marketplace/autour.tsx")).toContain("destination: guidage ? { lat: guidage.latitude, lng: guidage.longitude } : undefined,");
+});
+
+test("guidage : vue 3D (carte inclinée, perspective) activée au démarrage, bouton 2D/3D, repère et étiquettes redressés", () => {
+  const c = lire("mobile/src/components/CarteLeaflet.tsx");
+  expect(c).toContain("perspective(1400px) rotateX(");
+  expect(c).toContain("window.incliner = function");
+  expect(c).toContain("scaleY(var(--ey,1))"); // repère et bulles restent droits
+  const n = lire("mobile/src/components/GuidageNavigation.tsx");
+  expect(n).toContain("Passer en vue 2D");
+  expect(n).toContain("Passer en vue 3D");
+  const a = lire("mobile/src/app/marketplace/autour.tsx");
+  expect(a).toContain("const [vue3d, setVue3d] = useState(true);");
+  expect(a).toContain("carte?.incliner(vue3d ? 55 : 0);");
+  expect(a).toContain("onVue3d={() => setVue3d((v) => !v)}");
+});
+
+test("carrousel d'« Autour de moi » : articles de toutes les boutiques chargés ensemble puis posés d'un coup (plus de clignotement des bulles)", () => {
+  const a = lire("mobile/src/app/marketplace/autour.tsx");
+  expect(a).toContain("const articlesChargees = useRef<Set<string>>(new Set());");
+  expect(a).toContain("Promise.all(");
+  expect(a).toContain("setArticlesToutes((prev) => ({ ...prev, ...Object.fromEntries(entrees) }));");
+  expect(a).toContain("if (!visibles.every((b) => b.id in articlesToutes)) return null;");
+  expect(a).toContain("setTimeout(() => resoudre([]), 6000)"); // une boutique lente ne bloque rien
+  // plus de mise à jour boutique par boutique
+  expect(a).not.toContain("setArticlesToutes((prev) => ({ ...prev, [b.id]: liste }))");
+});
+
+test("profils Facilité et Locaux : couverture fondue façon TikTok (nom à gauche, photo ronde à droite) ; un appui ouvre la vraie photo ; sans couverture rien ne change", () => {
+  const c = lire("mobile/src/components/EnteteCouverture.tsx");
+  expect(c).toContain("LinearGradient"); // fondu vers la couleur de la page
+  expect(c).toContain("urlVisionneuseCouverture(uri)"); // appui = vraie photo
+  expect(c).toContain("/document?url=");
+  expect(c).toContain("&image=1");
+  expect(c).toContain("if (!uri) return <>{children}</>;"); // sans couverture : contenu seul
+  const p = lire("mobile/src/app/(tabs)/profil.tsx");
+  expect(p).toContain('<EnteteCouverture couvertureUri={profile?.cover_url} fond="#F2F0EA">');
+  expect(p).toContain("{t('Modifier infos')}"); // le bouton reste
+  expect(p).toContain('accessibilityLabel="Photo de profil"'); // la photo reste modifiable
+  const b = lire("mobile/src/app/marketplace/boutique/[id].tsx");
+  expect(b).toContain("<EnteteCouverture");
+  expect(b).toContain("couvertureUri={urlPhoto(boutique.cover_photo)}");
+  expect(b).toContain("Contacter"); // le bouton reste
+  expect(b).toContain("{/* Retour */}"); // l'en-tête d'avant est conservé pour les boutiques sans couverture
+  const v = lire("mobile/src/app/document.tsx");
+  expect(v).toContain('contentFit="contain"'); // la visionneuse montre la photo entière
+});
+
+test("carte : la page n'est plus rechargée quand le mode sombre ou les marges changent (fin du clignotement du carrousel, 3D conservée) ; pincement centré", () => {
+  const c = lire("mobile/src/components/CarteLeaflet.tsx");
+  expect(c).toContain("[interactive, regrouper, regions, satellite]"); // plus de sombre / marges dans les dépendances du document
+  expect(c).toContain("window.reglerSombre = function");
+  expect(c).toContain("window.reglerMarges = function");
+  expect(c).toContain("body.sombre .leaflet-tile-pane");
+  expect(c).toContain("carte.options.touchZoom = 'center'"); // pas de dérive du pincement en 3D
+  expect(c).toContain("carte.options.touchZoom = true;");
+  const a = lire("mobile/src/app/marketplace/autour.tsx");
+  expect(a).toContain("const pl = positionLive ?? position;"); // guidage 3D dès la dernière position connue
 });

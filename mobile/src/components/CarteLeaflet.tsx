@@ -73,7 +73,7 @@ export type PopupBoutique = {
 };
 
 /** Trajet tracé sur la carte (ex. « M'y rendre ») ; `approximatif` = ligne droite en pointillés. */
-export type TrajetCarte = { points: [number, number][]; approximatif?: boolean; /** Autres trajets, en clair, avec leur différence de durée ; un appui en fait le trajet principal. */ alternatives?: { points: [number, number][]; libelle: string }[]; /** Guidage en cours : trait épais cyan et la carte n'est pas recadrée sur le trajet. */ navigation?: boolean };
+export type TrajetCarte = { points: [number, number][]; approximatif?: boolean; /** Nom de la destination, écrit à côté du repère rouge (comme Google Maps). */ destinationNom?: string; /** Emplacement réel de la destination : le repère s'y pose, relié au bout de la route par des pointillés. */ destination?: { lat: number; lng: number }; /** Autres trajets, en clair, avec leur différence de durée ; un appui en fait le trajet principal. */ alternatives?: { points: [number, number][]; libelle: string }[]; /** Guidage en cours : trait épais cyan et la carte n'est pas recadrée sur le trajet. */ navigation?: boolean };
 
 export type CentreCarte = { lat: number; lng: number };
 
@@ -96,9 +96,9 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
 <link rel="stylesheet" href="${LEAFLET_CSS}" />
 <style>
   html, body { overflow: hidden; }
-  html, body, #carte { margin: 0; padding: 0; height: 100%; width: 100%; background: ${sombre ? '#1b2330' : '#e8e4da'}; }
+  html, body, #carte { margin: 0; padding: 0; height: 100%; width: 100%; background: var(--fond, ${sombre ? '#1b2330' : '#e8e4da'}); }
   .leaflet-control-attribution { font-size: 9px; opacity: .7; }
-  ${sombre ? '.leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }' : ''}
+  body.sombre .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
   .etiquette { background: rgba(0,0,0,.72); color: #fff; border: 0; border-radius: 10px; padding: 2px 7px; font: 700 11px system-ui, sans-serif; box-shadow: none; }
   .etiquette:before { display: none; }
   .bulle-regroupement { background: none; border: 0; }
@@ -144,7 +144,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   .pb-vide { padding: 8px 16px 16px; font: 600 12px system-ui, sans-serif; color: rgba(0,0,0,.5); }
   @keyframes pulse { 0% { r: 9; opacity: .5 } 100% { r: 26; opacity: 0 } }
 </style>
-</head><body>
+</head><body class="${sombre ? 'sombre' : ''}">
 <div id="carte"></div>
 <script src="${LEAFLET_JS}"></script>
 <script>
@@ -153,6 +153,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   ${satellite
     ? "L.tileLayer('" + TUILES_SATELLITE + "', { maxZoom: 19, attribution: 'Imagery &copy; Esri' }).addTo(carte); L.tileLayer('" + TUILES_NOMS + "', { maxZoom: 19 }).addTo(carte);"
     : "L.tileLayer('" + TUILES + "', { maxZoom: 19, attribution: 'Map &copy; Esri, HERE, Garmin, OpenStreetMap contributors' }).addTo(carte);"}
+  var SATELLITE = ${satellite};
   var CLAIR = ${!sombre && !satellite};
   var couche = L.layerGroup().addTo(carte);
   // Limites et noms des 14 régions du Sénégal (OCHA / geoBoundaries) : contour coloré, léger voile, nom au centre.
@@ -192,6 +193,15 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   var enCluster = {};   // id -> true quand la boutique fait partie d'une grappe (rond sans pointe)
   var piles = {};   // id de la boutique du dessus -> boutiques empilees avec elle (zoom faible)
   var MARGE_H = ${margeHaut}, MARGE_B = ${margeBas};
+  // Mode sombre et marges se règlent sans recharger la page : recharger la carte faisait clignoter les bulles (plusieurs reconstructions de suite)
+  // et faisait perdre la vue 3D au démarrage du guidage.
+  window.reglerSombre = function (actif) {
+    document.body.classList.toggle('sombre', !!actif);
+    document.documentElement.style.setProperty('--fond', actif ? '#1b2330' : '#e8e4da');
+    CLAIR = !actif && !SATELLITE;
+    if (typeof dessiner === 'function') dessiner();
+  };
+  window.reglerMarges = function (haut, bas) { MARGE_H = haut; MARGE_B = bas; };
   var popupCourant = null;
   var popupDonnees = null;
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -706,16 +716,18 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   carte.on('zoomend', function () { if (donneesPopups) fusionnerPopups(); });
   var trace = null;
   var alternativesCouche = null;
+  var epingleDestination = null;
   window.majTrajet = function (t) {
     if (trace) { carte.removeLayer(trace); trace = null; }
     if (alternativesCouche) { carte.removeLayer(alternativesCouche); alternativesCouche = null; }
+    if (epingleDestination) { carte.removeLayer(epingleDestination); epingleDestination = null; }
     if (!t || !t.points || t.points.length < 2) return;
     if (t.alternatives && t.alternatives.length) {
       var couches = [];
       t.alternatives.forEach(function (alt, i) {
-        var trait = L.polyline(alt.points, { color: '#93C5FD', weight: t.navigation ? 3.5 : 6, opacity: .9, lineCap: 'round', lineJoin: 'round' });
+        var trait = L.polyline(alt.points, { color: '#93C5FD', weight: t.navigation ? 4 : 6, opacity: .9, lineCap: 'round', lineJoin: 'round' });
         var milieu = alt.points[Math.floor(alt.points.length / 2)];
-        var bulle = L.marker(milieu, { icon: L.divIcon({ className: '', html: '<div style="transform:translate(-50%,-100%);background:#2563EB;color:#fff;border:2px solid #fff;border-radius:12px;padding:4px 9px;font:700 ' + (t.navigation ? 7 : 13) + 'px system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)">' + esc(alt.libelle) + '</div>', iconSize: [0, 0] }), zIndexOffset: 900 });
+        var bulle = L.marker(milieu, { icon: L.divIcon({ className: '', html: '<div style="display:inline-block;transform:translate(-50%,-100%) rotate(var(--rot,0deg)) scaleY(var(--ey,1));transform-origin:50% 100%;background:#2563EB;color:#fff;border:2px solid #fff;border-radius:12px;padding:4px 9px;font:700 ' + 13 + 'px system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)">' + esc(alt.libelle) + '</div>', iconSize: [0, 0] }), zIndexOffset: 900 });
         trait.on('click', function () { envoyer('alternative:' + i); });
         bulle.on('click', function () { envoyer('alternative:' + i); });
         couches.push(trait, bulle);
@@ -723,9 +735,22 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       alternativesCouche = L.layerGroup(couches).addTo(carte);
     }
     if (t.navigation) {
-      // Guidage : trait cyan bordé de blanc, comme Google Maps (la carte est agrandie x2 pendant le guidage : largeurs divisées par 2 pour un rendu de 8 et 13 px) ; la carte suit la personne, elle n'est pas recadrée sur tout le trajet.
-      var bord = L.polyline(t.points, { color: '#FFFFFF', weight: 6.5, opacity: .9, lineCap: 'round', lineJoin: 'round', interactive: false });
-      var trait = L.polyline(t.points, { color: '#22D3EE', weight: 4, opacity: 1, dashArray: t.approximatif ? '1 6' : null, lineCap: 'round', lineJoin: 'round', interactive: false });
+      // Repère rouge de la destination (comme Google Maps) : au bout du trajet ; il reste droit quand la carte tourne.
+      var fin = t.points[t.points.length - 1];
+      var dest = t.destination ? [t.destination.lat, t.destination.lng] : fin;
+      var pin = '<div style="position:relative;transform:translate(-50%,-100%) rotate(var(--rot,0deg)) scaleY(var(--ey,1));transform-origin:50% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))">'
+        + (t.destinationNom ? '<div style="position:absolute;left:30px;top:6px;max-width:150px;color:#fff;font:700 13px system-ui,sans-serif;line-height:1.15;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000;white-space:normal">' + esc(t.destinationNom) + '</div>' : '')
+        + '<svg style="display:block" width="34" height="46" viewBox="0 0 24 32"><path d="M12 1C6 1 1.5 5.4 1.5 11c0 7.5 10.5 20 10.5 20s10.5-12.5 10.5-20C22.5 5.4 18 1 12 1z" fill="#EA4335" stroke="#B31412" stroke-width="1"/><circle cx="12" cy="11" r="4.2" fill="#7F1D1D"/></svg></div>';
+      var couchesDest = [L.marker(dest, { icon: L.divIcon({ className: '', html: pin, iconSize: [0, 0] }), interactive: false, zIndexOffset: 1500 })];
+      // Dernier bout à pied : pointillés blancs du bout de la route jusqu'à la destination, avec un point blanc au bout de la route (comme Google Maps).
+      if (carte.distance(fin, dest) > 8) {
+        couchesDest.push(L.polyline([fin, dest], { color: '#FFFFFF', weight: 3, opacity: .95, dashArray: '1 8', lineCap: 'round', interactive: false }));
+        couchesDest.push(L.circleMarker(fin, { radius: 7, color: '#9CA3AF', weight: 2, fillColor: '#FFFFFF', fillOpacity: 1, interactive: false }));
+      }
+      epingleDestination = L.layerGroup(couchesDest).addTo(carte);
+      // Guidage : trait cyan bordé de blanc, comme Google Maps ; la carte suit la personne, elle n'est pas recadrée sur tout le trajet.
+      var bord = L.polyline(t.points, { color: '#FFFFFF', weight: 8.5, opacity: .85, lineCap: 'round', lineJoin: 'round', interactive: false });
+      var trait = L.polyline(t.points, { color: '#22D3EE', weight: 5.5, opacity: 1, dashArray: t.approximatif ? '1 9' : null, lineCap: 'round', lineJoin: 'round', interactive: false });
       trace = L.layerGroup([bord, trait]).addTo(carte);
       return;
     }
@@ -734,22 +759,58 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   };
   // Véhicule du guidage : flèche orientée dans le sens de la marche (cap en degrés, 0 = nord), comme la voiture de Google Maps.
   // Guidage : la carte pivote pour que la direction de la marche soit toujours vers le haut de l'écran (comme Google Maps).
-  // Le conteneur est agrandi (x2) et décalé vers le bas : la personne est dans le tiers bas de l'écran, on voit la route devant elle. pour que les coins du cadre rotatif restent couverts. cap = null : retour à la carte droite.
+  // Le cadre est 3 fois plus grand que l'écran et décalé vers le bas : la personne est dans le tiers bas de l'écran, on voit la route devant elle. pour que les coins du cadre rotatif restent couverts. cap = null : retour à la carte droite.
   var rotation = 0;
+  // Cadre de la carte 3 fois plus grand que l'écran (centré) pendant le guidage : une fois tourné à n'importe quel cap, il couvre toujours tout l'écran
+  // (sinon des bandes vides apparaissent et la route y est coupée).
+  function cadreGuidage(actif) {
+    var el = document.getElementById('carte');
+    var c = carte.getCenter(), z = carte.getZoom();
+    el.style.position = actif ? 'absolute' : '';
+    el.style.width = actif ? '300%' : '';
+    el.style.height = actif ? '400%' : '';
+    el.style.left = actif ? '-100%' : '';
+    el.style.top = actif ? '-150%' : '';
+    carte.invalidateSize({ animate: false });
+    carte.setView(c, z, { animate: false });
+  }
+  var inclinaison = 0; // degrés d'inclinaison (0 = vue à plat, 55 = vue 3D façon Google Maps)
+  function appliquerTransform(el) {
+    el.style.transform = 'translateY(' + Math.round(window.innerHeight * 0.2) + 'px)'
+      + (inclinaison ? ' perspective(1400px) rotateX(' + inclinaison + 'deg)' : '')
+      + ' rotate(' + (-rotation) + 'deg)';
+    // Repère et étiquettes se redressent (comme des panneaux debout) : l'écrasement de l'inclinaison est compensé verticalement.
+    el.style.setProperty('--ey', inclinaison ? String(1 / Math.cos(inclinaison * Math.PI / 180)) : '1');
+  }
+  window.incliner = function (deg) {
+    inclinaison = deg || 0;
+    var el = document.getElementById('carte');
+    if (guidageActif) { el.style.transition = 'transform .6s ease'; appliquerTransform(el); }
+  };
+  var guidageActif = false; // les réglages du guidage (zoom minimal, zoom continu) ne se posent qu'une fois, pas à chaque relevé GPS
   var decalageDoigts = 0; // rotation ajoutée à deux doigts ; remise à zéro par « Recentrer » et à l'arrêt du guidage
   window.pivoter = function (capDeg, remiseAZero) {
     var el = document.getElementById('carte');
-    if (capDeg === null || capDeg === undefined) { el.style.transition = ''; el.style.transform = ''; rotation = 0; decalageDoigts = 0; carte.dragging.enable(); carte.setMinZoom(0); return; }
+    if (capDeg === null || capDeg === undefined) { el.style.transition = ''; el.style.transform = ''; rotation = 0; decalageDoigts = 0; inclinaison = 0; if (guidageActif) cadreGuidage(false); guidageActif = false; carte.options.touchZoom = true; carte.dragging.enable(); carte.setMinZoom(0); carte.options.zoomSnap = 1; carte.options.zoomDelta = 1; return; }
+    if (!guidageActif) {
+    guidageActif = true;
+    cadreGuidage(true);
     carte.dragging.disable();
-    // Guidage : jamais de vue de toute la région — la carte reste au niveau de la rue (zoom 16 au moins), même après un pincement.
-    carte.setMinZoom(16);
+    carte.options.touchZoom = 'center'; // le pincement zoome autour du centre (la personne), sans dériver
+    // Guidage : on peut dézoomer à volonté (jusqu'à la vue du pays), comme sur Google Maps ; la carte ne re-zoome pas toute seule.
+    carte.setMinZoom(5);
+    // Zoom continu, qui suit les doigts comme Google Maps (sans paliers entiers) ; rétabli à l'arrêt du guidage.
+    carte.options.zoomSnap = 0;
+    carte.options.zoomDelta = 0.5;
     if (carte.getZoom() < 17) carte.setZoom(17, { animate: false });
+    }
     if (remiseAZero) decalageDoigts = 0;
     var delta = ((capDeg + decalageDoigts - rotation + 540) % 360) - 180; // plus court chemin : 350° -> 10° ne fait pas un tour complet
     rotation += delta;
+    el.style.setProperty('--rot', rotation + 'deg'); // les étiquettes (bulles « Même durée ») se contre-tournent pour rester droites
     el.style.transformOrigin = '50% 50%';
     el.style.transition = 'transform .7s linear';
-    el.style.transform = 'translateY(' + Math.round(window.innerHeight * 0.2) + 'px) rotate(' + (-rotation) + 'deg) scale(2)';
+    appliquerTransform(el);
   };
   // Rotation à deux doigts (comme Google Maps) : tourner deux doigts fait tourner la carte ; le cap du guidage la remet dans le sens de la marche au prochain « Recentrer ».
   (function () {
@@ -762,14 +823,14 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       doigt0 = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
       signale = false;
     }, { passive: true });
-    // Un doigt : la carte suit le doigt. L'écart est ramené dans le repère (tourné et agrandi x2) du conteneur, puis la carte cesse de suivre la personne
+    // Un doigt : la carte suit le doigt. L'écart est ramené dans le repère (tourné) du conteneur, puis la carte cesse de suivre la personne
     // (l'application est prévenue) jusqu'à « Recentrer ».
     cadre.addEventListener('touchmove', function (e) {
       if (e.touches.length !== 1 || !doigt0 || !cadre.style.transform) return;
       var dx = e.touches[0].clientX - doigt0.x, dy = e.touches[0].clientY - doigt0.y;
       doigt0 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       var th = (-rotation) * Math.PI / 180;
-      var lx = (dx * Math.cos(th) + dy * Math.sin(th)) / 2, ly = (-dx * Math.sin(th) + dy * Math.cos(th)) / 2;
+      var lx = dx * Math.cos(th) + dy * Math.sin(th), ly = -dx * Math.sin(th) + dy * Math.cos(th);
       carte.panBy([-lx, -ly], { animate: false });
       if (!signale) { signale = true; envoyer('carte-deplacee'); }
     }, { passive: true });
@@ -780,9 +841,10 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       angle0 = a1;
       decalageDoigts -= d;
       rotation -= d;
+      document.getElementById('carte').style.setProperty('--rot', rotation + 'deg');
       var el = document.getElementById('carte');
       el.style.transition = '';
-      el.style.transform = 'translateY(' + Math.round(window.innerHeight * 0.2) + 'px) rotate(' + (-rotation) + 'deg) scale(2)';
+      appliquerTransform(el);
     }, { passive: true });
     cadre.addEventListener('touchend', function () { angle0 = null; }, { passive: true });
   })();
@@ -790,9 +852,9 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   window.majVehicule = function (lat, lng, capDeg) {
     if (vehicule) { carte.removeLayer(vehicule); vehicule = null; }
     if (lat === null || lat === undefined) return;
-    var html = '<div style="width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;transform:rotate(' + (capDeg || 0) + 'deg)">'
-      + '<svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2 L20 21 L12 17 L4 21 Z" fill="#2563EB" stroke="#1E3A8A" stroke-width="1.2" stroke-linejoin="round"/></svg></div>';
-    vehicule = L.marker([lat, lng], { icon: L.divIcon({ className: '', html: html, iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false, zIndexOffset: 2000 }).addTo(carte);
+    var html = '<div style="width:52px;height:52px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;transform:rotate(' + (capDeg || 0) + 'deg)">'
+      + '<svg width="32" height="32" viewBox="0 0 24 24"><path d="M12 2 L20 21 L12 17 L4 21 Z" fill="#2563EB" stroke="#1E3A8A" stroke-width="1.2" stroke-linejoin="round"/></svg></div>';
+    vehicule = L.marker([lat, lng], { icon: L.divIcon({ className: '', html: html, iconSize: [52, 52], iconAnchor: [26, 26] }), interactive: false, zIndexOffset: 2000 }).addTo(carte);
   };
   window.zoom = function (delta) { carte.setZoom(carte.getZoom() + delta); };
   window.parent && window.parent !== window && window.parent.postMessage({ pret: true }, '*');
@@ -811,6 +873,8 @@ export type CommandesCarte = {
   vehicule: (lat: number | null, lng?: number, cap?: number) => void;
   /** Fait pivoter la carte pour que le cap (degrés, 0 = nord) pointe vers le haut ; null : carte droite. */
   pivoter: (cap: number | null, remiseAZero?: boolean) => void;
+  /** Inclinaison de la carte en degrés (0 = à plat, 55 = vue 3D) pendant le guidage. */
+  incliner: (degres: number) => void;
 };
 
 export default function CarteLeaflet({
@@ -871,7 +935,7 @@ export default function CarteLeaflet({
   const html = useMemo(
     () => documentHtml(centre, zoom, sombre, interactive, regrouper, regions, margeHaut, margeBas, satellite),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sombre, interactive, regrouper, regions, margeHaut, margeBas, satellite]
+    [interactive, regrouper, regions, satellite]
   );
 
   const executer = useCallback((script: string) => {
@@ -914,12 +978,21 @@ export default function CarteLeaflet({
     majTrajet();
   }, [majTrajet]);
 
+  // Mode sombre et marges : poussés dans la page déjà ouverte (sans la recharger).
+  const reglages = useCallback(() => {
+    executer(`window.reglerSombre && window.reglerSombre(${sombre ? 'true' : 'false'}); window.reglerMarges && window.reglerMarges(${margeHaut}, ${margeBas})`);
+  }, [executer, sombre, margeHaut, margeBas]);
+  useEffect(() => {
+    reglages();
+  }, [reglages]);
+
   useEffect(() => {
     commandes?.({
       centrer: (lat, lng, z, decalage) => executer(`window.centrer && window.centrer(${lat}, ${lng}, ${z ?? 'null'}, ${decalage ?? 'null'})`),
       zoomer: (delta) => executer(`window.zoom && window.zoom(${delta})`),
       memoriserVue: () => executer('window.memoriserVue && window.memoriserVue()'),
       restaurerVue: () => executer('window.restaurerVue && window.restaurerVue()'),
+      incliner: (deg) => executer(`window.incliner && window.incliner(${deg})`),
       pivoter: (cap, remiseAZero) => executer(cap === null ? 'window.pivoter && window.pivoter(null)' : `window.pivoter && window.pivoter(${cap}, ${remiseAZero ? 'true' : 'false'})`),
       vehicule: (lat, lng, cap) => executer(lat === null ? 'window.majVehicule && window.majVehicule(null)' : `window.majVehicule && window.majVehicule(${lat}, ${lng}, ${cap ?? 0})`),
     });
@@ -931,6 +1004,7 @@ export default function CarteLeaflet({
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const surMessage = (e: MessageEvent) => {
       if (e.data?.pret) {
+        reglages();
         miseAJour();
         majPopup();
         majPopups();
@@ -940,7 +1014,7 @@ export default function CarteLeaflet({
     };
     window.addEventListener('message', surMessage);
     return () => window.removeEventListener('message', surMessage);
-  }, [miseAJour, majPopup, majPopups, majTrajet, onMarqueur]);
+  }, [miseAJour, majPopup, majPopups, majTrajet, onMarqueur, reglages]);
 
   const surMessageNatif = (e: WebViewMessageEvent) => {
     if (onMarqueur) onMarqueur(e.nativeEvent.data);
@@ -964,6 +1038,7 @@ export default function CarteLeaflet({
           domStorageEnabled
           onMessage={surMessageNatif}
           onLoadEnd={() => {
+            reglages();
             miseAJour();
             majPopup();
             majPopups();
