@@ -86,7 +86,8 @@ export default function MonProfilVisiteurScreen() {
 
   function retour() {
     if (router.canGoBack()) router.back();
-    else router.replace('/marketplace/profil' as Href);
+    // Sans écran précédent : un vendeur (dont l'onglet Profil mène ici) retourne à Locaux ; un visiteur, à son menu de profil.
+    else router.replace((estActif ? '/marketplace' : '/marketplace/profil') as Href);
   }
 
   // Partage : un visiteur partage le lien de l'application ; un vendeur partage sa boutique (le lien vers sa boutique, et celui de l'application).
@@ -192,7 +193,8 @@ export default function MonProfilVisiteurScreen() {
 
         <View className="mx-3 bg-white p-3 gap-1" style={{ borderRadius: 22 }}>
           <Pressable
-            onPress={() => router.push('/marketplace/vendre' as Href)}
+            // Un vendeur ouvre « Ma boutique » avec ?profil=1 : l'entrée « Profil » de la barre du bas reste allumée.
+            onPress={() => router.push((estActif ? '/marketplace/vendre/ma-boutique?profil=1' : '/marketplace/vendre') as Href)}
             className="flex-row items-center gap-3"
             style={{ backgroundColor: '#ECFDF5', borderRadius: 14, borderWidth: 1, borderColor: '#A7F3D0', padding: 14 }}>
             <Ionicons name="storefront" size={18} color="#047857" />

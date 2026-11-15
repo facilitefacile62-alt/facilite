@@ -208,3 +208,18 @@ test("écran « Mon profil » de Locaux : jamais la photo ni la couverture de Fa
   expect(f).toContain("Prendre une photo");
   expect(f).toContain("Retirer l’image");
 });
+
+test("le bouton « Profil » d'un VENDEUR ouvre son profil façon TikTok (avant, il ouvrait directement « Ma boutique » : il ne le voyait jamais)", () => {
+  const p = lire("mobile/src/app/marketplace/profil.tsx");
+  expect(p).toContain('if (!chargement && userId && estVendeur) return <Redirect href="/marketplace/mon-profil" />;');
+  expect(p).not.toContain("ma-boutique?profil=1");
+  const m = lire("mobile/src/app/marketplace/mon-profil.tsx");
+  // « Ma boutique » reste à une touche, avec ?profil=1 pour garder l'entrée Profil allumée dans la barre du bas
+  expect(m).toContain("router.push((estActif ? '/marketplace/vendre/ma-boutique?profil=1' : '/marketplace/vendre') as Href)");
+  // retour sans écran précédent : un vendeur retourne à Locaux (jamais vers « /marketplace/profil », qui le renverrait ici)
+  expect(m).toContain("else router.replace((estActif ? '/marketplace' : '/marketplace/profil') as Href);");
+  // la barre du bas allume Profil pour les deux écrans
+  const b = lire("mobile/src/components/MarketplaceBottomBar.tsx");
+  expect(b).toContain("chemin.startsWith('/marketplace/mon-profil')");
+  expect(b).toContain("if (depuisProfil && chemin.startsWith('/marketplace/vendre')) return 'profil';");
+});
