@@ -15,10 +15,12 @@ import { usePaiementsAutorises } from '@/lib/biensNumeriques';
 import { CATEGORIES_ETABLISSEMENT, METIERS_SERVICE, libelleCategorieEtablissement } from '@/lib/boutiqueCategories';
 import { NOM_JOUR, chargerHoraires, estAujourdhui, type HoraireJour } from '@/lib/horaires';
 import { prixLisible, urlPhoto } from '@/lib/marketplace';
+import { FORMAT_COUVERTURE, LARGEUR_COUVERTURE } from '@/lib/profilLocauxLogique';
 import {
   chargerMesArticles,
   chargerMesBoutiques,
   choisirEtEnvoyerPhotoBoutique,
+  supprimerPhotoBoutique,
   definirCouvertureBoutique,
   definirDisponibiliteBoutique,
   definirLogoBoutique,
@@ -170,9 +172,11 @@ export default function MaBoutiqueScreen() {
     if (!boutique || !userId || envoiCouverture) return;
     setEnvoiCouverture(true);
     try {
-      const chemin = await choisirEtEnvoyerPhotoBoutique(userId, [16, 7]);
+      // Couverture au format large (3:1), 1 200 px de large au plus ; l'ancienne image est supprimée (une seule couverture par boutique).
+      const chemin = await choisirEtEnvoyerPhotoBoutique(userId, FORMAT_COUVERTURE, LARGEUR_COUVERTURE);
       if (!chemin) return;
       await definirCouvertureBoutique(boutique.id, chemin);
+      await supprimerPhotoBoutique(boutique.cover_photo);
       setBoutique({ ...boutique, cover_photo: chemin });
     } catch (e) {
       Alert.alert('Couverture impossible', e instanceof Error ? e.message : 'Réessayez dans un instant.');

@@ -49,22 +49,33 @@ type Props = {
   retour?: ReactNode;
   /** Nom, sous-titre, photo ronde, boutons : posés dans la partie fondue de la couverture. */
   children: ReactNode;
+  /**
+   * Couverture PAR DÉFAUT (dégradé de ces couleurs, en diagonale) quand il n'y a pas de photo : la mise en page reste la même. Absente : sans photo, le contenu s'affiche seul, comme avant
+   * (Profil Facilité, page d'une boutique).
+   */
+  degradeParDefaut?: [string, string, ...string[]];
+  /** Hauteur de la zone système du haut (encoche, barre d'état) quand la couverture commence tout en haut de l'écran : elle s'ajoute à la couverture, les boutons descendent d'autant. */
+  margeHaut?: number;
+  /** Boutons posés sur la couverture, en haut à droite (notifications, partager). */
+  actions?: ReactNode;
+  /** Élément posé sur la couverture, en bas à droite, juste au-dessus de la photo ronde (par exemple « changer la couverture »). */
+  coin?: ReactNode;
 };
 
-export default function EnteteCouverture({ couvertureUri, fond, retour, children }: Props) {
+export default function EnteteCouverture({ couvertureUri, fond, retour, children, degradeParDefaut, margeHaut = 0, actions, coin }: Props) {
   const router = useRouter();
   const m = useMetriquesCouverture();
   const uri = typeof couvertureUri === 'string' && couvertureUri.trim() ? couvertureUri : null;
-  if (!uri) return <>{children}</>;
+  if (!uri && !degradeParDefaut) return <>{children}</>;
+  const hauteur = m.hauteur + margeHaut;
 
-  return (
-    <View>
-      <Pressable
-        onPress={() => router.push(urlVisionneuseCouverture(uri) as never)}
-        accessibilityRole="imagebutton"
-        accessibilityLabel="Voir la photo de couverture"
-        style={{ height: m.hauteur, backgroundColor: '#D9D4C7' }}>
-        <Image source={{ uri }} alt="Photo de couverture" style={{ width: '100%', height: '100%' }} contentFit="cover" />
+  const image = uri ? (
+    <Pressable
+      onPress={() => router.push(urlVisionneuseCouverture(uri) as never)}
+      accessibilityRole="imagebutton"
+      accessibilityLabel="Voir la photo de couverture"
+      style={{ height: hauteur, backgroundColor: '#D9D4C7' }}>
+      <Image source={{ uri }} alt="Photo de couverture" style={{ width: '100%', height: '100%' }} contentFit="cover" />
         {/* Fondu long et doux (5 paliers, plus transparent en haut) : la photo reste bien visible au-dessus, se délave autour du nom et de la photo ronde, puis disparaît dans la page. */}
         <LinearGradient
           pointerEvents="none"
@@ -72,8 +83,25 @@ export default function EnteteCouverture({ couvertureUri, fond, retour, children
           locations={[0, 0.25, 0.5, 0.75, 1]}
           style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: m.fondu }}
         />
-      </Pressable>
-      {retour ? <View style={{ position: 'absolute', top: 12, left: 16 }}>{retour}</View> : null}
+    </Pressable>
+  ) : (
+    <View style={{ height: hauteur }}>
+      <LinearGradient colors={degradeParDefaut as [string, string, ...string[]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${fond}00`, `${fond}4D`, `${fond}9E`, `${fond}E0`, fond]}
+        locations={[0, 0.25, 0.5, 0.75, 1]}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: m.fondu }}
+      />
+    </View>
+  );
+
+  return (
+    <View>
+      {image}
+      {retour ? <View style={{ position: 'absolute', top: margeHaut + 12, left: 16 }}>{retour}</View> : null}
+      {actions ? <View style={{ position: 'absolute', top: margeHaut + 12, right: 16, flexDirection: 'row', gap: 10 }}>{actions}</View> : null}
+      {coin ? <View style={{ position: 'absolute', right: 16, top: hauteur - m.chevauchement - 46 }}>{coin}</View> : null}
       <View style={{ marginTop: -m.chevauchement }}>{children}</View>
     </View>
   );

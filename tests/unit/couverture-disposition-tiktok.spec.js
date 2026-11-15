@@ -55,10 +55,11 @@ test("couverture : fondu en 5 paliers, plus transparent en haut, hauteurs tirée
   const c = lire("mobile/src/components/EnteteCouverture.tsx");
   expect(c).toContain("colors={[`${fond}00`, `${fond}4D`, `${fond}9E`, `${fond}E0`, fond]}");
   expect(c).toContain("locations={[0, 0.25, 0.5, 0.75, 1]}");
-  expect(c).toContain("style={{ height: m.hauteur, backgroundColor: '#D9D4C7' }}>");
+  expect(c).toContain("style={{ height: hauteur, backgroundColor: '#D9D4C7' }}>"); // hauteur = m.hauteur (+ marge du haut de l'écran, profil Locaux)
+  expect(c).toContain("const hauteur = m.hauteur + margeHaut;");
   expect(c).toContain("height: m.fondu }}");
   expect(c).toContain("<View style={{ marginTop: -m.chevauchement }}>{children}</View>");
-  expect(c).toContain("if (!uri) return <>{children}</>;");
+  expect(c).toContain("if (!uri && !degradeParDefaut) return <>{children}</>;"); // sans couverture et sans couverture par défaut : le contenu seul, comme avant
   expect(c).toContain("useWindowDimensions");
   // plus de dimensions fixes
   expect(c).not.toContain("HAUTEUR_COUVERTURE");

@@ -389,7 +389,7 @@ test("profils Facilité et Locaux : couverture fondue façon TikTok (nom à gauc
   expect(c).toContain("urlVisionneuseCouverture(uri)"); // appui = vraie photo
   expect(c).toContain("/document?url=");
   expect(c).toContain("&image=1");
-  expect(c).toContain("if (!uri) return <>{children}</>;"); // sans couverture : contenu seul
+  expect(c).toContain("if (!uri && !degradeParDefaut) return <>{children}</>;"); // sans couverture (et sans couverture par défaut) : contenu seul
   const p = lire("mobile/src/app/(tabs)/profil.tsx");
   expect(p).toContain('<EnteteCouverture couvertureUri={profile?.cover_url} fond="#F2F0EA">');
   expect(p).toContain("{t('Modifier infos')}"); // le bouton reste
