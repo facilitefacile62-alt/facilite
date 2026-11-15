@@ -62,6 +62,11 @@ export default function ProfilScreen() {
   const [onglet, setOnglet] = useState<Onglet>(
     ongletDemande === 'fonctionnalites' && fonctionnalitesOuvertes ? 'fonctionnalites' : ongletDemande === 'achat-cv' && achatsNumeriquesAutorises ? 'achat-cv' : 'documents'
   );
+  // Onglet affiché, lu par le chargement de la liste qui suit chaque retour sur Profil (voir plus bas) sans le relancer à chaque changement d'onglet.
+  const ongletAffiche = useRef<Onglet>(onglet);
+  useEffect(() => {
+    ongletAffiche.current = onglet;
+  }, [onglet]);
   const { width: largeurEcran } = useWindowDimensions();
   const rangeeOnglets = useRef<ScrollView>(null);
   const [documents, setDocuments] = useState<DocumentProfil[] | null>(null);
@@ -80,6 +85,15 @@ export default function ProfilScreen() {
           if (annule) return;
           setDocuments(d);
           setErreur(false);
+          // Chaque retour sur Profil (liste Documents affichée) : les documents livrés par un administrateur depuis la dernière visite sont VUS, la pastille de l'onglet retombe. Avant le
+          // 15/11/2026 cela ne se faisait qu'à la toute première ouverture de la liste : une livraison reçue ensuite laissait la pastille allumée même après avoir vu le document.
+          if (ongletAffiche.current === 'documents') {
+            marquerLivraisonsLues()
+              .then((n) => {
+                if (n > 0) invaliderCompteurs();
+              })
+              .catch(() => {});
+          }
         })
         .catch(() => {
           if (!annule) setErreur(true);

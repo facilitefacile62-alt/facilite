@@ -63,10 +63,15 @@ test("marquerLivraisonsLues : chaque notification non lue passe par la fonction 
   expect(vide.rpcs).toEqual([]);
 });
 
-test("pastille de l'onglet Profil = dossiers de candidature + documents livrés (les deux barres du bas), compteur « documents » partagé", () => {
-  for (const f of ["mobile/src/components/FaciliteBottomBar.tsx", "mobile/src/components/MarketplaceBottomBar.tsx"]) {
-    expect(lire(f)).toContain("{e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures + compteurs.documents} /> : null}");
-  }
+test("pastille de l'onglet Profil de FACILITÉ = dossiers de candidature + documents livrés ; dans LOCAUX (barre du bas et cloche) un document livré ne figure pas", () => {
+  expect(lire("mobile/src/components/FaciliteBottomBar.tsx")).toContain("{e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures + compteurs.documents} /> : null}");
+  // Locaux : seulement les dossiers de candidature (comme avant) ; la cloche retire les livraisons du total
+  const locaux = lire("mobile/src/components/MarketplaceBottomBar.tsx");
+  expect(locaux).toContain("{e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures} /> : null}");
+  expect(locaux).not.toContain("compteurs.candidatures + compteurs.documents");
+  expect(lire("mobile/src/components/MarketplaceHeader.tsx")).toContain("<PastilleCompteur valeur={Math.max(0, compteurs.notifications - compteurs.documents)} />");
+  // la cloche de Facilité garde le total
+  expect(lire("mobile/src/components/FaciliteHeader.tsx")).toContain("<PastilleCompteur valeur={compteurs.notifications} />");
   const c = lire("mobile/src/lib/useCompteursNonLus.ts");
   expect(c).toContain("export type Compteurs = { notifications: number; messages: number; candidatures: number; documents: number };");
   expect(c).toContain("compterLivraisonsNonLues().catch(() => 0)");
@@ -82,6 +87,10 @@ test("Profil > Documents affichés : les livraisons passent à « lues » et la 
   expect(p).toContain("marquerLivraisonsLues()");
   expect(p).toContain("if (n > 0) invaliderCompteurs();");
   expect(p).toContain("}, [userId, documentsAffiches]);");
+  // chaque RETOUR sur Profil (et non plus seulement la première ouverture de la liste) : après le rechargement de la liste, les livraisons passent à « lues »
+  expect(p).toContain("const ongletAffiche = useRef<Onglet>(onglet);");
+  expect(p).toContain("if (ongletAffiche.current === 'documents') {\n            marquerLivraisonsLues()");
+  expect(p.indexOf("if (ongletAffiche.current === 'documents') {")).toBeGreaterThan(p.indexOf("chargerMesDocuments(userId)"));
   // seulement quand l'onglet Documents est affiché : ouvrir directement « Fonctionnalités » ou « Achat de CV » ne les efface pas
   expect(p.indexOf("const documentsAffiches")).toBeGreaterThan(p.indexOf("const [onglet, setOnglet]"));
 });

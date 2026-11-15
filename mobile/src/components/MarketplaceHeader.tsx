@@ -49,7 +49,8 @@ export default function MarketplaceHeader() {
       <Pressable onPress={() => setNotifsOuvertes(true)} accessibilityLabel="Notifications" hitSlop={8}>
         <View>
           <Ionicons name="notifications-outline" size={20} color="#1A1A1A" />
-          <PastilleCompteur valeur={compteurs.notifications} />
+          {/* La cloche de Locaux ne compte pas les documents livrés (ils concernent Facilité) : le compteur des livraisons est retiré du total. */}
+          <PastilleCompteur valeur={Math.max(0, compteurs.notifications - compteurs.documents)} />
         </View>
       </Pressable>
       <Pressable onPress={() => router.push('/marketplace/menu' as Href)} accessibilityLabel="Menu" hitSlop={8}>

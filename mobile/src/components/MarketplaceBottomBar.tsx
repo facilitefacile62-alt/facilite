@@ -129,7 +129,8 @@ export default function MarketplaceBottomBar() {
               <View>
                 <Ionicons name={estActif ? e.iconeActive : e.icone} size={22} color={couleur} />
                 {e.id === 'messages' ? <PastilleCompteur valeur={compteurs.messages} /> : null}
-                {e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures + compteurs.documents} /> : null}
+                {/* Dans Locaux, la pastille de Profil ne compte QUE les dossiers de candidature : un document livré concerne Facilité (Profil > Documents), pas Locaux (demande du 15/11/2026). */}
+                {e.id === 'profil' ? <PastilleCompteur valeur={compteurs.candidatures} /> : null}
               </View>
               {/* Une seule ligne, quelle que soit la largeur de l'écran ou la taille du texte réglée sur le téléphone (voir tailleLibelleOnglet). */}
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} allowFontScaling={false} className="font-bold mt-0.5" style={{ color: couleur, fontSize: tailleLibelle }}>
