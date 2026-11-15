@@ -40,8 +40,6 @@ export type MaBoutique = {
   logo_photo: string | null;
   /** Chemin de la photo de couverture dans le bucket marketplace-photos (voir definirCouvertureBoutique). */
   cover_photo: string | null;
-  /** Boutique vérifiée (badge à côté du nom). */
-  verifie?: boolean | null;
   /** 9 derniers chiffres du numéro WhatsApp CONFIRMÉ par code ; la confirmation vaut tant que le numéro actuel est celui-là. */
   whatsapp_confirme_numero?: string | null;
 };
@@ -98,7 +96,7 @@ export async function chargerMesBoutiques(userId: string): Promise<MaBoutique[]>
   const { data, error } = await supabase
     .from('marketplace_stores')
     .select(
-      'id, nom, quartier, ville, telephone_whatsapp, actif, type_boutique, latitude, longitude, metier, description_prestation, categorie_etablissement, disponible_manuel, logo_photo, cover_photo, verifie, whatsapp_confirme_numero'
+      'id, nom, quartier, ville, telephone_whatsapp, actif, type_boutique, latitude, longitude, metier, description_prestation, categorie_etablissement, disponible_manuel, logo_photo, cover_photo, whatsapp_confirme_numero'
     )
     .eq('owner_id', userId)
     .order('created_at', { ascending: true });

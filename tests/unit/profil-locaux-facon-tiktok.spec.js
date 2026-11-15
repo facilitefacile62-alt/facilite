@@ -5,11 +5,11 @@ const ts = require("typescript");
 
 /**
  * Profil des utilisateurs de Locaux — 15/11/2026 : même mise en page que les profils TikTok (capture comme modèle, pour la disposition seulement) : grande couverture fondue, photo ronde à contour
- * blanc à cheval à droite, nom en gros avec badge « vérifié », chiffres côte à côte, retour / notifications / partager en ronds sombres sur la couverture ; couverture par
+ * blanc à cheval à droite, nom en gros, chiffres côte à côte, retour / notifications / partager en ronds sombres sur la couverture ; couverture par
  * défaut (dégradé aux couleurs de Locaux) ; images recadrées (3:1 et carré) et réduites à l'envoi (1 200 px et 400 px) ; une seule couverture et une seule photo par compte, remplacées.
  *
  * Chiffres (précisé le 15/11/2026) : une BOUTIQUE n'affiche que son nombre d'articles, un VISITEUR aucun chiffre (il n'existe de toute façon aucune table d'abonnés / de suivis / de « j'aime »
- * reçus). Partage : un visiteur partage le lien de l'application, un vendeur sa boutique. @identifiant : retiré le 15/11/2026 (jamais affiché, ni pour un vendeur ni pour un visiteur). Les images d'un VISITEUR exigent la
+ * reçus). Partage : un visiteur partage le lien de l'application, un vendeur sa boutique. @identifiant et badge « vérifié » : retirés le 15/11/2026 (jamais affichés, ni pour un vendeur ni pour un visiteur). Les images d'un VISITEUR exigent la
  * migration 20261115100000 (non appliquée) : sans elle, la ligne du profil n'a pas les colonnes et l'écran ne propose pas de changer l'image.
  */
 const racine = path.join(__dirname, "../..");
@@ -151,7 +151,7 @@ test("images : recadrage avant l'enregistrement, galerie ou appareil photo, réd
   expect(mb).not.toContain("[16, 7]");
 });
 
-test("en-tête du profil Locaux : couverture par défaut, ronds sombres, photo à contour blanc, nom + badge vérifié + @identifiant + chiffres", () => {
+test("en-tête du profil Locaux : couverture par défaut, ronds sombres, photo à contour blanc, nom + chiffres (ni badge vérifié ni @identifiant)", () => {
   const c = lire("mobile/src/components/EnteteCouverture.tsx");
   expect(c).toContain("if (!uri && !degradeParDefaut) return <>{children}</>;"); // sans couverture et sans défaut : comme avant (Profil Facilité, page d'une boutique)
   expect(c).toContain("const hauteur = m.hauteur + margeHaut;");
@@ -164,7 +164,9 @@ test("en-tête du profil Locaux : couverture par défaut, ronds sombres, photo �
   expect(e).toContain('icone="notifications-outline" libelle="Notifications"');
   expect(e).toContain('icone="arrow-redo-outline" libelle="Partager"');
   expect(e).toContain("borderWidth: 3, borderColor: '#fff'"); // contour blanc de la photo
-  expect(e).toContain('{verifie ? <Ionicons name="checkmark-circle"');
+  // plus de badge « vérifié » (retiré le 15/11/2026) : ni propriété, ni icône, ni lecture de la colonne
+  expect(e).not.toContain("verifie");
+  expect(e).not.toContain("checkmark-circle");
   expect(e).toContain("text-[26px] font-black"); // nom en gros
   expect(e).toContain("formaterChiffre(c.valeur)");
   expect(e).toContain("<AvatarProfil valeur={null} nom={nom}"); // sans photo : l'avatar actuel (initiale du nom)
@@ -176,7 +178,8 @@ test("écran « Mon profil » de Locaux : jamais la photo ni la couverture de Fa
   const m = lire("mobile/src/app/marketplace/mon-profil.tsx");
   expect(m).toContain("<EnteteProfilLocaux");
   expect(m).toContain("margeHaut={insets.top}");
-  expect(m).toContain("verifie={Boolean(boutique?.verifie)}");
+  expect(m).not.toContain("verifie");
+  expect(lire("mobile/src/lib/vendeur.ts")).not.toContain("verifie?: boolean | null");
   expect(m).toContain("const couvertureUri = boutique ? urlPhoto(boutique.cover_photo) : couvertureVisiteur;");
   expect(m).toContain("const photoUri = boutique ? urlPhoto(boutique.logo_photo) : photoVisiteur;");
   expect(m).toContain("profile?.locaux_cover_url");

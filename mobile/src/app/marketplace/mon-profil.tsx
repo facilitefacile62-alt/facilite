@@ -164,7 +164,6 @@ export default function MonProfilVisiteurScreen() {
           couvertureUri={couvertureUri}
           photoUri={photoUri}
           nom={nom}
-          verifie={Boolean(boutique?.verifie)}
           chiffres={estActif ? chiffres : []}
           onRetour={retour}
           // Visiteur (page « Devenir actif ») : seulement le retour sur la couverture, ni notifications, ni partage, ni nombre d'articles (demande du 15/11/2026). Un vendeur garde les trois.
