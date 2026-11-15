@@ -141,8 +141,11 @@ test("images : recadrage avant l'enregistrement, galerie ou appareil photo, réd
   expect(v).toContain("largeurMax: number = LARGEUR_MAX");
   expect(v).toContain("export async function supprimerPhotoBoutique(");
   const mb = lire("mobile/src/app/marketplace/vendre/ma-boutique.tsx");
-  expect(mb).toContain("choisirEtEnvoyerPhotoBoutique(userId, FORMAT_COUVERTURE, LARGEUR_COUVERTURE)");
+  // Ma boutique : même feuille « galerie / appareil photo / retirer », mêmes réductions (3:1 et 1 200 px, carré et 400 px), ancienne image supprimée
+  expect(mb).toContain("const image = await choisirImageProfil(type, source);");
+  expect(mb).toContain("envoyerPhotoArticle(image.uri, { width: image.width, height: image.height }, userId, reglagesImage(type).largeur)");
   expect(mb).toContain("await supprimerPhotoBoutique(boutique.cover_photo);");
+  expect(mb).toContain("await supprimerPhotoBoutique(boutique.logo_photo);");
   const ob = lire("mobile/src/app/marketplace/vendre/modifier-boutique.tsx");
   expect(ob).toContain("type === 'logo' ? FORMAT_PHOTO : FORMAT_COUVERTURE, type === 'logo' ? LARGEUR_PHOTO : LARGEUR_COUVERTURE");
   expect(ob).toContain("await supprimerPhotoBoutique(boutique.logo_photo);");
@@ -209,29 +212,30 @@ test("écran « Mon profil » de Locaux : jamais la photo ni la couverture de Fa
   expect(f).toContain("Retirer l’image");
 });
 
-test("le bouton « Profil » d'un VENDEUR ouvre son profil façon TikTok (avant, il ouvrait directement « Ma boutique » : il ne le voyait jamais)", () => {
+test("le bouton « Profil » d'un VENDEUR ouvre « Ma boutique » directement (UNE page, pas de deux temps), qui porte le profil façon TikTok", () => {
   const p = lire("mobile/src/app/marketplace/profil.tsx");
-  expect(p).toContain('if (!chargement && userId && estVendeur) return <Redirect href="/marketplace/mon-profil" />;');
-  expect(p).not.toContain("ma-boutique?profil=1");
-  const m = lire("mobile/src/app/marketplace/mon-profil.tsx");
-  // « Ma boutique » reste à une touche, avec ?profil=1 pour garder l'entrée Profil allumée dans la barre du bas
-  expect(m).toContain("router.push((estActif ? '/marketplace/vendre/ma-boutique?profil=1' : '/marketplace/vendre') as Href)");
-  // retour sans écran précédent : un vendeur retourne à Locaux (jamais vers « /marketplace/profil », qui le renverrait ici)
-  expect(m).toContain("else router.replace((estActif ? '/marketplace' : '/marketplace/profil') as Href);");
-  // la barre du bas allume Profil pour les deux écrans
+  expect(p).toContain('if (!chargement && userId && estVendeur) return <Redirect href="/marketplace/vendre/ma-boutique?profil=1" />;');
+  expect(p).not.toContain('href="/marketplace/mon-profil" />');
+  const mb = lire("mobile/src/app/marketplace/vendre/ma-boutique.tsx");
+  // l'en-tête façon TikTok est DANS Ma boutique
+  expect(mb).toContain("<EnteteProfilLocaux");
+  expect(mb).toContain("margeHaut={insets.top}");
+  expect(mb).toContain("nom={boutique.nom}");
+  expect(mb).toContain("chiffres={chiffres}");
+  expect(mb).toContain("setChiffres(await chargerChiffresBoutique([active.id]).catch(() => []));");
+  expect(mb).toContain("onPartager={partager}");
+  expect(mb).toContain("messagePartage({ id: boutique.id, nom: boutique.nom }, plateforme, SITE_URL)");
+  expect(mb).toContain("<FeuilleImageProfil");
+  expect(mb).toContain("<PanneauNotifications");
+  expect(mb).toContain("router.push('/marketplace/modifier-infos?boutique=1' as Href)"); // « Modifier infos » reste
+  expect(mb).toContain('titre="Page de facturation"'); // le reste de la page ne change pas
+  // l'ancien bandeau de couverture repliable et la ligne photo / nom ont disparu
+  expect(mb).not.toContain("couvertureOuverte");
+  expect(mb).not.toContain("Bandeau de la boutique");
+  expect(mb).not.toContain("changerLogo");
+  // la barre « Locaux » du haut ne reste que pendant le chargement et sans boutique
+  expect((mb.match(/<MarketplaceHeader \/>/g) || []).length).toBe(2);
+  // la barre du bas allume Profil quand Ma boutique est ouverte depuis Profil
   const b = lire("mobile/src/components/MarketplaceBottomBar.tsx");
-  expect(b).toContain("chemin.startsWith('/marketplace/mon-profil')");
   expect(b).toContain("if (depuisProfil && chemin.startsWith('/marketplace/vendre')) return 'profil';");
-});
-
-test("le nom et chaque chiffre du profil Locaux sont dans un bouton à bordure (fond blanc, bordure noire, coins arrondis)", () => {
-  const e = lire("mobile/src/components/EnteteProfilLocaux.tsx");
-  expect(e).toContain("const STYLE_BOUTON = { backgroundColor: '#fff', borderWidth: 1, borderColor: '#1A1A1A', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 } as const;");
-  // le nom
-  expect(e).toContain('<View className="self-start" style={STYLE_BOUTON} accessibilityRole="header">');
-  // chaque chiffre
-  expect(e).toContain("<View key={c.libelle} style={STYLE_BOUTON}>");
-  // les textes gardent leur écriture
-  expect(e).toContain("text-[26px] font-black text-[#1A1A1A]");
-  expect(e).toContain("formaterChiffre(c.valeur)");
 });

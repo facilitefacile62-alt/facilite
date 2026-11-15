@@ -1,25 +1,27 @@
 import { useFonctionnalite } from '@/lib/featureFlags';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import { permissionGalerie } from '@/lib/galerie';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, Switch, Text, TextInput, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BoutonAction from '@/components/BoutonAction';
+import EnteteProfilLocaux from '@/components/EnteteProfilLocaux';
+import FeuilleImageProfil from '@/components/FeuilleImageProfil';
 import MarketplaceHeader from '@/components/MarketplaceHeader';
+import PanneauNotifications from '@/components/PanneauNotifications';
 import { useAuth } from '@/context/AuthContext';
 import { usePaiementsAutorises } from '@/lib/biensNumeriques';
 import { CATEGORIES_ETABLISSEMENT, METIERS_SERVICE, libelleCategorieEtablissement } from '@/lib/boutiqueCategories';
 import { NOM_JOUR, chargerHoraires, estAujourdhui, type HoraireJour } from '@/lib/horaires';
-import { prixLisible, urlPhoto } from '@/lib/marketplace';
-import { FORMAT_COUVERTURE, LARGEUR_COUVERTURE } from '@/lib/profilLocauxLogique';
+import { SITE_URL, prixLisible, urlPhoto } from '@/lib/marketplace';
+import { chargerChiffresBoutique, choisirImageProfil, type SourceImage } from '@/lib/profilLocaux';
+import { messagePartage, reglagesImage, type ChiffreProfil, type PlateformeAppareil, type TypeImageProfil } from '@/lib/profilLocauxLogique';
+import { useCompteursNonLus } from '@/lib/useCompteursNonLus';
 import {
   chargerMesArticles,
   chargerMesBoutiques,
-  choisirEtEnvoyerPhotoBoutique,
   supprimerPhotoBoutique,
   definirCouvertureBoutique,
   definirDisponibiliteBoutique,
@@ -59,15 +61,18 @@ export default function MaBoutiqueScreen() {
   const achatsNumeriquesAutorises = usePaiementsAutorises();
   const { user } = useAuth();
   const userId = user?.id;
+  const insets = useSafeAreaInsets();
+  const compteurs = useCompteursNonLus();
   const [boutique, setBoutique] = useState<MaBoutique | null | undefined>(undefined); // undefined = chargement
   const [articles, setArticles] = useState<MonArticle[]>([]);
   const [horaires, setHoraires] = useState<HoraireJour[]>([]);
   const [onglet, setOnglet] = useState<Onglet>('article');
   const [basculeEnCours, setBasculeEnCours] = useState(false);
-  const [envoiLogo, setEnvoiLogo] = useState(false);
-  // Couverture : bloc repliable. Replié, seule une barre avec l'icône photo est visible ; un toucher déplie la photo, un toucher sur la photo la replie.
-  const [couvertureOuverte, setCouvertureOuverte] = useState(false);
-  const [envoiCouverture, setEnvoiCouverture] = useState(false);
+  // En-tête façon TikTok (profil Locaux) : nombre d'articles, feuille « couverture / photo », panneau des notifications.
+  const [chiffres, setChiffres] = useState<ChiffreProfil[]>([]);
+  const [feuille, setFeuille] = useState<TypeImageProfil | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  const [notifsOuvertes, setNotifsOuvertes] = useState(false);
 
   const [editionMetier, setEditionMetier] = useState(false);
   const [metierSaisi, setMetierSaisi] = useState('');
@@ -85,6 +90,7 @@ export default function MaBoutiqueScreen() {
         const [a, h] = await Promise.all([chargerMesArticles(active.id), chargerHoraires(active.id).catch(() => [])]);
         setArticles(a);
         setHoraires(h);
+        setChiffres(await chargerChiffresBoutique([active.id]).catch(() => []));
       }
     } catch (e) {
       setBoutique(null);
@@ -145,53 +151,60 @@ export default function MaBoutiqueScreen() {
     }
   }
 
-  // Logo de la boutique : photo choisie dans la galerie, recadrée en carré, envoyée dans le bucket des photos.
-  async function changerLogo() {
-    if (!boutique || !userId || envoiLogo) return;
-    const permission = await permissionGalerie();
-    if (!permission.granted) {
-      Alert.alert('Autorisation requise', 'Facilité a besoin d’accéder à vos photos pour choisir le logo de la boutique.');
-      return;
-    }
-    const resultat = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, allowsEditing: true, aspect: [1, 1] });
-    if (resultat.canceled) return;
-    const a = resultat.assets[0];
-    setEnvoiLogo(true);
+  // Logo (rond, carré 400 px au plus) et couverture (format 3:1, 1 200 px au plus) : galerie ou appareil photo, recadrage avant l'enregistrement, ancienne image supprimée (une seule de chaque).
+  async function changerImage(type: TypeImageProfil, source: SourceImage) {
+    if (!boutique || !userId || enCours) return;
+    setEnCours(true);
     try {
-      const chemin = await envoyerPhotoArticle(a.uri, { width: a.width, height: a.height }, userId);
-      await definirLogoBoutique(boutique.id, chemin);
-      setBoutique({ ...boutique, logo_photo: chemin });
+      const image = await choisirImageProfil(type, source);
+      if (!image) return;
+      const chemin = await envoyerPhotoArticle(image.uri, { width: image.width, height: image.height }, userId, reglagesImage(type).largeur);
+      if (type === 'couverture') {
+        await definirCouvertureBoutique(boutique.id, chemin);
+        await supprimerPhotoBoutique(boutique.cover_photo);
+        setBoutique({ ...boutique, cover_photo: chemin });
+      } else {
+        await definirLogoBoutique(boutique.id, chemin);
+        await supprimerPhotoBoutique(boutique.logo_photo);
+        setBoutique({ ...boutique, logo_photo: chemin });
+      }
+      setFeuille(null);
     } catch (e) {
-      Alert.alert('Logo impossible', e instanceof Error ? e.message : 'Réessayez dans un instant.');
+      Alert.alert(type === 'couverture' ? 'Couverture impossible' : 'Logo impossible', e instanceof Error ? e.message : 'Réessayez dans un instant.');
     } finally {
-      setEnvoiLogo(false);
+      setEnCours(false);
     }
   }
 
-  async function changerCouverture() {
-    if (!boutique || !userId || envoiCouverture) return;
-    setEnvoiCouverture(true);
+  async function retirerImage(type: TypeImageProfil) {
+    if (!boutique || enCours) return;
+    setEnCours(true);
     try {
-      // Couverture au format large (3:1), 1 200 px de large au plus ; l'ancienne image est supprimée (une seule couverture par boutique).
-      const chemin = await choisirEtEnvoyerPhotoBoutique(userId, FORMAT_COUVERTURE, LARGEUR_COUVERTURE);
-      if (!chemin) return;
-      await definirCouvertureBoutique(boutique.id, chemin);
-      await supprimerPhotoBoutique(boutique.cover_photo);
-      setBoutique({ ...boutique, cover_photo: chemin });
+      if (type === 'couverture') {
+        await definirCouvertureBoutique(boutique.id, null);
+        await supprimerPhotoBoutique(boutique.cover_photo);
+        setBoutique({ ...boutique, cover_photo: null });
+      } else {
+        await definirLogoBoutique(boutique.id, null);
+        await supprimerPhotoBoutique(boutique.logo_photo);
+        setBoutique({ ...boutique, logo_photo: null });
+      }
+      setFeuille(null);
     } catch (e) {
-      Alert.alert('Couverture impossible', e instanceof Error ? e.message : 'Réessayez dans un instant.');
+      Alert.alert('Retrait impossible', e instanceof Error ? e.message : 'Réessayez dans un instant.');
     } finally {
-      setEnvoiCouverture(false);
+      setEnCours(false);
     }
   }
 
-  async function retirerCouverture() {
-    if (!boutique || !boutique.cover_photo) return;
+  // Partage : sa boutique (nom, lien vers la boutique, lien de l'application).
+  async function partager() {
+    if (!boutique) return;
+    const plateforme: PlateformeAppareil = Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web';
     try {
-      await definirCouvertureBoutique(boutique.id, null);
-      setBoutique({ ...boutique, cover_photo: null });
-    } catch (e) {
-      Alert.alert('Couverture', e instanceof Error ? e.message : 'Réessayez dans un instant.');
+      await Share.share({ message: messagePartage({ id: boutique.id, nom: boutique.nom }, plateforme, SITE_URL) });
+    } catch {
+      /* partage annulé */
     }
   }
 
@@ -295,111 +308,41 @@ export default function MaBoutiqueScreen() {
     </View>
   );
 
+  const aUneImage = feuille === 'couverture' ? Boolean(boutique.cover_photo) : Boolean(boutique.logo_photo);
+
   return (
     <View className="flex-1" style={{ backgroundColor: FOND }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: '#e3dbcc' }}>
-        <MarketplaceHeader />
-      </SafeAreaView>
-
-      {/* Bandeau de la boutique : la PHOTO DE COUVERTURE est l'arrière-plan de la barre retour · NOM · crayon (Réglages de la boutique).
-          Compact par défaut (les articles restent visibles dessous) ; l'icône photo, dans le bandeau, déplie la photo en grand, un
-          toucher sur la photo la replie. « Changer » / « Retirer » sont posés sur la photo dépliée. À défaut de couverture de boutique, */}
-      {(() => {
-        const uriCouverture = boutique.cover_photo ? urlPhoto(boutique.cover_photo) : null;
-        return (
-          <View style={couvertureOuverte ? { width: '100%', aspectRatio: 16 / 7, backgroundColor: '#E8E4DA' } : { width: '100%', height: 96, backgroundColor: '#E8E4DA' }}>
-            {uriCouverture ? (
-              <Image source={{ uri: uriCouverture }} alt="Couverture de la boutique" style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />
-            ) : null}
-            <Pressable
-              onPress={() => setCouvertureOuverte((o) => !o)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: couvertureOuverte }}
-              accessibilityLabel={couvertureOuverte ? 'Replier la photo de couverture' : 'Afficher la photo de couverture en grand'}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-            />
-            <View className="flex-row items-center px-4 pt-3" pointerEvents="box-none">
-              <Pressable
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/marketplace' as Href))}
-                accessibilityLabel="Retour"
-                className="items-center justify-center"
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(17,17,17,0.9)' }}>
-                <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
-              </Pressable>
-              <View className="flex-1 items-center px-2" pointerEvents="none">
-                <Text className="text-[14px] font-black tracking-widest text-white rounded-full px-3 py-1.5 overflow-hidden" style={{ backgroundColor: 'rgba(17,17,17,0.9)' }} numberOfLines={1}>{boutique.nom.toUpperCase()}</Text>
-              </View>
-              {/* Le crayon « Réglages de la boutique » est retiré : « Modifier infos » (sous le nom) est le seul bouton de modification ; les Réglages restent dans le menu ☰. */}
-              <View style={{ width: 44, height: 44 }} />
-            </View>
-            <View className="absolute items-center justify-center rounded-full bg-white" style={{ right: 12, bottom: 6, width: 30, height: 30 }} pointerEvents="none">
-              <Ionicons name={couvertureOuverte ? 'chevron-up' : 'image'} size={16} color="#1A1A1A" />
-            </View>
-            {couvertureOuverte ? (
-              <View className="absolute flex-row items-center gap-2" style={{ left: 10, bottom: 8 }}>
-                <Pressable onPress={changerCouverture} disabled={envoiCouverture} className="flex-row items-center gap-1.5 rounded-full bg-white px-3" style={{ height: 34 }}>
-                  {envoiCouverture ? <ActivityIndicator size="small" color={VERT} /> : <Ionicons name="camera" size={15} color="#047857" />}
-                  <Text className="text-[12.5px] font-black" style={{ color: '#047857' }}>{boutique.cover_photo ? 'Changer' : 'Ajouter'}</Text>
-                </Pressable>
-                {boutique.cover_photo ? (
-                  <Pressable onPress={retirerCouverture} className="flex-row items-center gap-1.5 rounded-full bg-white px-3" style={{ height: 34 }}>
-                    <Ionicons name="trash-outline" size={15} color="#DC2626" />
-                    <Text className="text-[12.5px] font-black" style={{ color: '#DC2626' }}>Retirer</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-        );
-      })()}
-
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {/* En-tête : photo ronde + « + », nom, lieu, Modifier infos — comme l'onglet Profil */}
-        <View className="px-4 pt-3">
-          <View className="flex-row items-center gap-3">
-            <Pressable
-              onPress={changerLogo}
-              disabled={envoiLogo}
-              accessibilityLabel="Changer le logo de la boutique"
-              className="w-[72px] h-[72px] rounded-full bg-[#E8E4DA] items-center justify-center">
-              {envoiLogo ? (
-                <ActivityIndicator color={VERT} />
-              ) : boutique.logo_photo ? (
-                <Image source={{ uri: urlPhoto(boutique.logo_photo) ?? undefined }} alt="Logo de la boutique" style={{ width: 72, height: 72, borderRadius: 36 }} contentFit="cover" />
-              ) : (
-                <Ionicons name="storefront" size={28} color="rgba(0,0,0,0.3)" />
-              )}
-              <View
-                className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full items-center justify-center border-2 border-[#F2F0EA]"
-                style={{ backgroundColor: VERT }}>
-                <Ionicons name="add" size={14} color="#fff" />
-              </View>
-            </Pressable>
-
-            <View className="flex-1 min-w-0">
-              <View className="flex-row items-center gap-1.5">
-                <Ionicons name="storefront" size={15} color="#B45309" />
-                <Text className="text-[16px] font-black text-[#1A1A1A] shrink" numberOfLines={1}>
-                  {boutique.nom}
-                </Text>
-                <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: '#7C3AED' }}>
-                  <Text className="text-[9.5px] font-black text-white tracking-wider">BOUTIQUE</Text>
-                </View>
-              </View>
-              <Text className="text-[12px] text-black/50 mt-1" numberOfLines={2}>
+        {/* En-tête façon TikTok (demande du 15/11/2026) : grande couverture fondue (dégradé aux couleurs de Locaux à défaut de photo), retour / notifications / partager sur la couverture,
+            photo ronde à cheval à droite, nom et nombre d'articles dans des boutons à bordure, lieu et « Modifier infos » dessous. C'est la page « Profil » du vendeur : une seule page. */}
+        <EnteteProfilLocaux
+          fond={FOND}
+          margeHaut={insets.top}
+          couvertureUri={boutique.cover_photo ? urlPhoto(boutique.cover_photo) : null}
+          photoUri={boutique.logo_photo ? urlPhoto(boutique.logo_photo) : null}
+          nom={boutique.nom}
+          chiffres={chiffres}
+          onRetour={retour}
+          onNotifications={() => setNotifsOuvertes(true)}
+          notificationsNonLues={compteurs.notifications}
+          onPartager={partager}
+          onChangerCouverture={() => setFeuille('couverture')}
+          onChangerPhoto={() => setFeuille('photo')}
+          enfants={
+            <>
+              <Text className="text-[13px] mt-3" style={{ color: 'rgba(0,0,0,0.5)' }} numberOfLines={2}>
                 {lieuVirgule}
               </Text>
-            </View>
-
-            <Pressable
-              onPress={() => router.push('/marketplace/modifier-infos?boutique=1' as Href)}
-              className="flex-row items-center gap-1.5 bg-white rounded-xl px-3 py-2.5"
-              style={{ borderWidth: 1, borderColor: BORDURE }}>
-              <Ionicons name="pencil" size={13} color="#1A1A1A" />
-              <Text className="text-[12px] font-bold text-[#1A1A1A]">Modifier infos</Text>
-            </Pressable>
-          </View>
-        </View>
+              <Pressable
+                onPress={() => router.push('/marketplace/modifier-infos?boutique=1' as Href)}
+                className="flex-row items-center justify-center gap-2 mt-3"
+                style={{ height: 52, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)' }}>
+                <Ionicons name="pencil" size={14} color="#1A1A1A" />
+                <Text className="text-[14.5px] font-black text-[#1A1A1A]">Modifier infos</Text>
+              </Pressable>
+            </>
+          }
+        />
 
         {/* Page de facturation : jetons et mise en avant (Premium) de la boutique. Masquée sur iOS (biens numériques, règle Apple 3.1.1). */}
         {achatsNumeriquesAutorises ? (
@@ -584,6 +527,17 @@ export default function MaBoutiqueScreen() {
           ) : null}
         </View>
       </ScrollView>
+
+      <FeuilleImageProfil
+        visible={feuille !== null}
+        titre={feuille === 'couverture' ? 'Photo de couverture' : 'Logo de la boutique'}
+        enCours={enCours}
+        onFermer={() => !enCours && setFeuille(null)}
+        onGalerie={() => feuille && changerImage(feuille, 'galerie')}
+        onCamera={() => feuille && changerImage(feuille, 'camera')}
+        onRetirer={aUneImage && feuille ? () => retirerImage(feuille) : undefined}
+      />
+      <PanneauNotifications visible={notifsOuvertes} onFermer={() => setNotifsOuvertes(false)} />
     </View>
   );
 }
