@@ -58,7 +58,7 @@ export default function MarketplaceHeader() {
         <PastilleMiseAJour visible={Boolean(maj.disponible)} fond="#e3dbcc" />
       </Pressable>
 
-      <PanneauNotifications visible={notifsOuvertes} onFermer={() => setNotifsOuvertes(false)} />
+      <PanneauNotifications visible={notifsOuvertes} onFermer={() => setNotifsOuvertes(false)} plateforme="locaux" />
     </View>
   );
 }

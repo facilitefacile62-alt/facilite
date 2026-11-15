@@ -102,6 +102,14 @@ export async function compterCandidaturesNonLues(): Promise<number> {
 // Documents livrés par un administrateur (CV, lettre…) : la notification du candidat renvoie vers /candidat/…, celle qui revient à l'administrateur vers /admin/… (elle ne compte pas ici).
 const LIEN_LIVRAISON_CANDIDAT = '/candidat/%';
 
+/**
+ * Notification de LIVRAISON destinée à la personne (lien côté candidat) : elle concerne Facilité (Profil > Documents), pas Locaux. Celle qui revient à l'administrateur (lien /admin/…)
+ * n'est pas concernée.
+ */
+export function estLivraisonPourCandidat(n: { type: string; lien: string | null }): boolean {
+  return n.type === 'document_delivery' && (n.lien ?? '').startsWith('/candidat/');
+}
+
 /** Documents déposés ou proposés par un administrateur et pas encore vus : s'ajoutent à la pastille de l'onglet Profil. */
 export async function compterLivraisonsNonLues(): Promise<number> {
   const { count, error } = await supabase

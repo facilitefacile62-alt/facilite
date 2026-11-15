@@ -1,3 +1,4 @@
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -6,6 +7,7 @@ import { IconPoints } from '@/components/facilite-icons';
 import {
   COULEUR_TYPE,
   chargerNotifications,
+  estLivraisonPourCandidat,
   marquerNotificationLue,
   type NotificationFacilite,
 } from '@/lib/notifications';
@@ -35,7 +37,10 @@ function depuis(iso: string): string {
   return `${jours} j.`;
 }
 
-export default function PanneauNotifications({ visible, onFermer }: { visible: boolean; onFermer: () => void }) {
+// `plateforme` : dans LOCAUX le panneau ne montre pas les documents livrés (ils concernent Facilité, Profil > Documents) ; dans Facilité il les montre, et un appui dessus ouvre Profil > Documents
+// (demande du 15/11/2026 : « la notification doit être cliquable » et « pas de notification de document dans Locaux »).
+export default function PanneauNotifications({ visible, onFermer, plateforme = 'facilite' }: { visible: boolean; onFermer: () => void; plateforme?: 'facilite' | 'locaux' }) {
+  const router = useRouter();
   const [filtre, setFiltre] = useState<Filtre>('tout');
   const [liste, setListe] = useState<NotificationFacilite[] | null>(null);
   const [erreur, setErreur] = useState(false);
@@ -59,10 +64,16 @@ export default function PanneauNotifications({ visible, onFermer }: { visible: b
     };
   }, [visible]);
 
-  const nonLues = (liste ?? []).filter((n) => !n.lue).length;
-  const affichees = (liste ?? []).filter((n) => filtre === 'tout' || !n.lue);
+  const visibles = (liste ?? []).filter((n) => plateforme !== 'locaux' || !estLivraisonPourCandidat(n));
+  const nonLues = visibles.filter((n) => !n.lue).length;
+  const affichees = visibles.filter((n) => filtre === 'tout' || !n.lue);
 
   const ouvrir = (n: NotificationFacilite) => {
+    if (estLivraisonPourCandidat(n)) {
+      // Document livré : on va le voir (Profil > Documents, qui marque aussi les livraisons comme vues et fait tomber la pastille).
+      onFermer();
+      router.navigate('/profil' as Href);
+    }
     if (n.lue) return;
     // Optimiste : la pastille doit tomber tout de suite. En cas d'échec
     // réseau la ligne sera simplement relue non lue au prochain affichage.
@@ -137,6 +148,7 @@ export default function PanneauNotifications({ visible, onFermer }: { visible: b
                         {n.contenu}
                       </Text>
                       <Text className="text-[11px] text-blue-600 mt-0.5">{depuis(n.creeLe)}</Text>
+                      {estLivraisonPourCandidat(n) ? <Text className="text-[12px] font-extrabold text-blue-600 mt-1">Voir le document ›</Text> : null}
                     </View>
                     {!n.lue ? <View className="w-[7px] h-[7px] rounded-full bg-blue-600 mt-1" /> : null}
                   </Pressable>

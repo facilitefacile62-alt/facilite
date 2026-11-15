@@ -94,3 +94,21 @@ test("Profil > Documents affichés : les livraisons passent à « lues » et la 
   // seulement quand l'onglet Documents est affiché : ouvrir directement « Fonctionnalités » ou « Achat de CV » ne les efface pas
   expect(p.indexOf("const documentsAffiches")).toBeGreaterThan(p.indexOf("const [onglet, setOnglet]"));
 });
+
+test("notification de livraison : cliquable (ouvre Profil > Documents), absente du panneau de Locaux, signalée « Voir le document »", () => {
+  const { estLivraisonPourCandidat } = chargerNotifications({});
+  expect(estLivraisonPourCandidat({ type: "document_delivery", lien: "/candidat/securite" })).toBe(true);
+  // la réponse qui revient à l'administrateur, et les autres types, ne sont pas des livraisons pour le candidat
+  expect(estLivraisonPourCandidat({ type: "document_delivery", lien: "/admin/banque-donnees" })).toBe(false);
+  expect(estLivraisonPourCandidat({ type: "document_delivery", lien: null })).toBe(false);
+  expect(estLivraisonPourCandidat({ type: "message", lien: "/candidat/securite" })).toBe(false);
+  const p = lire("mobile/src/components/PanneauNotifications.tsx");
+  expect(p).toContain("plateforme = 'facilite' }: { visible: boolean; onFermer: () => void; plateforme?: 'facilite' | 'locaux' })");
+  expect(p).toContain("const visibles = (liste ?? []).filter((n) => plateforme !== 'locaux' || !estLivraisonPourCandidat(n));");
+  expect(p).toContain("router.navigate('/profil' as Href);");
+  expect(p).toContain("Voir le document ›");
+  // l'appui ferme le panneau avant de naviguer, et ne laisse pas une livraison déjà lue sans destination
+  expect(p.indexOf("onFermer();\n      router.navigate")).toBeGreaterThan(p.indexOf("if (estLivraisonPourCandidat(n)) {"));
+  expect(lire("mobile/src/components/MarketplaceHeader.tsx")).toContain('plateforme="locaux"');
+  expect(lire("mobile/src/components/FaciliteHeader.tsx")).not.toContain('plateforme="locaux"');
+});
