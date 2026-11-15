@@ -15,6 +15,8 @@ import { formaterChiffre, type ChiffreProfil } from '@/lib/profilLocauxLogique';
 //  - dessous, à gauche : le nom en gros, puis les chiffres côte à côte (ni @identifiant ni badge « vérifié » : retirés le 15/11/2026).
 const VERT = '#10B981';
 const COULEURS_PAR_DEFAUT: [string, string, ...string[]] = ['#0d3b34', '#0f766e', '#34d399'];
+// Aspect « bouton à bordure » du nom et des chiffres : fond blanc, bordure noire de 1 px, coins arrondis, un peu d'air.
+const STYLE_BOUTON = { backgroundColor: '#fff', borderWidth: 1, borderColor: '#1A1A1A', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 } as const;
 
 function RondSombre({ icone, libelle, onPress, pastille }: { icone: keyof typeof Ionicons.glyphMap; libelle: string; onPress?: () => void; pastille?: number }) {
   return (
@@ -97,15 +99,16 @@ export default function EnteteProfilLocaux({
       <View className="px-4">
         <View className="flex-row items-start gap-3">
           <View className="flex-1 min-w-0">
-            <View className="flex-row items-center gap-1.5">
-              <Text className="text-[26px] font-black text-[#1A1A1A] shrink" numberOfLines={2}>
+            {/* Le nom et chaque chiffre sont posés dans un « bouton » à bordure (demande du 15/11/2026) : fond blanc, bordure noire fine, coins arrondis (comme l'onglet actif du Profil). */}
+            <View className="self-start" style={STYLE_BOUTON} accessibilityRole="header">
+              <Text className="text-[26px] font-black text-[#1A1A1A]" numberOfLines={2}>
                 {nom}
               </Text>
             </View>
             {chiffres.length > 0 ? (
-              <View className="flex-row flex-wrap mt-3" style={{ columnGap: 22, rowGap: 6 }}>
+              <View className="flex-row flex-wrap mt-2" style={{ columnGap: 8, rowGap: 8 }}>
                 {chiffres.map((c) => (
-                  <View key={c.libelle}>
+                  <View key={c.libelle} style={STYLE_BOUTON}>
                     <Text className="text-[20px] font-black text-[#1A1A1A]">{formaterChiffre(c.valeur)}</Text>
                     <Text className="text-[13px]" style={{ color: 'rgba(0,0,0,0.5)' }}>
                       {c.libelle}

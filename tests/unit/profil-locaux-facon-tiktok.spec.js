@@ -223,3 +223,15 @@ test("le bouton « Profil » d'un VENDEUR ouvre son profil façon TikTok (avant,
   expect(b).toContain("chemin.startsWith('/marketplace/mon-profil')");
   expect(b).toContain("if (depuisProfil && chemin.startsWith('/marketplace/vendre')) return 'profil';");
 });
+
+test("le nom et chaque chiffre du profil Locaux sont dans un bouton à bordure (fond blanc, bordure noire, coins arrondis)", () => {
+  const e = lire("mobile/src/components/EnteteProfilLocaux.tsx");
+  expect(e).toContain("const STYLE_BOUTON = { backgroundColor: '#fff', borderWidth: 1, borderColor: '#1A1A1A', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 } as const;");
+  // le nom
+  expect(e).toContain('<View className="self-start" style={STYLE_BOUTON} accessibilityRole="header">');
+  // chaque chiffre
+  expect(e).toContain("<View key={c.libelle} style={STYLE_BOUTON}>");
+  // les textes gardent leur écriture
+  expect(e).toContain("text-[26px] font-black text-[#1A1A1A]");
+  expect(e).toContain("formaterChiffre(c.valeur)");
+});
