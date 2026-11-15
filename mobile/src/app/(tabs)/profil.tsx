@@ -8,7 +8,7 @@ import ApercuDocument from '@/components/ApercuDocument';
 import AvatarProfil from '@/components/AvatarProfil';
 import CatalogueCv from '@/components/CatalogueCv';
 import CatalogueModelesDocuments from '@/components/CatalogueModelesDocuments';
-import EnteteCouverture from '@/components/EnteteCouverture';
+import EnteteCouverture, { useMetriquesCouverture } from '@/components/EnteteCouverture';
 import FaciliteHeader from '@/components/FaciliteHeader';
 import { useImportDocument } from '@/components/FeuilleImportDocument';
 import FeuillePhotoProfil from '@/components/FeuillePhotoProfil';
@@ -51,6 +51,7 @@ export default function ProfilScreen() {
   const t = useT();
   const router = useRouter();
   const { user, profile, refreshProfile } = useAuth();
+  const couv = useMetriquesCouverture();
   const userId = user?.id;
 
   const achatsNumeriquesAutorises = usePaiementsAutorises();
@@ -182,7 +183,7 @@ export default function ProfilScreen() {
           <EnteteCouverture couvertureUri={profile?.cover_url} fond="#F2F0EA">
             {profile?.cover_url ? (
               <View className="px-4">
-                <View className="flex-row items-end gap-3">
+                <View className="flex-row items-start gap-3">
                   <View className="flex-1 min-w-0">
                     <View className="flex-row items-center gap-1.5">
                       <Ionicons name="storefront" size={18} color="#B45309" />
@@ -204,9 +205,9 @@ export default function ProfilScreen() {
                   <Pressable
                     onPress={changerPhoto}
                     accessibilityLabel="Photo de profil"
-                    className="w-[96px] h-[96px] rounded-full bg-[#E8E4DA] items-center justify-center"
-                    style={{ borderWidth: 3, borderColor: '#fff' }}>
-                    <AvatarProfil valeur={profile?.avatar_url} nom={String(profile?.full_name ?? '')} taille={90} fond="#E8E4DA" />
+                    className="rounded-full bg-[#E8E4DA] items-center justify-center"
+                    style={{ width: couv.rond, height: couv.rond, borderWidth: 3, borderColor: '#fff' }}>
+                    <AvatarProfil valeur={profile?.avatar_url} nom={String(profile?.full_name ?? '')} taille={couv.rond - 6} fond="#E8E4DA" />
                     <View
                       className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full items-center justify-center border-2 border-[#F2F0EA]"
                       style={{ backgroundColor: VERT }}>

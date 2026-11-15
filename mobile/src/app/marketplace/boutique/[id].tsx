@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import EnteteCouverture from '@/components/EnteteCouverture';
+import EnteteCouverture, { useMetriquesCouverture } from '@/components/EnteteCouverture';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -37,6 +37,7 @@ export default function BoutiquePubliqueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const couv = useMetriquesCouverture();
   const [boutique, setBoutique] = useState<BoutiquePublique | null | undefined>(undefined); // undefined = chargement
   const [articles, setArticles] = useState<ArticleMarketplace[] | null>(null);
   const [horaires, setHoraires] = useState<HoraireJour[]>([]);
@@ -162,7 +163,7 @@ export default function BoutiquePubliqueScreen() {
               </Pressable>
             }>
             <View className="px-4">
-              <View className="flex-row items-end gap-3">
+              <View className="flex-row items-start gap-3">
                 <View className="flex-1 min-w-0">
                   <View className="flex-row items-center gap-1.5">
                     <Ionicons name="storefront" size={18} color="#B45309" />
@@ -183,11 +184,11 @@ export default function BoutiquePubliqueScreen() {
                     </Pressable>
                   ) : null}
                 </View>
-                <View className="w-[96px] h-[96px] rounded-full bg-[#E8E4DA] items-center justify-center overflow-hidden" style={{ borderWidth: 3, borderColor: '#fff' }}>
+                <View className="rounded-full bg-[#E8E4DA] items-center justify-center overflow-hidden" style={{ width: couv.rond, height: couv.rond, borderWidth: 3, borderColor: '#fff' }}>
                   {logo ? (
-                    <Image source={{ uri: logo }} alt={boutique.nom} style={{ width: 90, height: 90 }} contentFit="cover" />
+                    <Image source={{ uri: logo }} alt={boutique.nom} style={{ width: couv.rond - 6, height: couv.rond - 6 }} contentFit="cover" />
                   ) : avatar ? (
-                    <Image source={{ uri: avatar }} alt={boutique.nom} style={{ width: 90, height: 90 }} contentFit="cover" />
+                    <Image source={{ uri: avatar }} alt={boutique.nom} style={{ width: couv.rond - 6, height: couv.rond - 6 }} contentFit="cover" />
                   ) : (
                     <Ionicons name="storefront" size={34} color="rgba(0,0,0,0.3)" />
                   )}
