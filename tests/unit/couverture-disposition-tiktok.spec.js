@@ -30,11 +30,12 @@ function metriques() {
 test("les dimensions suivent la largeur de l'écran (pas de pixels fixes)", () => {
   const f = metriques();
   expect(f(400)).toEqual({ hauteur: 200, fondu: 100, rond: 104, chevauchement: 63 });
-  expect(f(800)).toEqual({ hauteur: 400, fondu: 200, rond: 150, chevauchement: 126 });
+  expect(f(800)).toEqual({ hauteur: 400, fondu: 200, rond: 110, chevauchement: 126 });
   // petit écran : planchers (couverture 190, rond 100)
   expect(f(320)).toEqual({ hauteur: 190, fondu: 95, rond: 100, chevauchement: 60 });
-  // très grand écran : plafonds (couverture 400, rond 150)
-  expect(f(1200)).toEqual({ hauteur: 400, fondu: 200, rond: 150, chevauchement: 126 });
+  // tablette et très grand écran : plafonds (couverture 400, rond 110 : il ne grossit plus, demande du 15/11/2026)
+  expect(f(650)).toEqual({ hauteur: 325, fondu: 163, rond: 110, chevauchement: 103 });
+  expect(f(1200)).toEqual({ hauteur: 400, fondu: 200, rond: 110, chevauchement: 126 });
 });
 
 test("le haut de la photo ronde tombe à 37 % du fondu, comme sur la capture TikTok de référence", () => {

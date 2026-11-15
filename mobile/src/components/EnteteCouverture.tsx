@@ -24,7 +24,8 @@ export type MetriquesCouverture = {
 export function metriquesCouverture(largeur: number): MetriquesCouverture {
   const hauteur = Math.min(400, Math.max(190, Math.round(largeur * 0.5)));
   const fondu = Math.round(hauteur * 0.5);
-  const rond = Math.min(150, Math.max(100, Math.round(largeur * 0.26)));
+  // 26 % de la largeur (comme sur la capture TikTok), de 100 à 110 px : sur une tablette elle ne grossit plus (elle montait à 150 px, « trop grande », 15/11/2026).
+  const rond = Math.min(110, Math.max(100, Math.round(largeur * 0.26)));
   // Le haut du rond (et du nom, aligné dessus) tombe à 37 % du fondu en partant de son début, comme sur la capture TikTok de référence : le rond est alors à moitié sur la photo, à moitié
   // sur la page, et le nom est assez délavé pour rester lisible sur n'importe quelle photo.
   const chevauchement = Math.round(fondu * 0.63);
