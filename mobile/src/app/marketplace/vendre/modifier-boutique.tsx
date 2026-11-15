@@ -9,7 +9,6 @@ import MarketplaceHeader from '@/components/MarketplaceHeader';
 import { useAuth } from '@/context/AuthContext';
 import { enregistrerChampsProfil } from '@/lib/profilChamps';
 import { urlPhoto } from '@/lib/marketplace';
-import { FORMAT_COUVERTURE, FORMAT_PHOTO, LARGEUR_COUVERTURE, LARGEUR_PHOTO } from '@/lib/profilLocauxLogique';
 import { supabase } from '@/lib/supabase';
 import RemplissageRapide, { type InfosScannees } from '@/components/RemplissageRapide';
 import SelecteurDateNaissance, { dateValide } from '@/components/SelecteurDateNaissance';
@@ -18,7 +17,6 @@ import { VILLES } from '@/lib/offresParVille';
 import {
   chargerMesBoutiques,
   choisirEtEnvoyerPhotoBoutique,
-  supprimerPhotoBoutique,
   definirCouvertureBoutique,
   definirLogoBoutique,
   modifierBoutique,
@@ -104,16 +102,13 @@ export function ModifierBoutique({ integre = false }: { integre?: boolean }) {
     const setEnvoi = type === 'logo' ? setEnvoiLogo : setEnvoiCouverture;
     setEnvoi(true);
     try {
-      // Logo carré de 400 px de large au plus, couverture au format large (3:1) de 1 200 px au plus ; l'ancienne image est supprimée (une seule de chaque par boutique).
-      const chemin = await choisirEtEnvoyerPhotoBoutique(userId, type === 'logo' ? FORMAT_PHOTO : FORMAT_COUVERTURE, type === 'logo' ? LARGEUR_PHOTO : LARGEUR_COUVERTURE);
+      const chemin = await choisirEtEnvoyerPhotoBoutique(userId, type === 'logo' ? [1, 1] : [16, 7]);
       if (!chemin) return;
       if (type === 'logo') {
         await definirLogoBoutique(boutique.id, chemin);
-        await supprimerPhotoBoutique(boutique.logo_photo);
         setBoutique({ ...boutique, logo_photo: chemin });
       } else {
         await definirCouvertureBoutique(boutique.id, chemin);
-        await supprimerPhotoBoutique(boutique.cover_photo);
         setBoutique({ ...boutique, cover_photo: chemin });
       }
     } catch (e) {

@@ -47,8 +47,7 @@ export default function ProfilMarketplaceScreen() {
   const telephone = (profile?.phone as string | undefined) || '';
   const estVendeur = Boolean(boutique);
 
-  // Vendeur : le bouton Profil ouvre directement « Ma boutique », qui porte son profil façon TikTok (couverture, photo ronde, nom, nombre d'articles) : UNE SEULE page, pas de page
-  // intermédiaire (« ça créerait un deux temps », 15/11/2026). Cette page-menu ne sert qu'aux visiteurs.
+  // Vendeur : le bouton Profil ouvre directement « Ma boutique » (cette page-menu ne sert qu'aux visiteurs).
   if (!chargement && userId && estVendeur) return <Redirect href="/marketplace/vendre/ma-boutique?profil=1" />;
 
   return (

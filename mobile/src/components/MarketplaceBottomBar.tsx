@@ -38,7 +38,7 @@ const ENTREES: Entree[] = [
 // Quelle entrée est active pour un chemin donné. Les pages de détail rattachées
 // à une entrée (ex. /marketplace/[id] -> Accueil) gardent l'entrée parente active.
 function entreeActive(chemin: string, depuisProfil = false): Entree['id'] | null {
-  // Vendeur : « Profil » ouvre son profil ; « Ma boutique » ouverte depuis ce profil (?profil=1) garde l'entrée Profil allumée.
+  // Vendeur : « Profil » ouvre directement « Ma boutique » (?profil=1) : l'entrée Profil reste allumée.
   if (depuisProfil && chemin.startsWith('/marketplace/vendre')) return 'profil';
   if (chemin.startsWith('/marketplace/vendre/facturation')) return 'profil';
   if (chemin.startsWith('/marketplace/profil') || chemin.startsWith('/marketplace/mon-profil') || chemin.startsWith('/marketplace/a-propos') || chemin.startsWith('/marketplace/modifier-infos') ||

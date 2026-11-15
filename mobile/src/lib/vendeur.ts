@@ -339,12 +339,11 @@ const POIDS_VISE_OCTETS = 220 * 1024;
 export async function envoyerPhotoArticle(
   uri: string,
   dimensions: { width: number; height: number },
-  userId: string,
-  largeurMax: number = LARGEUR_MAX
+  userId: string
 ): Promise<string> {
   if (!userId) throw new Error('Connexion requise pour publier une photo.');
 
-  const ratio = Math.min(1, largeurMax / Math.max(dimensions.width, dimensions.height));
+  const ratio = Math.min(1, LARGEUR_MAX / Math.max(dimensions.width, dimensions.height));
   const largeur = Math.round(dimensions.width * ratio);
   const hauteur = Math.round(dimensions.height * ratio);
 
@@ -409,17 +408,11 @@ export async function envoyerVideoArticle(uri: string, userId: string, extension
 export { urlPhoto };
 
 /** Choisit une image dans la galerie (recadrée au format voulu) et l'envoie dans le bucket des photos. Renvoie le chemin, ou null si annulé. */
-export async function choisirEtEnvoyerPhotoBoutique(userId: string, aspect: [number, number], largeurMax?: number): Promise<string | null> {
+export async function choisirEtEnvoyerPhotoBoutique(userId: string, aspect: [number, number]): Promise<string | null> {
   const permission = await permissionGalerie();
   if (!permission.granted) throw new Error('Facilité a besoin d’accéder à vos photos pour choisir cette image.');
   const choix = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, allowsEditing: true, aspect });
   if (choix.canceled) return null;
   const a = choix.assets[0];
-  return envoyerPhotoArticle(a.uri, { width: a.width, height: a.height }, userId, largeurMax);
-}
-
-/** Supprime une ancienne image du bucket des photos (logo ou couverture remplacés : une seule de chaque par boutique). Sans erreur si elle n'existe plus ou si la suppression est refusée. */
-export async function supprimerPhotoBoutique(chemin: string | null | undefined): Promise<void> {
-  if (!chemin) return;
-  await supabase.storage.from(BUCKET_PHOTOS).remove([chemin]).catch(() => undefined);
+  return envoyerPhotoArticle(a.uri, { width: a.width, height: a.height }, userId);
 }

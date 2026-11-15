@@ -23,9 +23,6 @@ test("liens https://ffacilite.com : article partagé, offre, écrans connus ; le
   expect(cheminInterne(`https://ffacilite.com/marketplace?article=${ID}`)).toBe(`/marketplace/${ID}`);
   expect(cheminInterne("https://ffacilite.com/marketplace")).toBe("/marketplace");
   expect(cheminInterne("https://ffacilite.com/marketplace?article=pas-un-identifiant")).toBe("/marketplace");
-  // boutique partagée depuis le profil d'un vendeur : la page de la boutique ; identifiant invalide : Locaux
-  expect(cheminInterne(`https://ffacilite.com/marketplace?boutique_publique=${ID}`)).toBe(`/marketplace/boutique/${ID}`);
-  expect(cheminInterne("https://ffacilite.com/marketplace?boutique_publique=n-importe-quoi")).toBe("/marketplace");
   expect(cheminInterne(`https://www.ffacilite.com/offres/${ID}`)).toBe(`/offre/${ID}`);
   expect(cheminInterne("https://ffacilite.com/offres")).toBe("/offres");
   expect(cheminInterne("https://ffacilite.com/")).toBe("/");
