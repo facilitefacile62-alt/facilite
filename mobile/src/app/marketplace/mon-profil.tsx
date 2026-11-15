@@ -166,11 +166,12 @@ export default function MonProfilVisiteurScreen() {
           nom={nom}
           verifie={Boolean(boutique?.verifie)}
           identifiant={identifiantAffiche(profile?.slug)}
-          chiffres={chiffres}
+          chiffres={estActif ? chiffres : []}
           onRetour={retour}
-          onNotifications={() => setNotifsOuvertes(true)}
-          notificationsNonLues={compteurs.notifications}
-          onPartager={partager}
+          // Visiteur (page « Devenir actif ») : seulement le retour sur la couverture, ni notifications, ni partage, ni nombre d'articles (demande du 15/11/2026). Un vendeur garde les trois.
+          onNotifications={estActif ? () => setNotifsOuvertes(true) : undefined}
+          notificationsNonLues={estActif ? compteurs.notifications : undefined}
+          onPartager={estActif ? partager : undefined}
           onChangerCouverture={peutChoisir ? () => setFeuille('couverture') : undefined}
           onChangerPhoto={peutChoisir ? () => setFeuille('photo') : undefined}
           enfants={

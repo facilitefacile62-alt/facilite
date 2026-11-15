@@ -184,6 +184,12 @@ test("écran « Mon profil » de Locaux : jamais la photo ni la couverture de Fa
   expect(m).toContain("<FeuilleImageProfil");
   expect(m).toContain("<PanneauNotifications");
   expect(m).toContain("Share.share(");
+  // page « Devenir actif » (visiteur) : seulement le retour, ni notifications, ni partage, ni nombre d'articles ; un vendeur garde les trois (demande du 15/11/2026)
+  expect(m).toContain("chiffres={estActif ? chiffres : []}");
+  expect(m).toContain("onNotifications={estActif ? () => setNotifsOuvertes(true) : undefined}");
+  expect(m).toContain("notificationsNonLues={estActif ? compteurs.notifications : undefined}");
+  expect(m).toContain("onPartager={estActif ? partager : undefined}");
+  expect(m).toContain("onRetour={retour}");
   // les lignes du bas ne changent pas
   expect(m).toContain("Foire aux questions");
   expect(m).toContain("Devenez actif pour publier vos articles");
