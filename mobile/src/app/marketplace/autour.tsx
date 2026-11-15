@@ -709,19 +709,6 @@ export default function AutourDeMoiScreen() {
             <Ionicons name="images" size={15} color="#EC4899" />
             <Text className="text-[12.5px] font-black" style={{ color: carrousel ? '#1A1A1A' : '#fff' }}>Carrousel</Text>
           </Pressable>
-          {/* « Rouvrir » : blanche quand au moins un carrousel a été fermé par sa croix (un appui les rouvre tous), sombre sinon — comme la touche Carrousel (blanc = actif, sombre = inactif). */}
-          <Pressable
-            onPress={() => {
-              if (nbFermees > 0) carte?.rouvrirBulles();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Rouvrir les carrousels fermés"
-            accessibilityState={{ selected: nbFermees > 0, disabled: nbFermees === 0 }}
-            className="flex-row items-center gap-1.5 rounded-full"
-            style={{ height: 38, paddingHorizontal: 14, backgroundColor: nbFermees > 0 ? '#fff' : 'rgba(20,24,33,0.92)', borderWidth: nbFermees > 0 ? 0 : 1, borderColor: 'rgba(75,85,99,0.8)' }}>
-            <Ionicons name="arrow-undo" size={15} color="#10B981" />
-            <Text className="text-[12.5px] font-black" style={{ color: nbFermees > 0 ? '#1A1A1A' : '#fff' }}>{nbFermees > 0 ? `Rouvrir (${nbFermees})` : 'Rouvrir'}</Text>
-          </Pressable>
           {livreurOuvert ? (
             <Pressable
               onPress={() => setLivreursOuverts(true)}
@@ -734,11 +721,27 @@ export default function AutourDeMoiScreen() {
           ) : null}
         </ScrollView>
 
-        {etat === 'refusee' || etat === 'erreur' ? (
-          <Pressable onPress={() => activer()} className="self-start rounded-full px-3.5 py-2" style={{ backgroundColor: '#fff' }}>
-            <Text className="text-[12px] font-bold text-[#1A1A1A]">📍 Activer ma position pour voir les boutiques proches</Text>
+        <View className="flex-row flex-wrap items-center gap-2">
+          {/* « Rouvrir » : blanche quand au moins un carrousel a été fermé par sa croix (un appui les rouvre tous), sombre sinon — comme la touche Carrousel (blanc = actif, sombre = inactif).
+              Posée SOUS la rangée des touches, hors du défilement : toujours visible, même sur un écran étroit où elle restait cachée au bout de la rangée (demande du 15/11/2026). */}
+          <Pressable
+            onPress={() => {
+              if (nbFermees > 0) carte?.rouvrirBulles();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Rouvrir les carrousels fermés"
+            accessibilityState={{ selected: nbFermees > 0, disabled: nbFermees === 0 }}
+            className="flex-row items-center gap-1.5 rounded-full"
+            style={{ height: 38, paddingHorizontal: 14, backgroundColor: nbFermees > 0 ? '#fff' : 'rgba(20,24,33,0.92)', borderWidth: nbFermees > 0 ? 0 : 1, borderColor: 'rgba(75,85,99,0.8)' }}>
+            <Ionicons name="arrow-undo" size={15} color="#10B981" />
+            <Text className="text-[12.5px] font-black" style={{ color: nbFermees > 0 ? '#1A1A1A' : '#fff' }}>{nbFermees > 0 ? `Rouvrir (${nbFermees})` : 'Rouvrir'}</Text>
           </Pressable>
-        ) : null}
+          {etat === 'refusee' || etat === 'erreur' ? (
+            <Pressable onPress={() => activer()} className="rounded-full px-3.5 py-2" style={{ backgroundColor: '#fff' }}>
+              <Text className="text-[12px] font-bold text-[#1A1A1A]">📍 Activer ma position pour voir les boutiques proches</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {/* Commandes de carte */}

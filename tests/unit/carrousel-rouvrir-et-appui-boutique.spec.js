@@ -100,6 +100,10 @@ test("touche « Rouvrir » : blanche s'il y a des carrousels fermés, sombre sin
   expect(a).toContain("{nbFermees > 0 ? `Rouvrir (${nbFermees})` : 'Rouvrir'}");
   // la touche Carrousel garde sa règle : blanc = activé, sombre = désactivé
   expect(a).toContain("backgroundColor: carrousel ? '#fff' : 'rgba(20,24,33,0.92)'");
-  // posée juste après la touche Carrousel
+  // posée sous la touche Carrousel, HORS de la rangée qui défile (sur un écran étroit elle restait cachée au bout de la rangée)
   expect(a.indexOf("Rouvrir les carrousels fermés")).toBeGreaterThan(a.indexOf(">Carrousel</Text>"));
+  expect(a.indexOf("Rouvrir les carrousels fermés")).toBeGreaterThan(a.indexOf("</ScrollView>"));
+  expect(a).toContain('<View className="flex-row flex-wrap items-center gap-2">');
+  // l'invitation à activer la position reste, sur la même rangée
+  expect(a).toContain("📍 Activer ma position pour voir les boutiques proches");
 });
