@@ -8,8 +8,8 @@ const ts = require("typescript");
  * blanc à cheval à droite, nom en gros avec badge « vérifié », @identifiant en gris, chiffres côte à côte, retour / notifications / partager en ronds sombres sur la couverture ; couverture par
  * défaut (dégradé aux couleurs de Locaux) ; images recadrées (3:1 et carré) et réduites à l'envoi (1 200 px et 400 px) ; une seule couverture et une seule photo par compte, remplacées.
  *
- * Limites constatées dans la base (14/11/2026) : aucune table d'abonnés / de suivis / de « j'aime » reçus (donc le profil d'un visiteur montre ses Favoris et ses Commandes, celui d'une boutique
- * ses Articles et ses Ventes) ; aucun compte n'a d'identifiant (profiles.slug vide sur 717) : la ligne @identifiant n'apparaît que quand le compte en a un. Les images d'un VISITEUR exigent la
+ * Chiffres (précisé le 15/11/2026) : une BOUTIQUE n'affiche que son nombre d'articles, un VISITEUR aucun chiffre (il n'existe de toute façon aucune table d'abonnés / de suivis / de « j'aime »
+ * reçus). Partage : un visiteur partage le lien de l'application, un vendeur sa boutique. Autre limite constatée dans la base (14/11/2026) : aucun compte n'a d'identifiant (profiles.slug vide sur 717) : la ligne @identifiant n'apparaît que quand le compte en a un. Les images d'un VISITEUR exigent la
  * migration 20261115100000 (non appliquée) : sans elle, la ligne du profil n'a pas les colonnes et l'écran ne propose pas de changer l'image.
  */
 const racine = path.join(__dirname, "../..");
@@ -48,12 +48,49 @@ test("chiffres à la façon TikTok et @identifiant", () => {
   expect(l.identifiantAffiche(null)).toBeNull();
 });
 
-test("chiffres du profil : favoris et commandes (visiteur), articles et ventes (boutique) ; une valeur illisible n'est pas affichée", () => {
+test("chiffres du profil : une boutique n'affiche que son nombre d'articles, un visiteur aucun chiffre", () => {
   const l = logique();
-  expect(l.chiffresVisiteur(12, 3)).toEqual([{ valeur: 12, libelle: "Favoris" }, { valeur: 3, libelle: "Commandes" }]);
-  expect(l.chiffresVisiteur(null, 3)).toEqual([{ valeur: 3, libelle: "Commandes" }]);
-  expect(l.chiffresBoutique(24, 1250)).toEqual([{ valeur: 24, libelle: "Articles" }, { valeur: 1250, libelle: "Ventes" }]);
-  expect(l.chiffresBoutique(null, null)).toEqual([]);
+  expect(l.chiffresBoutique(24)).toEqual([{ valeur: 24, libelle: "Articles" }]);
+  expect(l.chiffresBoutique(0)).toEqual([{ valeur: 0, libelle: "Articles" }]);
+  // valeur illisible : rien
+  expect(l.chiffresBoutique(null)).toEqual([]);
+  // plus de chiffres « Favoris », « Commandes » ni « Ventes » nulle part
+  expect(l.chiffresVisiteur).toBeUndefined();
+  const p = lire("mobile/src/lib/profilLocaux.ts");
+  expect(p).not.toContain("chargerChiffresVisiteur");
+  expect(p).not.toContain("marketplace_favoris");
+  expect(p).not.toContain("marketplace_commandes");
+  const m = lire("mobile/src/app/marketplace/mon-profil.tsx");
+  expect(m).toContain("setChiffres(ma ? await chargerChiffresBoutique([ma.id]).catch(() => []) : []);");
+  expect(m).not.toContain("chargerChiffresVisiteur");
+});
+
+test("partage : un visiteur partage le lien de l'application, un vendeur sa boutique", () => {
+  const l = logique();
+  const site = "https://ffacilite.com";
+  const id = "0b9b0112-4f1a-4c3e-9d2a-7a1b2c3d4e5f";
+  // lien de l'application : Google Play sur Android (le même que dans public/app-version.json) ; ailleurs, le site (pas encore d'App Store)
+  const versions = JSON.parse(lire("public/app-version.json"));
+  expect(l.LIEN_PLAY_STORE).toBe(versions.android.url);
+  expect(l.lienApplication("android", site)).toBe("https://play.google.com/store/apps/details?id=com.ffacilite.app");
+  expect(l.lienApplication("ios", site)).toBe(site);
+  expect(l.lienApplication("web", site)).toBe(site);
+  // lien de boutique
+  expect(l.lienBoutique(id, site)).toBe(`${site}/marketplace?boutique_publique=${id}`);
+  // visiteur : le lien de l'application, pas de boutique
+  const visiteur = l.messagePartage(null, "android", site);
+  expect(visiteur).toContain("https://play.google.com/store/apps/details?id=com.ffacilite.app");
+  expect(visiteur).not.toContain("boutique_publique");
+  // vendeur : le nom et le lien de SA boutique, puis l'application
+  const vendeur = l.messagePartage({ id, nom: "Boutique Ndiaye" }, "android", site);
+  expect(vendeur).toContain("Boutique Ndiaye");
+  expect(vendeur).toContain(`${site}/marketplace?boutique_publique=${id}`);
+  expect(vendeur).toContain("https://play.google.com/store/apps/details?id=com.ffacilite.app");
+  expect(vendeur.indexOf("boutique_publique")).toBeLessThan(vendeur.indexOf("play.google.com"));
+  // l'écran utilise ce texte
+  const m = lire("mobile/src/app/marketplace/mon-profil.tsx");
+  expect(m).toContain("messagePartage(boutique ? { id: boutique.id, nom: boutique.nom } : null, plateforme, SITE_URL)");
+  expect(m).toContain("Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web'");
 });
 
 test("une seule couverture et une seule photo par visiteur : même nom de fichier, remplacé à chaque changement", () => {

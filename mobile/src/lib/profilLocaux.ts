@@ -5,7 +5,6 @@ import { permissionGalerie } from '@/lib/galerie';
 import { supabase } from '@/lib/supabase';
 import {
   chiffresBoutique,
-  chiffresVisiteur,
   cheminImageVisiteur,
   dimensionsReduites,
   reglagesImage,
@@ -65,21 +64,9 @@ export async function retirerImageVisiteur(userId: string, type: TypeImageProfil
   await supabase.storage.from(BUCKET_VISITEUR[type]).remove([cheminImageVisiteur(userId, type)]).catch(() => undefined);
 }
 
-/** Chiffres du profil d'un visiteur : ses favoris et ses commandes (null = illisible, la ligne n'est alors pas affichée). */
-export async function chargerChiffresVisiteur(userId: string): Promise<ChiffreProfil[]> {
-  const [favoris, commandes] = await Promise.all([
-    supabase.from('marketplace_favoris').select('product_id', { count: 'exact', head: true }).eq('user_id', userId),
-    supabase.from('marketplace_commandes').select('id', { count: 'exact', head: true }).eq('acheteur_id', userId),
-  ]);
-  return chiffresVisiteur(favoris.error ? null : favoris.count ?? 0, commandes.error ? null : commandes.count ?? 0);
-}
-
-/** Chiffres d'une boutique : ses articles actifs et ses commandes livrées. */
+/** Chiffre du profil d'une boutique : son nombre d'articles actifs (un visiteur n'a aucun chiffre). */
 export async function chargerChiffresBoutique(idsBoutiques: string[]): Promise<ChiffreProfil[]> {
   if (idsBoutiques.length === 0) return [];
-  const [articles, ventes] = await Promise.all([
-    supabase.from('marketplace_items').select('id', { count: 'exact', head: true }).in('store_id', idsBoutiques).eq('actif', true),
-    supabase.from('marketplace_commandes').select('id', { count: 'exact', head: true }).in('store_id', idsBoutiques).eq('statut', 'livree'),
-  ]);
-  return chiffresBoutique(articles.error ? null : articles.count ?? 0, ventes.error ? null : ventes.count ?? 0);
+  const articles = await supabase.from('marketplace_items').select('id', { count: 'exact', head: true }).in('store_id', idsBoutiques).eq('actif', true);
+  return chiffresBoutique(articles.error ? null : articles.count ?? 0);
 }

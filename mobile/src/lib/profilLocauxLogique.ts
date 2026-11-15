@@ -36,20 +36,37 @@ export function identifiantAffiche(slug: unknown): string | null {
 
 export type ChiffreProfil = { valeur: number; libelle: string };
 
-/** Visiteur : ses favoris et ses commandes (il n'existe pas encore d'abonnements entre comptes). */
-export function chiffresVisiteur(favoris: number | null, commandes: number | null): ChiffreProfil[] {
-  const liste: ChiffreProfil[] = [];
-  if (favoris !== null) liste.push({ valeur: favoris, libelle: 'Favoris' });
-  if (commandes !== null) liste.push({ valeur: commandes, libelle: 'Commandes' });
-  return liste;
+/**
+ * Chiffres du profil (demande du 15/11/2026) : une BOUTIQUE n'affiche que son nombre d'articles ; un VISITEUR n'affiche aucun chiffre. Valeur illisible (null) : rien n'est affiché.
+ */
+export function chiffresBoutique(articles: number | null): ChiffreProfil[] {
+  return articles === null ? [] : [{ valeur: articles, libelle: 'Articles' }];
 }
 
-/** Boutique : ses articles en vente et ses ventes (commandes livrées). */
-export function chiffresBoutique(articles: number | null, ventes: number | null): ChiffreProfil[] {
-  const liste: ChiffreProfil[] = [];
-  if (articles !== null) liste.push({ valeur: articles, libelle: 'Articles' });
-  if (ventes !== null) liste.push({ valeur: ventes, libelle: 'Ventes' });
-  return liste;
+// ---- Partage du profil ----
+/** Page de l'application sur Google Play (la même que dans public/app-version.json, vérifié par un test). */
+export const LIEN_PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.ffacilite.app';
+
+export type PlateformeAppareil = 'android' | 'ios' | 'web';
+
+/** Lien de l'application : Google Play sur Android ; sur iPhone / ailleurs, le site (l'application n'est pas encore sur l'App Store). */
+export function lienApplication(plateforme: PlateformeAppareil, siteUrl: string): string {
+  return plateforme === 'android' ? LIEN_PLAY_STORE : siteUrl;
+}
+
+/** Lien d'une boutique : lu par l'application (voir lienEntrantLogique) ; sur le site il mène à Locaux (pas encore de page publique de boutique). */
+export function lienBoutique(idBoutique: string, siteUrl: string): string {
+  return `${siteUrl}/marketplace?boutique_publique=${encodeURIComponent(idBoutique)}`;
+}
+
+/**
+ * Texte du partage du profil : un VISITEUR partage le lien de l'application ; un VENDEUR partage sa boutique (son nom, le lien vers sa boutique, et celui de l'application pour
+ * ceux qui ne l'ont pas encore).
+ */
+export function messagePartage(boutique: { id: string; nom: string } | null, plateforme: PlateformeAppareil, siteUrl: string): string {
+  const app = lienApplication(plateforme, siteUrl);
+  if (!boutique) return `Facilité Locaux : les boutiques près de chez vous, dans une application.\n${app}`;
+  return `Ma boutique « ${boutique.nom} » est sur Facilité Locaux.\nVoir ma boutique : ${lienBoutique(boutique.id, siteUrl)}\nL'application : ${app}`;
 }
 
 /** Chemin de l'image d'un visiteur dans son dossier (une seule couverture et une seule photo : le même nom, remplacé à chaque changement). */

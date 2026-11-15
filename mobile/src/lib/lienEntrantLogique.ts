@@ -45,8 +45,12 @@ export function cheminInterne(entree: string | null | undefined): string {
   if (segments.length === 0) return '/';
   // Lien d'article partagé : https://ffacilite.com/marketplace?article=<id> -> la fiche de l'article.
   if (segments[0] === 'marketplace' && segments.length === 1) {
-    const id = new URLSearchParams(requete).get('article');
-    return id && UUID.test(id) ? `/marketplace/${id}` : '/marketplace';
+    const parametres = new URLSearchParams(requete);
+    const id = parametres.get('article');
+    if (id && UUID.test(id)) return `/marketplace/${id}`;
+    // Lien de boutique partagé depuis le profil d'un vendeur : https://ffacilite.com/marketplace?boutique_publique=<id> -> la page de la boutique.
+    const boutique = parametres.get('boutique_publique');
+    return boutique && UUID.test(boutique) ? `/marketplace/boutique/${boutique}` : '/marketplace';
   }
   // Offre du site : /offres/<id> -> /offre/<id> de l'application.
   if (segments[0] === 'offres' && segments.length >= 2 && UUID.test(segments[1])) return `/offre/${segments[1]}`;

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import EnteteProfilLocaux from '@/components/EnteteProfilLocaux';
@@ -12,14 +12,13 @@ import { SITE_URL, urlPhoto } from '@/lib/marketplace';
 import { urlPhotoCouverture, urlPhotoProfil } from '@/lib/photoProfil';
 import {
   chargerChiffresBoutique,
-  chargerChiffresVisiteur,
   choisirImageProfil,
   compresserImageProfil,
   enregistrerImageVisiteur,
   retirerImageVisiteur,
   type SourceImage,
 } from '@/lib/profilLocaux';
-import { identifiantAffiche, reglagesImage, visiteurPeutChoisirImages, type ChiffreProfil, type TypeImageProfil } from '@/lib/profilLocauxLogique';
+import { identifiantAffiche, messagePartage, reglagesImage, visiteurPeutChoisirImages, type ChiffreProfil, type PlateformeAppareil, type TypeImageProfil } from '@/lib/profilLocauxLogique';
 import { useCompteursNonLus } from '@/lib/useCompteursNonLus';
 import {
   chargerMesBoutiques,
@@ -69,7 +68,8 @@ export default function MonProfilVisiteurScreen() {
       ma = null;
     }
     setBoutique(ma);
-    setChiffres(ma ? await chargerChiffresBoutique([ma.id]).catch(() => []) : await chargerChiffresVisiteur(userId).catch(() => []));
+    // Boutique : seulement son nombre d'articles. Visiteur : aucun chiffre.
+    setChiffres(ma ? await chargerChiffresBoutique([ma.id]).catch(() => []) : []);
     // Visiteur : les images sont dans des buckets privés, l'adresse est signée à la lecture.
     setCouvertureVisiteur(ma ? null : await urlPhotoCouverture(cheminCouvertureVisiteur));
     setPhotoVisiteur(ma ? null : await urlPhotoProfil(cheminPhotoVisiteur));
@@ -89,9 +89,11 @@ export default function MonProfilVisiteurScreen() {
     else router.replace('/marketplace/profil' as Href);
   }
 
+  // Partage : un visiteur partage le lien de l'application ; un vendeur partage sa boutique (le lien vers sa boutique, et celui de l'application).
   async function partager() {
+    const plateforme: PlateformeAppareil = Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web';
     try {
-      await Share.share({ message: `${estActif ? nom : 'Mon profil'} sur Facilité Locaux\n${SITE_URL}/marketplace` });
+      await Share.share({ message: messagePartage(boutique ? { id: boutique.id, nom: boutique.nom } : null, plateforme, SITE_URL) });
     } catch {
       /* partage annulé */
     }
