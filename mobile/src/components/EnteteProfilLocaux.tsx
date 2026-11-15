@@ -12,7 +12,7 @@ import { formaterChiffre, type ChiffreProfil } from '@/lib/profilLocauxLogique';
 //  - grande couverture sur toute la largeur, fondue vers le bas (dégradé aux couleurs de Locaux quand il n'y a pas de photo) ;
 //  - retour, notifications et partager sur la couverture, chacun dans un rond sombre ;
 //  - photo ronde à contour blanc, à droite, à cheval sur le bas de la couverture (sans photo : l'avatar actuel, l'initiale du nom) ;
-//  - dessous, à gauche : le nom en gros avec le badge « vérifié », l'@identifiant en gris, puis les chiffres côte à côte.
+//  - dessous, à gauche : le nom en gros avec le badge « vérifié », puis les chiffres côte à côte (pas d'@identifiant : retiré le 15/11/2026).
 const BLEU = '#1877F2';
 const VERT = '#10B981';
 const COULEURS_PAR_DEFAUT: [string, string, ...string[]] = ['#0d3b34', '#0f766e', '#34d399'];
@@ -41,8 +41,6 @@ type Props = {
   photoUri?: string | null;
   nom: string;
   verifie?: boolean;
-  /** « @identifiant » déjà formaté, ou null. */
-  identifiant?: string | null;
   chiffres: ChiffreProfil[];
   onRetour: () => void;
   onNotifications?: () => void;
@@ -63,7 +61,6 @@ export default function EnteteProfilLocaux({
   photoUri,
   nom,
   verifie,
-  identifiant,
   chiffres,
   onRetour,
   onNotifications,
@@ -109,11 +106,6 @@ export default function EnteteProfilLocaux({
               </Text>
               {verifie ? <Ionicons name="checkmark-circle" size={22} color={BLEU} accessibilityLabel="Vérifié" /> : null}
             </View>
-            {identifiant ? (
-              <Text className="text-[14px] mt-0.5" style={{ color: 'rgba(0,0,0,0.5)' }} numberOfLines={1}>
-                {identifiant}
-              </Text>
-            ) : null}
             {chiffres.length > 0 ? (
               <View className="flex-row flex-wrap mt-3" style={{ columnGap: 22, rowGap: 6 }}>
                 {chiffres.map((c) => (

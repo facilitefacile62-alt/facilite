@@ -18,7 +18,7 @@ import {
   retirerImageVisiteur,
   type SourceImage,
 } from '@/lib/profilLocaux';
-import { identifiantAffiche, messagePartage, reglagesImage, visiteurPeutChoisirImages, type ChiffreProfil, type PlateformeAppareil, type TypeImageProfil } from '@/lib/profilLocauxLogique';
+import { messagePartage, reglagesImage, visiteurPeutChoisirImages, type ChiffreProfil, type PlateformeAppareil, type TypeImageProfil } from '@/lib/profilLocauxLogique';
 import { useCompteursNonLus } from '@/lib/useCompteursNonLus';
 import {
   chargerMesBoutiques,
@@ -30,7 +30,7 @@ import {
 } from '@/lib/vendeur';
 
 // Profil de Locaux (maquette 33), mise en page façon TikTok (demande du 15/11/2026) : grande couverture fondue, photo ronde à cheval à droite, nom en gros avec le badge « vérifié »,
-// @identifiant, chiffres côte à côte ; retour, notifications et partager sur la couverture. On y arrive en touchant la carte d'identité du profil Locaux (59).
+// chiffres côte à côte (pas d'@identifiant) ; retour, notifications et partager sur la couverture. On y arrive en touchant la carte d'identité du profil Locaux (59).
 // Le profil de Locaux est SÉPARÉ de celui de Facilité : jamais la photo ni la couverture de Facilité. Une boutique montre SON logo et SA couverture (réglés ici ou dans « Modifier infos »
 // de Ma boutique) ; un visiteur a les siennes (profiles.locaux_cover_url / locaux_avatar_url, une seule de chaque, remplacées à chaque changement), sinon une couverture par défaut aux
 // couleurs de Locaux et son avatar actuel (l'initiale du nom). « Modifier le profil » ouvre l'écran 34 ; « Devenir actif » mène à la création de boutique.
@@ -165,7 +165,6 @@ export default function MonProfilVisiteurScreen() {
           photoUri={photoUri}
           nom={nom}
           verifie={Boolean(boutique?.verifie)}
-          identifiant={identifiantAffiche(profile?.slug)}
           chiffres={estActif ? chiffres : []}
           onRetour={retour}
           // Visiteur (page « Devenir actif ») : seulement le retour sur la couverture, ni notifications, ni partage, ni nombre d'articles (demande du 15/11/2026). Un vendeur garde les trois.

@@ -5,11 +5,11 @@ const ts = require("typescript");
 
 /**
  * Profil des utilisateurs de Locaux — 15/11/2026 : même mise en page que les profils TikTok (capture comme modèle, pour la disposition seulement) : grande couverture fondue, photo ronde à contour
- * blanc à cheval à droite, nom en gros avec badge « vérifié », @identifiant en gris, chiffres côte à côte, retour / notifications / partager en ronds sombres sur la couverture ; couverture par
+ * blanc à cheval à droite, nom en gros avec badge « vérifié », chiffres côte à côte, retour / notifications / partager en ronds sombres sur la couverture ; couverture par
  * défaut (dégradé aux couleurs de Locaux) ; images recadrées (3:1 et carré) et réduites à l'envoi (1 200 px et 400 px) ; une seule couverture et une seule photo par compte, remplacées.
  *
  * Chiffres (précisé le 15/11/2026) : une BOUTIQUE n'affiche que son nombre d'articles, un VISITEUR aucun chiffre (il n'existe de toute façon aucune table d'abonnés / de suivis / de « j'aime »
- * reçus). Partage : un visiteur partage le lien de l'application, un vendeur sa boutique. Autre limite constatée dans la base (14/11/2026) : aucun compte n'a d'identifiant (profiles.slug vide sur 717) : la ligne @identifiant n'apparaît que quand le compte en a un. Les images d'un VISITEUR exigent la
+ * reçus). Partage : un visiteur partage le lien de l'application, un vendeur sa boutique. @identifiant : retiré le 15/11/2026 (jamais affiché, ni pour un vendeur ni pour un visiteur). Les images d'un VISITEUR exigent la
  * migration 20261115100000 (non appliquée) : sans elle, la ligne du profil n'a pas les colonnes et l'écran ne propose pas de changer l'image.
  */
 const racine = path.join(__dirname, "../..");
@@ -33,7 +33,7 @@ test("réglages des images : couverture 3:1 de 1 200 px, photo carrée de 400 px
   expect(l.dimensionsReduites(300, 100, 1200)).toEqual({ width: 300, height: 100 });
 });
 
-test("chiffres à la façon TikTok et @identifiant", () => {
+test("chiffres à la façon TikTok ; plus d'@identifiant", () => {
   const l = logique();
   expect(l.formaterChiffre(0)).toBe("0");
   expect(l.formaterChiffre(365)).toBe("365");
@@ -42,10 +42,14 @@ test("chiffres à la façon TikTok et @identifiant", () => {
   expect(l.formaterChiffre(259300)).toBe("259,3 K");
   expect(l.formaterChiffre(1500000)).toBe("1,5 M");
   expect(l.formaterChiffre(-4)).toBe("0");
-  expect(l.identifiantAffiche("moussa_kane")).toBe("@moussa_kane");
-  expect(l.identifiantAffiche("@moussa_kane")).toBe("@moussa_kane");
-  expect(l.identifiantAffiche("   ")).toBeNull();
-  expect(l.identifiantAffiche(null)).toBeNull();
+  // l'@identifiant n'existe plus : ni fonction, ni ligne dans l'en-tête, ni propriété
+  expect(l.identifiantAffiche).toBeUndefined();
+  const e = lire("mobile/src/components/EnteteProfilLocaux.tsx");
+  expect(e).not.toContain("{identifiant}");
+  expect(e).not.toContain("identifiant?:");
+  const m = lire("mobile/src/app/marketplace/mon-profil.tsx");
+  expect(m).not.toContain("identifiantAffiche");
+  expect(m).not.toContain("profile?.slug");
 });
 
 test("chiffres du profil : une boutique n'affiche que son nombre d'articles, un visiteur aucun chiffre", () => {
@@ -173,7 +177,6 @@ test("écran « Mon profil » de Locaux : jamais la photo ni la couverture de Fa
   expect(m).toContain("<EnteteProfilLocaux");
   expect(m).toContain("margeHaut={insets.top}");
   expect(m).toContain("verifie={Boolean(boutique?.verifie)}");
-  expect(m).toContain("identifiant={identifiantAffiche(profile?.slug)}");
   expect(m).toContain("const couvertureUri = boutique ? urlPhoto(boutique.cover_photo) : couvertureVisiteur;");
   expect(m).toContain("const photoUri = boutique ? urlPhoto(boutique.logo_photo) : photoVisiteur;");
   expect(m).toContain("profile?.locaux_cover_url");

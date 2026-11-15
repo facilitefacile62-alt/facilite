@@ -27,13 +27,6 @@ export function formaterChiffre(n: number): string {
   return `${virgule(n / 1_000_000)} M`;
 }
 
-/** « @identifiant » en gris sous le nom ; absent (null) si le compte n'en a pas. */
-export function identifiantAffiche(slug: unknown): string | null {
-  if (typeof slug !== 'string') return null;
-  const propre = slug.trim().replace(/^@+/, '');
-  return propre ? `@${propre}` : null;
-}
-
 export type ChiffreProfil = { valeur: number; libelle: string };
 
 /**
