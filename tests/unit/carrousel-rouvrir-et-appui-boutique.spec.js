@@ -100,10 +100,23 @@ test("touche « Rouvrir » : blanche s'il y a des carrousels fermés, sombre sin
   expect(a).toContain("{nbFermees > 0 ? `Rouvrir (${nbFermees})` : 'Rouvrir'}");
   // la touche Carrousel garde sa règle : blanc = activé, sombre = désactivé
   expect(a).toContain("backgroundColor: carrousel ? '#fff' : 'rgba(20,24,33,0.92)'");
-  // posée sous la touche Carrousel, HORS de la rangée qui défile (sur un écran étroit elle restait cachée au bout de la rangée)
-  expect(a.indexOf("Rouvrir les carrousels fermés")).toBeGreaterThan(a.indexOf(">Carrousel</Text>"));
-  expect(a.indexOf("Rouvrir les carrousels fermés")).toBeGreaterThan(a.indexOf("</ScrollView>"));
-  expect(a).toContain('<View className="flex-row flex-wrap items-center gap-2">');
-  // l'invitation à activer la position reste, sur la même rangée
+  // à la FIN de la rangée des touches (demande du 15/11/2026), après Carrousel : avec « Les plus visités » et « En stock (LIVE) » retirées, la rangée est assez courte pour la montrer
+  const iRouvrir = a.indexOf("Rouvrir les carrousels fermés");
+  expect(iRouvrir).toBeGreaterThan(a.indexOf(">Carrousel</Text>"));
+  expect(iRouvrir).toBeLessThan(a.indexOf("</ScrollView>", a.indexOf("Touches : Toutes les boutiques")));
+  // rien ne vient après elle dans la rangée : c'est la dernière touche
+  const finRangee = a.indexOf("</ScrollView>", iRouvrir);
+  expect(a.slice(iRouvrir, finRangee)).not.toContain("<Pressable\n            onPress={() => setLivreursOuverts");
+  expect(a).not.toContain('<View className="flex-row flex-wrap items-center gap-2">');
+  // « Les plus visités » et « En stock (LIVE) » n'existent plus, ni leur règle de filtre
+  expect(a).not.toContain("libelle: 'Les plus visités'");
+  expect(a).not.toContain("libelle: 'En stock (LIVE)'");
+  expect(a).not.toContain("icone: 'trophy'");
+  expect(a).not.toContain("setFiltre");
+  expect(a).not.toContain("'populaires'");
+  // les trois touches qui restent
+  expect(a).toContain("Toutes les boutiques");
+  expect(a).toContain(">Carrousel</Text>");
+  // l'invitation à activer la position reste, sous la rangée
   expect(a).toContain("📍 Activer ma position pour voir les boutiques proches");
 });

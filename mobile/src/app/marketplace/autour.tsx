@@ -28,13 +28,12 @@ import { useMarketplaceArticles } from '@/lib/useMarketplaceArticles';
 // droite, et en bas un carrousel Boutiques / Articles.
 //
 // Refonte du 18/10/2026 : la carte reprend le design de la carte « Locaux » du site (avatars Bitmoji
-// dans un anneau avec la pastille « ● Nom · Quartier », filtres Toutes / Les plus visités / En stock
-// (LIVE) / Autour de moi, boutons ronds, pastille bleue « … est ouvert à … », carrousel d'avatars).
+// dans un anneau avec la pastille « ● Nom · Quartier », touches Toutes / Carrousel / Rouvrir (les touches « Les plus visités » et
+// « En stock (LIVE) » ont été retirées le 15/11/2026), boutons ronds, pastille bleue « … est ouvert à … », carrousel d'avatars).
 // Un tap sur une boutique la FIXE : les autres boutiques disparaissent de la carte tant que son aperçu
 // est ouvert, et reviennent à sa fermeture.
 // Non reproduit, car sans donnée réelle : la météo à côté de la ville (« ☾ 30°C » est une valeur écrite
-// en dur sur le site) ; « Les plus visités » reprend la règle du site (la première moitié des boutiques,
-// triées par proximité) faute de compteur de visites ; « est ouvert à » est le texte du site, sans
+// en dur sur le site) ; « est ouvert à » est le texte du site, sans
 // calcul d'horaires. Le compteur « N membres & boutiques » est le vrai nombre de boutiques affichées.
 const VERT = '#10B981';
 const BLEU = '#2563EB';
@@ -42,7 +41,6 @@ const CREME_RECHERCHE = '#EAE3D2';
 const DAKAR: Position = { latitude: 14.7167, longitude: -17.4677 };
 
 type Onglet = 'boutiques' | 'articles';
-type Filtre = 'tous' | 'populaires' | 'live';
 
 // Avatars de repli quand la boutique n'a pas encore créé son Bitmoji (mêmes emojis que le site).
 const EMOJIS_REPLI = ['👩🏾‍🦱', '👨🏾‍💼', '👩🏾‍💼', '🧑🏾‍💻', '🧕🏾', '🧢'];
@@ -65,7 +63,6 @@ export default function AutourDeMoiScreen() {
     setParamVu(ongletParam);
     if (ongletParam === 'articles' || ongletParam === 'boutiques') setOnglet(ongletParam);
   }
-  const [filtre, setFiltre] = useState<Filtre>('tous');
   // Plan clair (défaut, comme Google Maps) ou sombre : bouton soleil / lune des commandes de carte.
   const [sombre, setSombre] = useState(false);
   // Vue satellite façon Google Maps : photo aérienne et noms de lieux.
@@ -139,15 +136,11 @@ export default function AutourDeMoiScreen() {
   const visibles = useMemo(() => {
     const q = recherche.trim();
     if (!boutiques) return [];
-    // Mêmes règles que la carte du site : « Les plus visités » = la première moitié (au moins 3) ;
-    // « En stock (LIVE) » = les boutiques qui ont au moins un article en stock.
-    let base = boutiques;
-    if (filtre === 'live') base = boutiques.filter((b) => b.enStock);
-    else if (filtre === 'populaires') base = boutiques.slice(0, Math.max(3, Math.ceil(boutiques.length / 2)));
+    const base = boutiques;
     if (!q) return base;
     // Une boutique reste visible si son nom OU l'un de ses articles correspond à la recherche.
     return base.filter((b) => contientTousLesMots(`${b.nom} ${b.quartier ?? ''} ${b.ville ?? ''}`, q) || photosRecherche.has(b.id));
-  }, [boutiques, recherche, filtre, photosRecherche]);
+  }, [boutiques, recherche, photosRecherche]);
 
   // Avatar de chaque boutique : son Bitmoji (DiceBear, calculé sur l'appareil) ou, à défaut, un emoji.
   const avatars = useMemo(() => {
@@ -663,40 +656,17 @@ export default function AutourDeMoiScreen() {
         </Pressable>
         </View>
 
-        {/* Filtres, comme sur le site : Toutes les boutiques · Les plus visités · En stock (LIVE) · Autour de moi */}
+        {/* Touches : Toutes les boutiques · Carrousel · Rouvrir (à la fin de la rangée). « Les plus visités » et « En stock (LIVE) » sont retirées (demande du 15/11/2026). */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 14 }}>
-          {([
-            { id: 'tous', libelle: 'Toutes les boutiques', icone: 'compass' as const, couleur: BLEU },
-            { id: 'populaires', libelle: 'Les plus visités', icone: 'trophy' as const, couleur: '#F59E0B' },
-            { id: 'live', libelle: 'En stock (LIVE)', icone: null, couleur: VERT },
-          ] as const).map((f) => {
-            const actif = filtre === f.id;
-            return (
-              <Pressable
-                key={f.id}
-                onPress={() => {
-                  setFiltre(f.id);
-                  setSelection(null);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: actif }}
-                className="flex-row items-center gap-1.5 rounded-full"
-                style={{
-                  height: 38,
-                  paddingHorizontal: 14,
-                  backgroundColor: actif ? '#fff' : 'rgba(20,24,33,0.92)',
-                  borderWidth: actif ? 0 : 1,
-                  borderColor: 'rgba(75,85,99,0.8)',
-                }}>
-                {f.icone ? (
-                  <Ionicons name={f.icone} size={14} color={f.couleur} />
-                ) : (
-                  <View className="rounded-full" style={{ width: 8, height: 8, backgroundColor: f.couleur }} />
-                )}
-                <Text className="text-[12.5px] font-black" style={{ color: actif ? '#1A1A1A' : '#fff' }}>{f.libelle}</Text>
-              </Pressable>
-            );
-          })}
+          <Pressable
+            onPress={() => setSelection(null)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: true }}
+            className="flex-row items-center gap-1.5 rounded-full"
+            style={{ height: 38, paddingHorizontal: 14, backgroundColor: '#fff' }}>
+            <Ionicons name="compass" size={14} color={BLEU} />
+            <Text className="text-[12.5px] font-black" style={{ color: '#1A1A1A' }}>Toutes les boutiques</Text>
+          </Pressable>
           <Pressable
             onPress={() => {
               setCarrousel((v) => !v);
@@ -719,11 +689,8 @@ export default function AutourDeMoiScreen() {
               <Text className="text-[12.5px] font-black text-white">Trouver un livreur</Text>
             </Pressable>
           ) : null}
-        </ScrollView>
-
-        <View className="flex-row flex-wrap items-center gap-2">
-          {/* « Rouvrir » : blanche quand au moins un carrousel a été fermé par sa croix (un appui les rouvre tous), sombre sinon — comme la touche Carrousel (blanc = actif, sombre = inactif).
-              Posée SOUS la rangée des touches, hors du défilement : toujours visible, même sur un écran étroit où elle restait cachée au bout de la rangée (demande du 15/11/2026). */}
+          {/* « Rouvrir » : à la FIN de la rangée. Blanche quand au moins un carrousel a été fermé par sa croix (un appui les rouvre tous), sombre sinon — comme la touche Carrousel
+              (blanc = actif, sombre = inactif). Avec seulement trois touches avant elle, elle tient dans la largeur d'un écran étroit (elle restait cachée quand il y en avait cinq). */}
           <Pressable
             onPress={() => {
               if (nbFermees > 0) carte?.rouvrirBulles();
@@ -736,12 +703,13 @@ export default function AutourDeMoiScreen() {
             <Ionicons name="arrow-undo" size={15} color="#10B981" />
             <Text className="text-[12.5px] font-black" style={{ color: nbFermees > 0 ? '#1A1A1A' : '#fff' }}>{nbFermees > 0 ? `Rouvrir (${nbFermees})` : 'Rouvrir'}</Text>
           </Pressable>
-          {etat === 'refusee' || etat === 'erreur' ? (
-            <Pressable onPress={() => activer()} className="rounded-full px-3.5 py-2" style={{ backgroundColor: '#fff' }}>
-              <Text className="text-[12px] font-bold text-[#1A1A1A]">📍 Activer ma position pour voir les boutiques proches</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        </ScrollView>
+
+        {etat === 'refusee' || etat === 'erreur' ? (
+          <Pressable onPress={() => activer()} className="self-start rounded-full px-3.5 py-2" style={{ backgroundColor: '#fff' }}>
+            <Text className="text-[12px] font-bold text-[#1A1A1A]">📍 Activer ma position pour voir les boutiques proches</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {/* Commandes de carte */}

@@ -22,7 +22,7 @@ export type BoutiqueCarte = {
   distanceKm: number | null;
   /** Paramètres de l'avatar façon Bitmoji (même `avatar_config` que le site). */
   avatarConfig: Record<string, unknown> | null;
-  /** Vrai si la boutique a au moins un article actif en stock (filtre « En stock (LIVE) »). */
+  /** Vrai si la boutique a au moins un article actif en stock (ancien filtre « En stock (LIVE) », retiré de la carte le 15/11/2026 ; sert encore à marquer les boutiques en stock). */
   enStock: boolean;
   /** Numéro WhatsApp / téléphone public de la boutique (carte du bas : Appeler, WhatsApp). */
   telephone: string | null;
