@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import BoutonAction from '@/components/BoutonAction';
 import EnteteProfilLocaux from '@/components/EnteteProfilLocaux';
 import FeuilleImageProfil from '@/components/FeuilleImageProfil';
 import PanneauNotifications from '@/components/PanneauNotifications';
@@ -213,15 +212,8 @@ export default function MonProfilVisiteurScreen() {
             <View className="items-center justify-center" style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#ECFDF5' }}>
               <Ionicons name="storefront" size={26} color="#047857" />
             </View>
+            {/* Seulement l'icône et le titre (demande du 15/11/2026) : le texte d'explication et le bouton du bas sont retirés, « Devenir actif » est déjà dans la liste juste au-dessus. */}
             <Text className="text-[18px] font-black text-[#1A1A1A] text-center mt-4">Devenez actif pour publier vos articles</Text>
-            <Text className="text-[13.5px] text-center mt-2" style={{ color: 'rgba(0,0,0,0.5)', lineHeight: 20 }}>
-              Vous naviguez pour l&apos;instant en tant que visiteur. Créez votre boutique (
-              <Text style={{ color: '#2563EB' }}>nom</Text>, <Text style={{ color: '#2563EB' }}>contact</Text> et{' '}
-              <Text style={{ color: '#2563EB' }}>position</Text>) pour commencer à publier.
-            </Text>
-            <View className="w-full mt-4">
-              <BoutonAction titre="Devenir actif" sousTitre="Créer ma boutique" icone="storefront-outline" onPress={() => router.push('/marketplace/vendre' as Href)} />
-            </View>
           </View>
         ) : null}
       </ScrollView>

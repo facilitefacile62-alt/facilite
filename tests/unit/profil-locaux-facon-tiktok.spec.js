@@ -150,6 +150,10 @@ test("écran « Mon profil » de Locaux : jamais la photo ni la couverture de Fa
   // les lignes du bas ne changent pas
   expect(m).toContain("Foire aux questions");
   expect(m).toContain("Devenez actif pour publier vos articles");
+  // la carte du bas ne garde que l'icône et le titre (demande du 15/11/2026) : ni texte d'explication, ni second bouton « Devenir actif »
+  expect(m).not.toContain("BoutonAction");
+  expect(m).not.toContain("Vous naviguez pour");
+  expect(m).not.toContain("Créer ma boutique");
   const f = lire("mobile/src/components/FeuilleImageProfil.tsx");
   expect(f).toContain("Choisir dans la galerie");
   expect(f).toContain("Prendre une photo");
