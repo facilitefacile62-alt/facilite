@@ -769,19 +769,29 @@ export default function AdminOffresPage() {
     triggerToast("Sponsoring désactivé.");
   };
 
-  const handleDeleteOffer = async (offerId) => {
-    if (!window.confirm("Voulez-vous vraiment archiver cette offre ?")) return;
-    const { error } = await supabase
-      .from("job_offers")
-      .update({ status: "archived", is_active: false })
-      .eq("id", offerId);
+  // « Retirer » : refuse l'offre en modération (moderate_job_offer, réservée à l'admin). Une offre refusée quitte les listes
+  // publiques et son adresse directe. « Masquer du fil » laisse au contraire la fiche en ligne, marquée « Offre clôturée ».
+  // La fonction renvoie false, sans erreur, pour une offre rattachée à aucun compte recruteur.
+  const handleRemoveOffer = async (offer) => {
+    const question = `Retirer « ${offer.title} » du site ? Son adresse directe affichera « page introuvable ». Aucun bouton de cette page ne la remet en ligne.`;
+    if (!window.confirm(question)) return;
+    const { data: ok, error } = await supabase.rpc("moderate_job_offer", {
+      offer_id: offer.id,
+      decision: "rejected",
+      reason: "retirée depuis la liste des offres",
+    });
 
-    if (error) {
-      triggerToast("Erreur lors de l'archivage.", "fa-circle-xmark");
+    if (error || !ok) {
+      triggerToast(
+        error
+          ? "Impossible de retirer cette offre : " + error.message
+          : "Offre non retirée : elle n'est rattachée à aucun compte recruteur, la base refuse pour l'instant.",
+        "fa-circle-xmark"
+      );
       return;
     }
-    setAllOffers((prev) => prev.map((o) => (o.id === offerId ? { ...o, status: "archived", is_active: false } : o)));
-    triggerToast("Offre archivée.");
+    setAllOffers((prev) => prev.map((o) => (o.id === offer.id ? { ...o, status: "rejected" } : o)));
+    triggerToast("Offre retirée du site.");
   };
 
   const filteredOffers = allOffers.filter((o) => {
@@ -1837,7 +1847,7 @@ export default function AdminOffresPage() {
                 Offres d'Emploi en Base de Données ({filteredOffers.length})
               </h2>
               <p className="text-xs text-gray-500 font-medium">
-                Gérez, activez ou archivez les offres visibles par tous les candidats.
+                Gérez, activez ou retirez les offres visibles par tous les candidats.
               </p>
             </div>
 
@@ -1900,9 +1910,9 @@ export default function AdminOffresPage() {
                             Désactivée
                           </span>
                         )}
-                        {offer.status === "archived" && (
+                        {offer.status === "rejected" && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gray-200 text-gray-700">
-                            Archivée
+                            Retirée
                           </span>
                         )}
                         {isActivelySponsored && (
@@ -1950,12 +1960,13 @@ export default function AdminOffresPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDeleteOffer(offer.id)}
-                      disabled={offer.status === "archived"}
-                      className="w-9 h-9 rounded-xl bg-red-50 text-red-600 border border-red-100 hover:bg-red-100 flex items-center justify-center transition disabled:opacity-40"
-                      title="Archiver l'offre"
+                      onClick={() => handleRemoveOffer(offer)}
+                      disabled={offer.status === "rejected"}
+                      className="h-9 px-3 rounded-xl bg-red-50 text-red-600 border border-red-100 hover:bg-red-100 flex items-center justify-center gap-1.5 text-[11px] font-black transition disabled:opacity-40"
+                      title="Retirer l'offre du site"
                     >
-                      <i className="fa-regular fa-trash-can text-xs"></i>
+                      <i className="fa-solid fa-ban text-xs"></i>
+                      Retirer
                     </button>
                     {isActivelySponsored ? (
                       <button
