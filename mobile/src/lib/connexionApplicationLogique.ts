@@ -10,6 +10,7 @@ export const MESSAGE_GOOGLE_ECHEC = 'La connexion avec Google a échoué. Réess
 export const MESSAGES_GOOGLE_CONNUS = ['Connexion annulée.', 'Réponse Google incomplète.', 'Impossible de démarrer la connexion Google.'];
 
 export const MESSAGE_APPLE_ECHEC = 'La connexion avec Apple a échoué. Réessayez.';
+export const MESSAGE_APPLE_ANNULEE = 'Connexion avec Apple annulée.';
 /** Messages français déjà écrits par l'application (apple.ts) : les seuls qu'on affiche tels quels pour Apple. */
 export const MESSAGES_APPLE_CONNUS = ['Réponse Apple incomplète.'];
 

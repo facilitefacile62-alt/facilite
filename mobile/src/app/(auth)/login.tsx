@@ -18,7 +18,7 @@ import {
   verifierCodeEmail,
 } from '@/lib/connexionEmail';
 import { useFonctionnalite } from '@/lib/featureFlags';
-import { messageErreurApple } from '@/lib/connexionApplicationLogique';
+import { MESSAGE_APPLE_ANNULEE, messageErreurApple } from '@/lib/connexionApplicationLogique';
 import { LIBELLE_UTILISER_EMAIL, MESSAGE_CODE_TARDE, libelleRenvoi } from '@/lib/messagesCode';
 import {
   INDICATIF,
@@ -192,7 +192,7 @@ function LoginParCode() {
     setErreur('');
     try {
       await memoriserGarderSession(garder);
-      await seConnecterAvecApple();
+      if (!(await seConnecterAvecApple())) setErreur(MESSAGE_APPLE_ANNULEE);
     } catch (e) {
       setErreur(messageErreurApple(e));
     } finally {

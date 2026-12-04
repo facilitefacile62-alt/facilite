@@ -17,6 +17,14 @@ test.describe("messages d'erreur Apple : français, neutres", () => {
     expect(messageErreurApple("boom")).toBe(MESSAGE_APPLE_ECHEC);
     expect(messageErreurApple(undefined)).toBe(MESSAGE_APPLE_ECHEC);
   });
+  test("fermer la fenêtre d'Apple affiche un message clair, en français, dans les trois écrans", async () => {
+    const { MESSAGE_APPLE_ANNULEE } = await messages();
+    expect(MESSAGE_APPLE_ANNULEE).toBe("Connexion avec Apple annulée.");
+    for (const f of ["mobile/src/app/(auth)/login.tsx", "mobile/src/app/(auth)/connexion-email.tsx", "mobile/src/app/(auth)/register.tsx"]) {
+      expect(lire(f), f).toMatch(/if \(!\(await seConnecterAvecApple\(\)\)\) set(Erreur|ErrorMessage)\(MESSAGE_APPLE_ANNULEE\);/);
+      expect(lire(f), f).toContain("messageErreurApple(");
+    }
+  });
   test("le message générique est en français et sans mot technique", async () => {
     const { MESSAGE_APPLE_ECHEC } = await messages();
     expect(MESSAGE_APPLE_ECHEC).toBe("La connexion avec Apple a échoué. Réessayez.");
@@ -45,6 +53,7 @@ test.describe("le bouton est partout où Google est proposé", () => {
     const c = lire("mobile/src/components/ChampsAuth.tsx");
     expect(c).toContain("AppleAuthentication.AppleAuthenticationButton");
     expect(c).toContain("AppleAuthenticationButtonType.CONTINUE");
+    expect(c).toContain("AppleAuthenticationButtonStyle.WHITE_OUTLINE");
     expect(c).toContain("if (!disponible) return null;");
     const a = lire("mobile/src/lib/apple.ts");
     expect(a).toContain("if (Platform.OS !== 'ios') return false;");

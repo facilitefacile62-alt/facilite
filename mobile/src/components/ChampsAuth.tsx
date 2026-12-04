@@ -42,7 +42,7 @@ export function BoutonApple({ onPress, chargement, hauteur = 54, rayon = 27, esp
     <View pointerEvents={chargement ? 'none' : 'auto'} style={{ marginTop: espaceHaut, opacity: chargement ? 0.6 : 1 }}>
       <AppleAuthentication.AppleAuthenticationButton
         buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-        buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+        buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE_OUTLINE}
         cornerRadius={rayon}
         style={{ width: '100%', height: hauteur }}
         onPress={onPress}

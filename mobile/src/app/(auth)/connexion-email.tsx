@@ -13,7 +13,7 @@ import {
 } from '@/components/ChampsAuth';
 import EcranConnexion from '@/components/EcranConnexion';
 import { seConnecterAvecApple } from '@/lib/apple';
-import { messageErreurApple, messageErreurGoogle, messageRefusConnexion } from '@/lib/connexionApplicationLogique';
+import { MESSAGE_APPLE_ANNULEE, messageErreurApple, messageErreurGoogle, messageRefusConnexion } from '@/lib/connexionApplicationLogique';
 import { useFonctionnalite } from '@/lib/featureFlags';
 import { seConnecterAvecGoogle } from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
@@ -103,7 +103,7 @@ export default function ConnexionEmailScreen({ racine = false }: { racine?: bool
     setAppleLoading(true);
     setErrorMessage('');
     try {
-      await seConnecterAvecApple();
+      if (!(await seConnecterAvecApple())) setErrorMessage(MESSAGE_APPLE_ANNULEE);
     } catch (err) {
       setErrorMessage(messageErreurApple(err));
     } finally {

@@ -19,6 +19,7 @@ import {
 import { useFonctionnalite } from '@/lib/featureFlags';
 import { LIBELLE_UTILISER_EMAIL, MESSAGE_CODE_TARDE, libelleRenvoi } from '@/lib/messagesCode';
 import { seConnecterAvecApple } from '@/lib/apple';
+import { MESSAGE_APPLE_ANNULEE, messageErreurApple } from '@/lib/connexionApplicationLogique';
 import { seConnecterAvecGoogle } from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
 import { useEcranCompact } from '@/lib/ecranCompact';
@@ -130,9 +131,9 @@ export default function RegisterScreen() {
     setAppleLoading(true);
     setErrorMessage('');
     try {
-      await seConnecterAvecApple();
-    } catch {
-      setErrorMessage('La connexion avec Apple a échoué. Réessayez.');
+      if (!(await seConnecterAvecApple())) setErrorMessage(MESSAGE_APPLE_ANNULEE);
+    } catch (err) {
+      setErrorMessage(messageErreurApple(err));
     } finally {
       setAppleLoading(false);
     }
