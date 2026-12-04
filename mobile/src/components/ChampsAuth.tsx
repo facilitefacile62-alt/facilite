@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { CHAMP } from '@/components/EcranConnexion';
 import { IconGoogle } from '@/components/facilite-icons';
+import { connexionAppleDisponible } from '@/lib/apple';
 
 // Éléments communs aux écrans de connexion 15, 16 et 17 (mise à jour du
 // 12/10/2026 : même design que l'écran 03 — champs #EEECE7 de 52 px à coins de
@@ -20,6 +22,32 @@ export function BoutonGoogle({ libelle, onPress, chargement }: { libelle: string
       <IconGoogle size={20} />
       <Text className="text-[17px] font-black text-[#111]">{chargement ? 'Redirection…' : libelle}</Text>
     </Pressable>
+  );
+}
+
+/** Bouton officiel « Continuer avec Apple » : affiché seulement sur iPhone. Mêmes dimensions que le bouton Google de l'écran. */
+export function BoutonApple({ onPress, chargement, hauteur = 54, rayon = 27, espaceHaut = 0 }: { onPress: () => void; chargement?: boolean; hauteur?: number; rayon?: number; espaceHaut?: number }) {
+  const [disponible, setDisponible] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    connexionAppleDisponible().then((ok) => {
+      if (vivant) setDisponible(ok);
+    });
+    return () => {
+      vivant = false;
+    };
+  }, []);
+  if (!disponible) return null;
+  return (
+    <View pointerEvents={chargement ? 'none' : 'auto'} style={{ marginTop: espaceHaut, opacity: chargement ? 0.6 : 1 }}>
+      <AppleAuthentication.AppleAuthenticationButton
+        buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+        buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+        cornerRadius={rayon}
+        style={{ width: '100%', height: hauteur }}
+        onPress={onPress}
+      />
+    </View>
   );
 }
 

@@ -9,6 +9,10 @@ export const MESSAGE_GOOGLE_ECHEC = 'La connexion avec Google a échoué. Réess
 /** Messages français déjà écrits par l'application (oauth.ts) : les seuls qu'on affiche tels quels pour Google. */
 export const MESSAGES_GOOGLE_CONNUS = ['Connexion annulée.', 'Réponse Google incomplète.', 'Impossible de démarrer la connexion Google.'];
 
+export const MESSAGE_APPLE_ECHEC = 'La connexion avec Apple a échoué. Réessayez.';
+/** Messages français déjà écrits par l'application (apple.ts) : les seuls qu'on affiche tels quels pour Apple. */
+export const MESSAGES_APPLE_CONNUS = ['Réponse Apple incomplète.'];
+
 type ErreurAuth = { message?: string; name?: string; status?: number } | null | undefined;
 
 const estPanneReseau = (e: ErreurAuth): boolean =>
@@ -23,4 +27,10 @@ export function messageRefusConnexion(erreur: ErreurAuth): string {
 export function messageErreurGoogle(erreur: unknown): string {
   const texte = erreur instanceof Error ? erreur.message : '';
   return MESSAGES_GOOGLE_CONNUS.includes(texte) ? texte : MESSAGE_GOOGLE_ECHEC;
+}
+
+/** Message à afficher quand « Continuer avec Apple » échoue : un de nos messages français connus, sinon un message générique. */
+export function messageErreurApple(erreur: unknown): string {
+  const texte = erreur instanceof Error ? erreur.message : '';
+  return MESSAGES_APPLE_CONNUS.includes(texte) ? texte : MESSAGE_APPLE_ECHEC;
 }

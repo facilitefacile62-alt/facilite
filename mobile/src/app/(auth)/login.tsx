@@ -8,6 +8,7 @@ import ConnexionEmailScreen from './connexion-email';
 import { BoutonContinuer, CaseRonde, CasesCode } from '@/components/CasesCode';
 import EcranConnexion, { CHAMP } from '@/components/EcranConnexion';
 import EcranConnexionRefonte, { CHAMP_BLANC, FORME, GRIS_BOUTON, VERT } from '@/components/EcranConnexionRefonte';
+import { BoutonApple } from '@/components/ChampsAuth';
 import { IconGoogle } from '@/components/facilite-icons';
 import {
   DELAI_RENVOI_EMAIL_S,
@@ -17,6 +18,7 @@ import {
   verifierCodeEmail,
 } from '@/lib/connexionEmail';
 import { useFonctionnalite } from '@/lib/featureFlags';
+import { messageErreurApple } from '@/lib/connexionApplicationLogique';
 import { LIBELLE_UTILISER_EMAIL, MESSAGE_CODE_TARDE, libelleRenvoi } from '@/lib/messagesCode';
 import {
   INDICATIF,
@@ -28,6 +30,7 @@ import {
   verifierCodeSms,
 } from '@/lib/connexionSms';
 import { seConnecterParMotDePasse } from '@/lib/motDePasse';
+import { seConnecterAvecApple } from '@/lib/apple';
 import { seConnecterAvecGoogle } from '@/lib/oauth';
 import { memoriserGarderSession } from '@/lib/preferencesConnexion';
 
@@ -57,6 +60,7 @@ function LoginParCode() {
   const [notifications, setNotifications] = useState(false);
   const [chargement, setChargement] = useState(false);
   const [googleEnCours, setGoogleEnCours] = useState(false);
+  const [appleEnCours, setAppleEnCours] = useState(false);
   const [erreur, setErreur] = useState('');
   const [attente, setAttente] = useState(0);
   // Heure d'envoi du dernier code (pour dire « pas bon » ou « expiré ») et verrou contre les doubles envois.
@@ -180,6 +184,19 @@ function LoginParCode() {
       setErreur(e instanceof Error ? e.message : 'Erreur lors de la connexion Google.');
     } finally {
       setGoogleEnCours(false);
+    }
+  }
+
+  async function apple() {
+    setAppleEnCours(true);
+    setErreur('');
+    try {
+      await memoriserGarderSession(garder);
+      await seConnecterAvecApple();
+    } catch (e) {
+      setErreur(messageErreurApple(e));
+    } finally {
+      setAppleEnCours(false);
     }
   }
 
@@ -367,6 +384,8 @@ function LoginParCode() {
         <IconGoogle size={22} />
         <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#111' }}>Continuer avec Google</Text>
       </Pressable>
+
+      <BoutonApple onPress={apple} chargement={appleEnCours} hauteur={50} rayon={14} />
 
       <Text style={{ fontSize: 11, color: 'rgba(0,0,0,0.5)', textAlign: 'center' }}>OU</Text>
 

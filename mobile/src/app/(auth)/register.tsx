@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { BoutonContinuer } from '@/components/CasesCode';
-import { BoiteErreur, BoutonGoogle, ChampCreme, Etiquette, SeparateurOu } from '@/components/ChampsAuth';
+import { BoiteErreur, BoutonApple, BoutonGoogle, ChampCreme, Etiquette, SeparateurOu } from '@/components/ChampsAuth';
 import EcranConnexion from '@/components/EcranConnexion';
 import SaisieCodeSms from '@/components/SaisieCodeSms';
 import {
@@ -18,6 +18,7 @@ import {
 } from '@/lib/connexionSms';
 import { useFonctionnalite } from '@/lib/featureFlags';
 import { LIBELLE_UTILISER_EMAIL, MESSAGE_CODE_TARDE, libelleRenvoi } from '@/lib/messagesCode';
+import { seConnecterAvecApple } from '@/lib/apple';
 import { seConnecterAvecGoogle } from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
 import { useEcranCompact } from '@/lib/ecranCompact';
@@ -55,6 +56,7 @@ export default function RegisterScreen() {
   const verrouEnvoi = useRef(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const nomComplet = `${prenom.trim()} ${nom.trim()}`.trim();
@@ -122,6 +124,18 @@ export default function RegisterScreen() {
     setLoading(false);
     if (probleme) setErrorMessage(probleme);
     // Succès : la session déclenche la redirection du garde d'authentification.
+  };
+
+  const continuerAvecApple = async () => {
+    setAppleLoading(true);
+    setErrorMessage('');
+    try {
+      await seConnecterAvecApple();
+    } catch {
+      setErrorMessage('La connexion avec Apple a échoué. Réessayez.');
+    } finally {
+      setAppleLoading(false);
+    }
   };
 
   const continuerAvecGoogle = async () => {
@@ -322,6 +336,7 @@ export default function RegisterScreen() {
           <SeparateurOu texte="OR" />
           <View className="mt-4">
             <BoutonGoogle libelle="Continue with Google" onPress={continuerAvecGoogle} chargement={googleLoading} />
+            <BoutonApple onPress={continuerAvecApple} chargement={appleLoading} espaceHaut={12} />
           </View>
         </>
       )}

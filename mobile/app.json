@@ -16,7 +16,8 @@
         "NSCameraUsageDescription": "Facilité utilise l'appareil photo pour prendre une photo de votre document ou de votre article.",
         "NSPhotoLibraryUsageDescription": "Facilité accède à vos photos pour importer un document, une photo de profil ou une photo d'article.",
         "NSMicrophoneUsageDescription": "Facilité utilise le micro pour enregistrer vos messages vocaux."
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.ffacilite.app",
@@ -74,7 +75,8 @@
         }
       ],
       "expo-asset",
-      "expo-video"
+      "expo-video",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

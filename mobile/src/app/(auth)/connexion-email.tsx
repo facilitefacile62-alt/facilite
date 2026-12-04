@@ -5,13 +5,15 @@ import { Pressable, Text, View } from 'react-native';
 import { BoutonContinuer } from '@/components/CasesCode';
 import {
   BoiteErreur,
+  BoutonApple,
   BoutonGoogle,
   ChampCreme,
   LienTexte,
   SeparateurOu,
 } from '@/components/ChampsAuth';
 import EcranConnexion from '@/components/EcranConnexion';
-import { messageErreurGoogle, messageRefusConnexion } from '@/lib/connexionApplicationLogique';
+import { seConnecterAvecApple } from '@/lib/apple';
+import { messageErreurApple, messageErreurGoogle, messageRefusConnexion } from '@/lib/connexionApplicationLogique';
 import { useFonctionnalite } from '@/lib/featureFlags';
 import { seConnecterAvecGoogle } from '@/lib/oauth';
 import { supabase } from '@/lib/supabase';
@@ -36,6 +38,7 @@ export default function ConnexionEmailScreen({ racine = false }: { racine?: bool
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const [magicLinkLoading, setMagicLinkLoading] = useState(false);
   const [magicLinkSent, setMagicLinkSent] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -96,6 +99,18 @@ export default function ConnexionEmailScreen({ racine = false }: { racine?: bool
     }
   };
 
+  const continuerAvecApple = async () => {
+    setAppleLoading(true);
+    setErrorMessage('');
+    try {
+      await seConnecterAvecApple();
+    } catch (err) {
+      setErrorMessage(messageErreurApple(err));
+    } finally {
+      setAppleLoading(false);
+    }
+  };
+
   const continuerAvecGoogle = async () => {
     setGoogleLoading(true);
     setErrorMessage('');
@@ -122,6 +137,7 @@ export default function ConnexionEmailScreen({ racine = false }: { racine?: bool
       {etape === 1 ? (
         <>
           <BoutonGoogle libelle="Continuer avec Google" onPress={continuerAvecGoogle} chargement={googleLoading} />
+          <BoutonApple onPress={continuerAvecApple} chargement={appleLoading} espaceHaut={12} />
           <SeparateurOu texte="OU" />
           <View className="mt-4">
             <ChampCreme
