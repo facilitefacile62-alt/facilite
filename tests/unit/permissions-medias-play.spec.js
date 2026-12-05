@@ -1,7 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("fs");
 const path = require("path");
-const { execSync } = require("child_process");
 
 /**
  * Google Play : aucune permission de photos, vidéos ou stockage (READ_MEDIA_*, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE) ; le choix d'une photo passe par
@@ -9,6 +8,23 @@ const { execSync } = require("child_process");
  */
 const racine = path.join(__dirname, "../..");
 const lire = (p) => fs.readFileSync(path.join(racine, p), "utf8").replace(/\r\n/g, "\n");
+
+// Fichiers d'un dossier dont le contenu contient un texte (remplace grep, absent sous Windows).
+function fichiersContenant(dossier, texte) {
+  const trouves = [];
+  const parcourir = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) {
+        if (e.name !== "node_modules") parcourir(p);
+      } else if (fs.readFileSync(p, "utf8").includes(texte)) {
+        trouves.push(path.relative(racine, p));
+      }
+    }
+  };
+  parcourir(dossier);
+  return trouves;
+}
 
 test("les permissions de photos, vidéos, audio et stockage sont retirées du manifeste final (blockedPermissions)", () => {
   const { expo } = JSON.parse(lire("mobile/app.json"));
@@ -22,8 +38,8 @@ test("les permissions de photos, vidéos, audio et stockage sont retirées du ma
 });
 
 test("plus aucun écran ne demande l'accès à la galerie : tous passent par le sélecteur système", () => {
-  const trouves = execSync('grep -rln "requestMediaLibraryPermissionsAsync" mobile/src || true', { cwd: racine, encoding: "utf8" }).trim();
-  expect(trouves).toBe("");
+  const trouves = fichiersContenant(path.join(racine, "mobile/src"), "requestMediaLibraryPermissionsAsync");
+  expect(trouves).toEqual([]);
   const g = lire("mobile/src/lib/galerie.ts");
   expect(g).toContain("export async function permissionGalerie()");
   expect(g).not.toMatch(/Permissions?Async|PermissionsAndroid/);

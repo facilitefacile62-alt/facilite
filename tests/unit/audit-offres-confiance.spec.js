@@ -71,7 +71,8 @@ test("plan du site : inchangé par rapport à avant (l'offre de secours reste so
 
 test("changement de la règle « +60 jours » : aucune offre visible n'est retirée de la liste ni du plan du site ; seule la déclaration validThrough change", async () => {
   const ref = await referencement();
-  const maintenant = Date.parse("2026-11-09T12:00:00.000Z");
+  // Horloge réelle : offreCloturee() lit Date.now() ; une date figée faisait échouer ce test dès que la date limite fictive (+5 jours) était dépassée.
+  const maintenant = Date.now();
   const jour = (n) => new Date(maintenant + n * 86400000).toISOString();
   const offres = [
     { id: "a", created_at: jour(-3), is_active: true, status: "approved" }, // récente, sans date limite
