@@ -136,6 +136,31 @@ export async function marquerLivraisonsLues(): Promise<number> {
   return ids.length;
 }
 
+// Types qui annoncent un message ou un document reçu d'UNE personne précise (colonne actor_id).
+const TYPES_ECHANGE_AVEC_UNE_PERSONNE = ['message', 'document_access', 'document_delivery'];
+
+/**
+ * La personne (en pratique l'administrateur) vient d'ouvrir le fil ou le document d'UN correspondant : les notifications encore non lues qui viennent de lui passent à « lues »,
+ * par la même fonction serveur que la cloche. Idempotent : une notification déjà lue n'est jamais relue ni recomptée, donc ouvrir le même document dans l'app puis sur le site
+ * ne fait rien de plus (aucune notification n'est créée, aucune n'est marquée deux fois). La notification de livraison destinée au candidat (lien /candidat/…) n'est pas touchée :
+ * elle tombe quand il regarde Profil > Documents. Renvoie combien ont été marquées.
+ */
+export async function marquerNotificationsEchangeLues(acteurId: string): Promise<number> {
+  if (!acteurId) return 0;
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('id, type, link')
+    .eq('actor_id', acteurId)
+    .in('type', TYPES_ECHANGE_AVEC_UNE_PERSONNE)
+    .eq('is_read', false);
+  if (error) throw new Error(error.message);
+  const ids = ((data ?? []) as { id: string; type: string; link: string | null }[])
+    .filter((n) => !estLivraisonPourCandidat({ type: n.type, lien: n.link }))
+    .map((n) => n.id);
+  await Promise.all(ids.map((id) => marquerNotificationLue(id)));
+  return ids.length;
+}
+
 export async function marquerNotificationLue(id: string): Promise<void> {
   const { error } = await supabase.rpc('mark_notification_read', { notification_id: id });
   if (error) throw new Error(error.message);

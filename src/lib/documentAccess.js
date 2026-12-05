@@ -65,6 +65,30 @@ export async function respondToAccessRequest(requestId, decision) {
  * consultation y est journalisée de façon atomique (voir
  * src/app/api/admin/documents/access/route.js et log_document_access()).
  */
+// Types qui annoncent un message ou un document reçu d'UNE personne précise (colonne actor_id).
+const TYPES_ECHANGE_AVEC_UNE_PERSONNE = ["message", "document_access", "document_delivery"];
+
+/**
+ * L'administrateur vient d'ouvrir un document ou un fil de discussion d'UN correspondant : ses notifications encore non lues venant de lui passent à « lues » (mark_notification_read, la
+ * même fonction que la cloche). Idempotent : une notification déjà lue n'est jamais relue, donc ouvrir le même document dans l'application puis sur le site ne fait rien de plus.
+ * La livraison destinée au candidat (lien /candidat/…) n'est pas touchée. La cloche de l'en-tête se met à jour toute seule (écoute des mises à jour en direct).
+ */
+export async function marquerNotificationsEchangeLues(acteurId) {
+  if (!acteurId) return 0;
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, type, link")
+    .eq("actor_id", acteurId)
+    .in("type", TYPES_ECHANGE_AVEC_UNE_PERSONNE)
+    .eq("is_read", false);
+  if (error) return 0;
+  const ids = (data || [])
+    .filter((n) => !(n.type === "document_delivery" && String(n.link || "").startsWith("/candidat/")))
+    .map((n) => n.id);
+  await Promise.all(ids.map((id) => supabase.rpc("mark_notification_read", { notification_id: id }).then(null, () => {})));
+  return ids.length;
+}
+
 export async function fetchAccessibleDocument({ candidateId, documentType, resumeId }) {
   const {
     data: { session },
@@ -84,5 +108,7 @@ export async function fetchAccessibleDocument({ candidateId, documentType, resum
   if (!res.ok) {
     return { data: null, error: body?.error || `Erreur (HTTP ${res.status}).` };
   }
+  // Le document a bien été ouvert : sa notification tombe, où que l'administrateur l'ait ouvert.
+  marquerNotificationsEchangeLues(candidateId).catch(() => {});
   return { data: body, error: null };
 }

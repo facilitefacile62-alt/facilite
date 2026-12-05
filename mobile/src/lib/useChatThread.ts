@@ -9,6 +9,8 @@ import {
   type ChatMessage,
 } from '@/lib/messages';
 import type { TypePieceJointe } from '@/lib/chatAttachments';
+import { marquerNotificationsEchangeLues } from '@/lib/notifications';
+import { invaliderCompteurs } from '@/lib/useCompteursNonLus';
 
 export type AutreParticipant = { id: string; nom: string; estAdmin: boolean };
 
@@ -35,7 +37,13 @@ export function useChatThread(
       setAutreParticipant(autre);
       // Marquer comme lu après le chargement, pas avant : l'utilisateur doit
       // avoir effectivement ouvert le fil.
-      marquerFilCommeLu(conversationId!, userId!);
+      // Les notifications du correspondant (message, document) tombent avec les messages : une seule fois, sans doublon si le fil est rouvert ailleurs.
+      marquerFilCommeLu(conversationId!, userId!)
+        .then(() => (autre ? marquerNotificationsEchangeLues(autre.id) : 0))
+        .then((n) => {
+          if (n > 0) invaliderCompteurs();
+        })
+        .catch(() => {});
     }
 
     charger();

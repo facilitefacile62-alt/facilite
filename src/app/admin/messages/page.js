@@ -8,6 +8,7 @@ import { uploadChatAttachment, validateChatFile } from "@/lib/chatAttachments";
 import ChatAttachmentUrl from "@/components/ChatAttachmentUrl";
 import AvatarImage from "@/components/AvatarImage";
 import RoleBadge from "@/components/RoleBadge";
+import { marquerNotificationsEchangeLues } from "@/lib/documentAccess";
 
 // Trie les conversations par activité la plus récente — utilisé après chaque
 // mise à jour optimiste ou événement Realtime pour faire remonter le fil qui
@@ -179,6 +180,9 @@ export default function AdminMessagesPage() {
             .eq("conversation_id", activeConvId)
             .neq("sender_id", userSession.user.id);
         }
+
+        // Le fil est ouvert : les notifications de ce correspondant (message, document) tombent aussi, une seule fois.
+        await marquerNotificationsEchangeLues(otherUserId);
       } catch (err) {
         console.error("Erreur chargement des messages de la discussion:", err);
       } finally {
