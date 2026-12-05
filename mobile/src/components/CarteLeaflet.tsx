@@ -156,6 +156,8 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
 <script>
   var carte = L.map('carte', { zoomControl: false, attributionControl: true, dragging: ${interactive}, touchZoom: ${interactive}, scrollWheelZoom: ${interactive}, doubleClickZoom: ${interactive}, boxZoom: false, keyboard: false })
     .setView([${centre.lat}, ${centre.lng}], ${zoom});
+  // Plus de lien « Leaflet » en bas à droite : un balayage qui finissait dessus ouvrait un site web à la place de la carte (on « quittait la page »).
+  carte.attributionControl.setPrefix(false);
   ${satellite
     ? "L.tileLayer('" + TUILES_SATELLITE + "', { maxZoom: 19, attribution: 'Imagery &copy; Esri' }).addTo(carte); L.tileLayer('" + TUILES_NOMS + "', { maxZoom: 19 }).addTo(carte);"
     : "L.tileLayer('" + TUILES + "', { maxZoom: 19, attribution: 'Map &copy; Esri, HERE, Garmin, OpenStreetMap contributors' }).addTo(carte);"}
@@ -1215,6 +1217,8 @@ export default function CarteLeaflet({
           }}
           scrollEnabled={false}
           nestedScrollEnabled
+          // La carte ne navigue jamais vers un site : tout lien http(s) est refusé, elle reste affichée.
+          onShouldStartLoadWithRequest={(demande) => !/^https?:/i.test(demande.url)}
           style={{ flex: 1, backgroundColor: 'transparent' }}
         />
       )}
