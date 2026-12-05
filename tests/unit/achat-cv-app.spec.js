@@ -75,7 +75,7 @@ test.describe("aperçu protégé : rien à télécharger, à partager ni à copi
     expect(ecran).toContain("ScreenCapture.usePreventScreenCapture(");
     expect(ecran).toContain("ScreenCapture.addScreenshotListener(");
     expect(ecran).toContain("messageAchatCv('capture')");
-    expect(lire("mobile/package.json")).toMatch(/"expo-screen-capture": "~57\./);
+    expect(lire("mobile/package.json")).toMatch(/"expo-screen-capture": "~58\./);
   });
 
   test("aucun bouton ni module de téléchargement, partage, impression, enregistrement ou copie ; texte non sélectionnable", () => {
