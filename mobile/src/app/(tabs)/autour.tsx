@@ -87,6 +87,8 @@ export default function AutourFaciliteScreen() {
   const [sombre, setSombre] = useState(false);
   // Vue satellite façon Google Maps : photo aérienne et noms de lieux.
   const [satellite, setSatellite] = useState(false);
+  // Carte épurée : un bouton masque tous les autres (filtres, fermeture, commandes, carrousel) pour faire défiler la carte sans rien toucher par erreur ; seule la barre de recherche reste, avec le bouton qui rétablit le reste.
+  const [epure, setEpure] = useState(false);
   // Carrousel du bas : entreprises (une pastille par entreprise) ou offres (une carte par offre).
   const [onglet, setOnglet] = useState<'entreprises' | 'offres'>('entreprises');
   // Flèches du carrousel du bas : défilement par à-coups, avec le décalage courant mémorisé.
@@ -327,7 +329,7 @@ export default function AutourFaciliteScreen() {
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
       />
 
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 14, gap: 10 }}>
+      <View pointerEvents={epure ? 'box-none' : 'auto'} style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 14, gap: 10 }}>
         {/* Barre de recherche tout en haut, avec la fermeture à sa droite (même disposition que Locaux). */}
         <View className="flex-row items-center gap-2.5">
         <View className="flex-1 flex-row items-center gap-2 rounded-[18px] pl-4 pr-1.5" style={{ height: 48, backgroundColor: CREME_RECHERCHE }}>
@@ -350,6 +352,7 @@ export default function AutourFaciliteScreen() {
             <Text className="text-white text-[13.5px] font-black">Rechercher</Text>
           </Pressable>
         </View>
+        {!epure ? (
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           accessibilityLabel="Fermer"
@@ -357,9 +360,11 @@ export default function AutourFaciliteScreen() {
           style={{ width: 44, height: 44, backgroundColor: 'rgba(20,24,33,0.78)' }}>
           <Ionicons name="close" size={20} color="#fff" />
         </Pressable>
+        ) : null}
         </View>
 
         {/* Filtres : Toutes les offres · Candidatures spontanées · Autour de moi */}
+        {!epure ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 14 }}>
           {([
             { id: 'offres' as const, libelle: 'Toutes les offres', court: 'Offres', icone: 'briefcase' as const, couleur: BLEU },
@@ -383,9 +388,11 @@ export default function AutourFaciliteScreen() {
             );
           })}
         </ScrollView>
+        ) : null}
       </View>
 
       {/* Commandes de carte : recentrer, jour / nuit, zoom */}
+      {!epure ? (
       <View style={{ position: 'absolute', right: 14, top: mise.haut, gap: mise.ecart }}>
         {[
           { icone: 'locate' as const, nom: 'Recentrer', action: () => position && carte?.centrer(position.latitude, position.longitude, 15), couleur: BLEU },
@@ -404,6 +411,18 @@ export default function AutourFaciliteScreen() {
           </Pressable>
         ))}
       </View>
+      ) : null}
+
+      {/* Carte épurée : ce bouton reste TOUJOURS affiché, à gauche et à la même place ; il masque ou rétablit tous les autres boutons. */}
+      <Pressable
+        onPress={() => setEpure((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={epure ? 'Afficher les boutons' : 'Masquer les boutons'}
+        accessibilityState={{ selected: epure }}
+        className="items-center justify-center rounded-full"
+        style={{ position: 'absolute', left: 14, top: mise.haut, width: mise.taille, height: mise.taille, backgroundColor: 'rgba(20,24,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+        <Ionicons name={epure ? 'eye' : 'eye-off'} size={20} color={epure ? '#34D399' : '#fff'} />
+      </Pressable>
 
       {resultat === null && !erreur ? (
         <View className="absolute inset-0 items-center justify-center">
@@ -411,7 +430,12 @@ export default function AutourFaciliteScreen() {
         </View>
       ) : null}
 
-      <View onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs }}>
+      <View
+        onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)}
+        pointerEvents={epure ? 'none' : 'auto'}
+        accessibilityElementsHidden={epure}
+        importantForAccessibility={epure ? 'no-hide-descendants' : 'auto'}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs, opacity: epure ? 0 : 1 }}>
         <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: courantSp || vue === 'spontanees' ? 'rgba(124,58,237,0.96)' : 'rgba(24,119,242,0.96)', paddingHorizontal: BLOC_CARTE.bandeau.paddingHorizontal, paddingVertical: BLOC_CARTE.bandeau.paddingVertical, maxWidth: '100%' }}>
           <Ionicons name={vue === 'spontanees' ? 'mail' : 'briefcase'} size={BLOC_CARTE.bandeau.icone} color="#fff" />
           <Text className="font-extrabold text-white" style={{ fontSize: BLOC_CARTE.bandeau.texte }} numberOfLines={1}>
