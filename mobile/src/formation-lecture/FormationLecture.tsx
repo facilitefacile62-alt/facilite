@@ -6,6 +6,8 @@ import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import { useSansBalayageRetour } from '@/lib/sansBalayageRetour';
+
 import { CONTENU } from './contenu';
 import { PREPARATION } from './preparation';
 import { arreter, direAvecVoix } from './voix';
@@ -17,6 +19,8 @@ const INDIGO = '#2b3a8f';
 const FOND = '#fff8ec';
 
 export default function FormationLecture() {
+  // Les leçons se touchent et se tracent au doigt : un balayage de gauche à droite ne doit jamais faire quitter la formation (seul « ‹ Retour » en sort).
+  useSansBalayageRetour();
   const router = useRouter();
   const marges = useSafeAreaInsets();
   const [page, setPage] = useState('index');

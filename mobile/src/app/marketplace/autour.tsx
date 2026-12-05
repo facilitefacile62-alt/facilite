@@ -8,6 +8,7 @@ import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
+import { useSansBalayageRetour } from '@/lib/sansBalayageRetour';
 
 import ModalTrouverLivreur from '@/components/ModalTrouverLivreur';
 import CarteLeaflet, { type CommandesCarte, type MarqueurCarte, type PopupBoutique } from '@/components/CarteLeaflet';
@@ -52,6 +53,8 @@ export default function AutourDeMoiScreen() {
   const [hauteurEcran, setHauteurEcran] = useState(0);
   const [hauteurBloc, setHauteurBloc] = useState(0);
   const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
+  // Un balayage de gauche à droite fait glisser la carte : il ne doit jamais faire revenir en arrière.
+  useSansBalayageRetour();
   // Carte épurée (comme « Autour de moi » de Facilité) : un bouton masque tous les autres (fermeture, touches, commandes, carrousel) pour faire défiler la carte sans rien toucher par erreur ; seule la barre de recherche reste, avec le bouton qui rétablit le reste.
   const [epure, setEpure] = useState(false);
   const { etat, position, activer } = useLocalisation();
