@@ -58,6 +58,9 @@ const TUILES_FACILITE: Tuile[] = [
   { id: 'faq', emoji: '❓', teinte: '#D7F2EA', titre: 'FAQ & Centre d’aide', sous: 'Questions fréquentes', route: '/web/faq' },
 ];
 
+// Formation de lecture « Miki et Mimi » : tuile de TEST, visible seulement en développement (Expo Go), jamais dans un build.
+const TUILE_LECTURE: Tuile = { id: 'lecture-miki-mimi', emoji: '📖', teinte: '#FDF3D0', titre: 'Lire avec Miki et Mimi', sous: 'Formation de lecture (test)', route: '/formation-lecture' };
+
 const TUILES_LOCAUX: Tuile[] = [
   { id: 'marketplace', emoji: '🏬', teinte: '#DCE8FD', titre: 'Marketplace', sous: 'Sélection du jour & Ventes', tag: { texte: 'NOUVEAU', fond: '#DCE8FD', couleur: '#1E3A8A' }, route: '/marketplace', interrupteur: 'nav_marketplace' },
   { id: 'activite', emoji: '💧', teinte: '#D7F2EA', titre: 'Mon activité', sous: 'Point Wave, pharmacie, clinique', tag: { texte: 'NOUVEAU', fond: '#D7F2EA', couleur: '#0d3b34' }, route: '/web/mon-activite', interrupteur: 'nav_marketplace' },
@@ -170,7 +173,7 @@ export default function MenuScreen() {
   const q = terme.trim();
   const filtre = (liste: Tuile[]) =>
     liste.filter((tu) => ouvert(tu.interrupteur) && (achatsNumeriquesAutorises || !tu.paiementNumerique) && (!q || contientSansAccent(`${t(tu.titre)} ${t(tu.sous)} ${tu.titre} ${tu.sous}`, q)));
-  const tuilesFacilite = filtre([...TUILES_FACILITE, TUILE_MAJ]);
+  const tuilesFacilite = filtre([...(__DEV__ ? [TUILE_LECTURE] : []), ...TUILES_FACILITE, TUILE_MAJ]);
   const tuilesLocaux = filtre(MENU_LOCAUX_REDUIT ? [TUILE_REGLAGES, TUILE_MAJ] : [...TUILES_LOCAUX, TUILE_MAJ]);
 
   // Espace vendeur (mode Locaux, compte avec boutique) : gestion de la boutique, tuiles de la même taille.

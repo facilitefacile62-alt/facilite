@@ -144,7 +144,8 @@ function BarreFaciliteHorsOnglets() {
   if (racine === undefined) return null;
   // « Confirmer mon compte » ouvert depuis l'inscription : pas de barre du bas (on ne contourne pas l'inscription).
   if ((racine as string) === 'confirmer-compte' && onboarding === '1') return null;
-  if (racine === '(auth)' || racine === '(tabs)' || racine === 'marketplace' || racine === 'onboarding' || (racine as string) === 'nouveau-mot-de-passe') return null;
+  // « formation-lecture » : formation de lecture plein écran (test), avec sa propre barre ; la barre de Facilité la couperait.
+  if (racine === '(auth)' || racine === '(tabs)' || racine === 'marketplace' || racine === 'onboarding' || (racine as string) === 'nouveau-mot-de-passe' || (racine as string) === 'formation-lecture') return null;
   return <FaciliteBottomBar />;
 }
 

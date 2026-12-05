@@ -53,3 +53,6 @@ example
 AuthKey_*
 *.p12
 *.mobileprovision
+
+# Formation de lecture « Miki et Mimi » : contenu copié par `npm run formation:sync`, jamais commité
+src/formation-lecture/contenu-genere/
