@@ -16,7 +16,7 @@ test.describe("la carte reste affichée quoi qu'on balaye", () => {
     expect(c).toContain("Map &copy; Esri, HERE, Garmin, OpenStreetMap contributors");
   });
   test("la carte refuse toute navigation vers un site web (http, https)", () => {
-    expect(c).toContain("onShouldStartLoadWithRequest={(demande) => !/^https?:/i.test(demande.url)}");
+    expect(c).toContain("onShouldStartLoadWithRequest={(demande: { url: string }) => !/^https?:/i.test(demande.url)}");
   });
   test("le chargement de la carte elle-même (page locale, about:blank) reste permis", () => {
     const refuse = (url) => /^https?:/i.test(url);

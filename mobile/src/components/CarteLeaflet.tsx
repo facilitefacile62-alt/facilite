@@ -1218,7 +1218,7 @@ export default function CarteLeaflet({
           scrollEnabled={false}
           nestedScrollEnabled
           // La carte ne navigue jamais vers un site : tout lien http(s) est refusé, elle reste affichée.
-          onShouldStartLoadWithRequest={(demande) => !/^https?:/i.test(demande.url)}
+          onShouldStartLoadWithRequest={(demande: { url: string }) => !/^https?:/i.test(demande.url)}
           style={{ flex: 1, backgroundColor: 'transparent' }}
         />
       )}
