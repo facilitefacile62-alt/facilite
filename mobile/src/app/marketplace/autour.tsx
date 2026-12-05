@@ -52,6 +52,8 @@ export default function AutourDeMoiScreen() {
   const [hauteurEcran, setHauteurEcran] = useState(0);
   const [hauteurBloc, setHauteurBloc] = useState(0);
   const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
+  // Carte épurée (comme « Autour de moi » de Facilité) : un bouton masque tous les autres (fermeture, touches, commandes, carrousel) pour faire défiler la carte sans rien toucher par erreur ; seule la barre de recherche reste, avec le bouton qui rétablit le reste.
+  const [epure, setEpure] = useState(false);
   const { etat, position, activer } = useLocalisation();
   const [boutiques, setBoutiques] = useState<BoutiqueCarte[] | null>(null);
   // Onglet de départ choisi par la ligne « Autour de moi » (Articles proches / Pleine carte).
@@ -622,7 +624,7 @@ export default function AutourDeMoiScreen() {
       />
 
       {/* En-tête : titre, nombre réel de boutiques, fermeture */}
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 14, gap: 10, display: guidage ? 'none' : 'flex' }}>
+      <View pointerEvents={epure ? 'box-none' : 'auto'} style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 14, gap: 10, display: guidage ? 'none' : 'flex' }}>
         {/* Barre de recherche tout en haut, avec la fermeture à sa droite (le titre « Autour de moi » est retiré : le bouton bleu de recentrage et le filtre suffisent). */}
         <View className="flex-row items-center gap-2.5">
         <View className="flex-1 flex-row items-center gap-2 rounded-[18px] pl-4 pr-1.5" style={{ height: 48, backgroundColor: CREME_RECHERCHE }}>
@@ -647,6 +649,7 @@ export default function AutourDeMoiScreen() {
             <Text className="text-white text-[13.5px] font-black">Rechercher</Text>
           </Pressable>
         </View>
+        {!epure ? (
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/marketplace'))}
           accessibilityLabel="Fermer"
@@ -654,9 +657,11 @@ export default function AutourDeMoiScreen() {
           style={{ width: 44, height: 44, backgroundColor: 'rgba(20,24,33,0.78)' }}>
           <Ionicons name="close" size={20} color="#fff" />
         </Pressable>
+        ) : null}
         </View>
 
         {/* Touches : Toutes les boutiques · Carrousel · Rouvrir (à la fin de la rangée). « Les plus visités » et « En stock (LIVE) » sont retirées (demande du 15/11/2026). */}
+        {!epure ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 14 }}>
           <Pressable
             onPress={() => setSelection(null)}
@@ -704,8 +709,9 @@ export default function AutourDeMoiScreen() {
             <Text className="text-[12.5px] font-black" style={{ color: nbFermees > 0 ? '#1A1A1A' : '#fff' }}>{nbFermees > 0 ? `Rouvrir (${nbFermees})` : 'Rouvrir'}</Text>
           </Pressable>
         </ScrollView>
+        ) : null}
 
-        {etat === 'refusee' || etat === 'erreur' ? (
+        {!epure && (etat === 'refusee' || etat === 'erreur') ? (
           <Pressable onPress={() => activer()} className="self-start rounded-full px-3.5 py-2" style={{ backgroundColor: '#fff' }}>
             <Text className="text-[12px] font-bold text-[#1A1A1A]">📍 Activer ma position pour voir les boutiques proches</Text>
           </Pressable>
@@ -713,7 +719,7 @@ export default function AutourDeMoiScreen() {
       </View>
 
       {/* Commandes de carte */}
-      <View style={{ position: 'absolute', right: 14, top: mise.haut, gap: mise.ecart, display: guidage ? 'none' : 'flex' }}>
+      <View style={{ position: 'absolute', right: 14, top: mise.haut, gap: mise.ecart, display: guidage || epure ? 'none' : 'flex' }}>
         {[
           { icone: 'locate' as const, nom: 'Recentrer', action: () => position && carte?.centrer(position.latitude, position.longitude, 15), couleur: BLEU },
           { icone: (sombre ? 'moon' : 'sunny') as 'moon' | 'sunny', nom: sombre ? 'Carte claire' : 'Carte sombre', action: () => { setSatellite(false); setSombre((v) => !v); }, couleur: '#FBBF24' },
@@ -731,6 +737,19 @@ export default function AutourDeMoiScreen() {
           </Pressable>
         ))}
       </View>
+
+      {/* Carte épurée : ce bouton reste TOUJOURS affiché (hors guidage), à gauche et à la même place ; il masque ou rétablit tous les autres boutons. */}
+      {!guidage ? (
+        <Pressable
+          onPress={() => setEpure((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel={epure ? 'Afficher les boutons' : 'Masquer les boutons'}
+          accessibilityState={{ selected: epure }}
+          className="items-center justify-center rounded-full"
+          style={{ position: 'absolute', left: 14, top: mise.haut, width: mise.taille, height: mise.taille, backgroundColor: 'rgba(20,24,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}>
+          <Ionicons name={epure ? 'eye' : 'eye-off'} size={20} color={epure ? '#34D399' : '#fff'} />
+        </Pressable>
+      ) : null}
 
       {/* Guidage « Démarrer » : même interface que Google Maps (bandeau de direction, vitesse, Recentrer, durée et heure d'arrivée) */}
       {guidage ? (
@@ -754,7 +773,12 @@ export default function AutourDeMoiScreen() {
       ) : null}
 
       {/* Bas : onglets Boutiques / Articles, puis le carrousel */}
-      <View onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10, display: guidage ? 'none' : 'flex' }}>
+      <View
+        onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)}
+        pointerEvents={epure ? 'none' : 'auto'}
+        accessibilityElementsHidden={epure}
+        importantForAccessibility={epure ? 'no-hide-descendants' : 'auto'}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10, display: guidage ? 'none' : 'flex', opacity: epure ? 0 : 1 }}>
         {/* Trajet « M'y rendre » : distance et durée réelles (ligne droite signalée comme approximative) */}
         {trajet ? (
           <View className="self-center flex-row items-center gap-2 rounded-full bg-white" style={{ paddingLeft: 14, paddingRight: 6, paddingVertical: 6 }}>
