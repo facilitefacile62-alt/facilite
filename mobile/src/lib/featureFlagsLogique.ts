@@ -51,6 +51,16 @@ export const PAR_DEFAUT: Record<string, Interrupteur> = {
 
 export type Role = 'admin' | 'recruiter' | 'user' | 'visitor';
 
+/**
+ * Rôle retenu pour les interrupteurs. `voirCommePublic` (Expo Go seulement, voir featureFlags.ts) traite un compte administrateur comme un utilisateur
+ * ordinaire : l'application montre alors exactement ce que voit le public, donc les mêmes éléments en pause que sur Android. Faux dans tout build.
+ */
+export function roleEffectif(compte: { connecte: boolean; admin: boolean; recruteur: boolean }, voirCommePublic: boolean): Role {
+  if (!compte.connecte) return 'visitor';
+  if (compte.admin && !voirCommePublic) return 'admin';
+  return compte.recruteur ? 'recruiter' : 'user';
+}
+
 /** Vrai si la fonctionnalité est ouverte pour ce rôle (l'administrateur a toujours accès à tout). */
 export function fonctionnaliteAutorisee(id: string, role: Role, instantane: Record<string, Interrupteur>): boolean {
   if (role === 'admin') return true;

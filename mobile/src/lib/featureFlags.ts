@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 
 import { useAuth } from '@/context/AuthContext';
-import { PAR_DEFAUT, fonctionnaliteAutorisee as autorisee, tousAutorises, type Interrupteur, type Role, type Roles } from '@/lib/featureFlagsLogique';
+import { PAR_DEFAUT, fonctionnaliteAutorisee as autorisee, roleEffectif, tousAutorises, type Interrupteur, type Role, type Roles } from '@/lib/featureFlagsLogique';
 import { supabase } from '@/lib/supabase';
 
 /** Vrai si la fonctionnalité est ouverte pour ce rôle (l'administrateur a toujours accès à tout). Sans instantané fourni : l'état courant. */
@@ -69,9 +69,14 @@ function useInstantane(): Record<string, Interrupteur> {
   return instantane;
 }
 
+// Expo Go (développement) SEULEMENT : le compte administrateur est traité comme un utilisateur ordinaire, pour voir l'application comme la voit le public
+// (mêmes fonctions en pause que sur Android). Dans un build, __DEV__ est faux : rien ne change, l'administrateur voit toujours tout.
+// Pour tout revoir en administrateur dans Expo Go : EXPO_PUBLIC_VOIR_COMME_ADMIN=1 dans mobile/.env, puis relancer Metro.
+const VOIR_COMME_PUBLIC = __DEV__ && process.env.EXPO_PUBLIC_VOIR_COMME_ADMIN !== '1';
+
 function useRole(): Role {
   const { user, isAdmin, isRecruiter } = useAuth();
-  return !user ? 'visitor' : isAdmin ? 'admin' : isRecruiter ? 'recruiter' : 'user';
+  return roleEffectif({ connecte: !!user, admin: isAdmin, recruteur: isRecruiter }, VOIR_COMME_PUBLIC);
 }
 
 /** Hook : l'interrupteur `id` est-il ouvert pour l'utilisateur courant ? Suit les changements en direct. */
