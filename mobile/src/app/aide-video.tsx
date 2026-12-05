@@ -105,7 +105,7 @@ export default function AideVideoScreen() {
                   <View className="items-center justify-center" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: '#DCFCE7' }}>
                     <Ionicons name="videocam" size={20} color="#166534" />
                   </View>
-                  <Text className="text-[14px] font-extrabold text-center text-[#1A1A1A]">La vidéo d&apos;aide arrive bientôt</Text>
+                  <Text className="text-[14px] font-extrabold text-center text-[#1A1A1A]">Pas encore de vidéo d&apos;aide pour cet outil</Text>
                   {AIDE_VIDEO.whatsappVisible ? (
                     <Text className="text-[12px] text-center" style={{ color: 'rgba(0,0,0,0.5)' }}>
                       En attendant, notre équipe vous accompagne sur WhatsApp.

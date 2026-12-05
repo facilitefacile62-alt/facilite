@@ -96,9 +96,6 @@ export default function MessagesMarketplaceScreen() {
               hitSlop={8}>
               <Ionicons name="create-outline" size={22} color="#1A1A1A" />
             </Pressable>
-            <Pressable onPress={() => Alert.alert('Options', 'Bientôt disponible.')} accessibilityLabel="Options" hitSlop={8}>
-              <Ionicons name="ellipsis-vertical" size={20} color="#1A1A1A" />
-            </Pressable>
           </View>
         </View>
 

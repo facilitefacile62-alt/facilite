@@ -20,9 +20,8 @@ import { chargerMesBoutiques, definirVisibiliteBoutique, type MaBoutique } from 
 // Vendeur : sections BOUTIQUE / COMPTE / CONFIDENTIALITÉ / SÉCURITÉ, avec les
 // interrupteurs de la maquette. Seul « Rendre ma boutique visible » a une
 // fonction réelle derrière (definir_visibilite_boutique) ; les autres réglages
-// n'ont aucune colonne en base et sont signalés « Bientôt disponible » au lieu
-// de simuler un réglage qui ne ferait rien.
-const BIENTOT = (titre: string) => Alert.alert(titre, 'Cet écran arrive dans une prochaine mise à jour.');
+// n'ont aucune colonne en base : ils sont retirés plutôt que de simuler un
+// réglage qui ne ferait rien ou d'annoncer qu'il arrive.
 
 function Groupe({ titre, enfants }: { titre?: string; enfants: React.ReactNode }) {
   return (
@@ -156,23 +155,11 @@ export function ReglagesMarketplace({ integre = false }: { integre?: boolean }) 
             {estVendeur ? (
               <>
                 <Groupe
-                  titre="Boutique"
-                  enfants={
-                    <>
-                      <LigneMenu emoji="🚀" titre="Faire profit & Boost" onPress={() => BIENTOT('Faire profit & Boost')} />
-                      <LigneMenu emoji="👥" titre="Abonnés" onPress={() => BIENTOT('Abonnés')} />
-                      <LigneMenu emoji="⭐" titre="Avis clients" derniere onPress={() => BIENTOT('Avis clients')} />
-                    </>
-                  }
-                />
-
-                <Groupe
                   titre="Compte"
                   enfants={
                     <>
                       <LigneMenu emoji="👤" titre="Informations personnelles" onPress={() => router.push('/marketplace/infos-perso' as Href)} />
                       <LigneMenu emoji="🪪" titre="Coordonnées" onPress={() => router.push('/marketplace/coordonnees' as Href)} />
-                      <LigneMenu emoji="🚚" titre="Contact & Livraison" onPress={() => BIENTOT('Contact & Livraison')} />
                       <LigneMenu emoji="❔" titre="Foire aux questions" onPress={() => router.push('/web/faq')} />
                       <LigneMenu emoji="🌐" titre="Langue" sous={libelleLangue(langue)} derniere onPress={() => router.push('/marketplace/langue' as Href)} />
                     </>
@@ -191,9 +178,6 @@ export function ReglagesMarketplace({ integre = false }: { integre?: boolean }) 
                         occupe={visibiliteEnCours}
                         onChange={basculerVisibilite}
                       />
-                      <LigneBascule emoji="💬" titre="Désactiver le chat" valeur={false} onChange={() => {}} bientot />
-                      <LigneBascule emoji="🗨️" titre="Désactiver les commentaires" valeur={false} onChange={() => {}} bientot />
-                      <LigneMenu emoji="🔔" titre="Gérer les notifications" derniere onPress={() => BIENTOT('Gérer les notifications')} />
                     </>
                   }
                 />

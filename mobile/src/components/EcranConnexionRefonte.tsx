@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Keyboard, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Keyboard, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoCle } from '@/components/EcranConnexion';
@@ -49,10 +49,6 @@ function LiensBas() {
   const style = { fontSize: 10.5, color: 'rgba(0,0,0,0.5)', textDecorationLine: 'underline' as const };
   return (
     <View className="flex-row justify-center items-center gap-2">
-      <Pressable onPress={() => Alert.alert('Mentions légales', 'Cette page arrive bientôt.')}>
-        <Text style={style}>Mentions légales</Text>
-      </Pressable>
-      <Text style={{ fontSize: 10.5, color: 'rgba(0,0,0,0.4)' }}>·</Text>
       <Pressable onPress={() => ouvrir('/conditions')}>
         <Text style={style}>CGU</Text>
       </Pressable>

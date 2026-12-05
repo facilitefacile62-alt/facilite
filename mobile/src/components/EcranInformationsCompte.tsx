@@ -132,7 +132,7 @@ export default function EcranInformationsCompte() {
               <CarteMenu
                 icone="call-outline"
                 titre="Téléphone"
-                sous={etat.telephoneActif ? etat.telephone || 'Non renseigné' : `${etat.telephone || 'Non renseigné'} · changement bientôt`}
+                sous={etat.telephone || 'Non renseigné'}
                 onPress={etat.telephoneActif ? () => ouvrir('telephone') : () => {}}
                 sansFleche={!etat.telephoneActif}
               />

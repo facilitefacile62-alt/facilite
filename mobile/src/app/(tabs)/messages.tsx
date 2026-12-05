@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import EcrireEmailPage from '@/components/EcrireEmailPage';
 import FaciliteHeader from '@/components/FaciliteHeader';
-import { IconPoints, IconRecherche } from '@/components/facilite-icons';
+import { IconRecherche } from '@/components/facilite-icons';
 import { useAuth } from '@/context/AuthContext';
 import { resolveSupportConversation } from '@/lib/messages';
 import { useConversationsReelles, type ConversationReelle } from '@/lib/useConversationsReelles';
@@ -26,9 +26,7 @@ type FiltrePuce = 'toutes' | 'non_lues' | 'offres' | 'support' | 'stages';
 const PUCES: { id: FiltrePuce; label: string; cablee: boolean }[] = [
   { id: 'toutes', label: 'Toutes', cablee: true },
   { id: 'non_lues', label: 'Non lues', cablee: true },
-  { id: 'offres', label: 'Offres', cablee: false },
-  { id: 'support', label: 'Support', cablee: false },
-  { id: 'stages', label: 'Stages', cablee: false },
+  // « Offres », « Support » et « Stages » ne filtraient rien : retirés plutôt que d'annoncer qu'ils arrivent.
 ];
 
 export default function MessagesScreen() {
@@ -114,9 +112,6 @@ export default function MessagesScreen() {
               <Ionicons name="create-outline" size={17} color="#001D35" />
               <Text className="text-[15px] font-black" style={{ color: '#001D35' }}>{t('Écrire')}</Text>
             </Pressable>
-            <Pressable onPress={() => Alert.alert('Options', 'Bientôt disponible.')} hitSlop={10}>
-              <IconPoints />
-            </Pressable>
           </View>
         </View>
 
@@ -137,11 +132,7 @@ export default function MessagesScreen() {
           {PUCES.map((puce) => (
             <Pressable
               key={puce.id}
-              onPress={() =>
-                puce.cablee
-                  ? setPuceActive(puce.id)
-                  : Alert.alert(puce.label, 'Ce filtre arrive dans une prochaine mise à jour.')
-              }
+              onPress={() => setPuceActive(puce.id)}
               className={`px-4 py-2 rounded-full ${
                 puceActive === puce.id ? 'bg-[#1A1A1A]' : 'bg-white border border-black/10'
               }`}>

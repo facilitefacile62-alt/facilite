@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Keyboard, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Keyboard, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CleLogo from '@/components/CleLogo';
@@ -60,11 +60,7 @@ export function LiensLegaux() {
   const ouvrir = (chemin: string) => Linking.openURL(`${SITE_URL}${chemin}`).catch(() => {});
   return (
     <View className="flex-row justify-center items-center gap-2">
-      {/* Le site n'a pas encore de page « Mentions légales » : on le dit au lieu d'ouvrir une page inexistante. */}
-      <Pressable onPress={() => Alert.alert('Mentions légales', 'Cette page arrive bientôt.')}>
-        <Text className="text-[13px] underline" style={{ color: 'rgba(0,0,0,0.5)' }}>Mentions légales</Text>
-      </Pressable>
-      <Text className="text-[13px]" style={{ color: 'rgba(0,0,0,0.4)' }}>·</Text>
+      {/* Pas de lien « Mentions légales » tant que le site n'a pas cette page : un lien qui ne mène nulle part est refusé par l'App Store. */}
       <Pressable onPress={() => ouvrir('/conditions')}>
         <Text className="text-[13px] underline" style={{ color: 'rgba(0,0,0,0.5)' }}>CGU</Text>
       </Pressable>
