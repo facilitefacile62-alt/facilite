@@ -11,6 +11,7 @@ export const MESSAGES_GOOGLE_CONNUS = ['Connexion annulée.', 'Réponse Google i
 
 export const MESSAGE_APPLE_ECHEC = 'La connexion avec Apple a échoué. Réessayez.';
 export const MESSAGE_APPLE_ANNULEE = 'Connexion avec Apple annulée.';
+export const MESSAGE_APPLE_DEJA_UTILISE = 'Ce compte Apple est déjà relié à un autre compte Facilité.';
 /** Messages français déjà écrits par l'application (apple.ts) : les seuls qu'on affiche tels quels pour Apple. */
 export const MESSAGES_APPLE_CONNUS = ['Réponse Apple incomplète.'];
 
@@ -33,5 +34,7 @@ export function messageErreurGoogle(erreur: unknown): string {
 /** Message à afficher quand « Continuer avec Apple » échoue : un de nos messages français connus, sinon un message générique. */
 export function messageErreurApple(erreur: unknown): string {
   const texte = erreur instanceof Error ? erreur.message : '';
+  const code = (erreur as { code?: string } | null | undefined)?.code;
+  if (code === 'identity_already_exists' || /identity.*already|already.*linked/i.test(texte)) return MESSAGE_APPLE_DEJA_UTILISE;
   return MESSAGES_APPLE_CONNUS.includes(texte) ? texte : MESSAGE_APPLE_ECHEC;
 }

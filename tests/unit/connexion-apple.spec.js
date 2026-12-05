@@ -17,6 +17,13 @@ test.describe("messages d'erreur Apple : français, neutres", () => {
     expect(messageErreurApple("boom")).toBe(MESSAGE_APPLE_ECHEC);
     expect(messageErreurApple(undefined)).toBe(MESSAGE_APPLE_ECHEC);
   });
+  test("Apple déjà relié à un autre compte Facilité : message dédié, en français", async () => {
+    const { messageErreurApple, MESSAGE_APPLE_DEJA_UTILISE } = await messages();
+    const e = Object.assign(new Error("Identity is already linked to another user"), { code: "identity_already_exists" });
+    expect(messageErreurApple(e)).toBe(MESSAGE_APPLE_DEJA_UTILISE);
+    expect(MESSAGE_APPLE_DEJA_UTILISE).toBe("Ce compte Apple est déjà relié à un autre compte Facilité.");
+    expect(messageErreurApple(new Error("Identity is already linked"))).toBe(MESSAGE_APPLE_DEJA_UTILISE);
+  });
   test("fermer la fenêtre d'Apple affiche un message clair, en français, dans les trois écrans", async () => {
     const { MESSAGE_APPLE_ANNULEE } = await messages();
     expect(MESSAGE_APPLE_ANNULEE).toBe("Connexion avec Apple annulée.");
@@ -67,7 +74,7 @@ test.describe("la connexion elle-même", () => {
     expect(a).toContain("Crypto.randomUUID()");
     expect(a).toContain("CryptoDigestAlgorithm.SHA256");
     expect(a).toContain("nonce: nonceHache");
-    expect(a).toContain("signInWithIdToken({ provider: 'apple', token: identifiant.identityToken, nonce: nonceBrut })");
+    expect(a).toContain("signInWithIdToken({ provider: 'apple', token: identifiant.jeton, nonce: identifiant.nonce })");
   });
   test("fermer la fenêtre d'Apple n'est pas une erreur ; un jeton absent en est une, en français", () => {
     const a = lire("mobile/src/lib/apple.ts");
@@ -78,6 +85,39 @@ test.describe("la connexion elle-même", () => {
   test("le nom donné par Apple à la première connexion ne bloque jamais la connexion", () => {
     const a = lire("mobile/src/lib/apple.ts");
     expect(a).toMatch(/try \{[\s\S]*updateUser[\s\S]*\} catch \{/);
+  });
+});
+
+test.describe("rattacher Apple à un compte déjà ouvert (téléphone seul)", () => {
+  test("lierCompteApple rattache l'identité au compte actuel avec le jeton et le nonce, sans créer de second compte", () => {
+    const a = lire("mobile/src/lib/apple.ts");
+    expect(a).toContain("export async function lierCompteApple(): Promise<boolean>");
+    expect(a).toContain("linkIdentity({ provider: 'apple', token: identifiant.jeton, nonce: identifiant.nonce })");
+    expect(a).not.toMatch(/lierCompteApple[sS]*signInWithIdToken/);
+  });
+  test("le nom donné par Apple n'écrase jamais un nom déjà saisi", () => {
+    const a = lire("mobile/src/lib/apple.ts");
+    expect(a).toContain("if (typeof nomExistant === 'string' && nomExistant.trim()) return;");
+    expect(a).toContain("memoriserNomApple(identifiant, data?.user?.user_metadata?.full_name)");
+  });
+  test("l'écran « Confirmez votre compte pour postuler » propose Apple sous Google, avant « ou », à la même taille", () => {
+    const c = lire("mobile/src/app/confirmer-compte.tsx");
+    const google = c.indexOf("Continuer avec Google</Text>");
+    const apple = c.indexOf("<BoutonApple");
+    const ou = c.indexOf(">ou</Text>");
+    expect(google).toBeGreaterThan(0);
+    expect(apple).toBeGreaterThan(google);
+    expect(ou).toBeGreaterThan(apple);
+    expect(c).toContain("hauteur={56} rayon={18}");
+    expect(c).toContain("lierCompteApple");
+    expect(c).not.toContain("seConnecterAvecApple");
+  });
+  test("fermer la fenêtre d'Apple y affiche un message clair ; le succès dit « Compte Apple confirmé »", () => {
+    const c = lire("mobile/src/app/confirmer-compte.tsx");
+    expect(c).toContain("if (!(await lierCompteApple()))");
+    expect(c).toContain("setErreurApple(MESSAGE_APPLE_ANNULEE);");
+    expect(c).toContain("setErreurApple(messageErreurApple(e));");
+    expect(c).toContain("'Compte Apple confirmé'");
   });
 });
 

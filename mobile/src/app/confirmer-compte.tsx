@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BoutonApple } from '@/components/ChampsAuth';
 import { IconGoogle } from '@/components/facilite-icons';
 import { useAuth } from '@/context/AuthContext';
+import { lierCompteApple } from '@/lib/apple';
 import {
   BLOCAGE_ESSAIS_S,
   DELAI_RENVOI_S,
@@ -17,6 +19,7 @@ import {
   verifierCodeConfirmation,
   type ErreurConfirmation,
 } from '@/lib/confirmationCompte';
+import { MESSAGE_APPLE_ANNULEE, messageErreurApple } from '@/lib/connexionApplicationLogique';
 import { marquerEtapeEmailVue } from '@/lib/preferencesConnexion';
 
 // « Confirmer mon compte » : étape imposée avant de postuler pour les personnes inscrites avec leur seul
@@ -29,7 +32,7 @@ const GRIS = '#374151';
 const ROUGE = '#DC2626';
 
 type Etape = 'choix' | 'code' | 'succes';
-type Charge = 'envoi' | 'verif' | 'google' | null;
+type Charge = 'envoi' | 'verif' | 'google' | 'apple' | null;
 type ErreurCode = 'incorrect' | 'expire' | 'essais' | null;
 
 function initiales(nom: string): string {
@@ -52,6 +55,8 @@ export default function ConfirmerCompteScreen() {
   const [essais, setEssais] = useState(0);
   const [charge, setCharge] = useState<Charge>(null);
   const [erreurGoogle, setErreurGoogle] = useState(false);
+  const [erreurApple, setErreurApple] = useState('');
+  const [confirmePar, setConfirmePar] = useState<'google' | 'apple'>('google');
   const [bandeau, setBandeau] = useState<{ message: string; reessayer?: () => void } | null>(null);
   const [restant, setRestant] = useState(0);
   const champCode = useRef<TextInput>(null);
@@ -163,14 +168,38 @@ export default function ConfirmerCompteScreen() {
   const google = async () => {
     setBandeau(null);
     setErreurGoogle(false);
+    setErreurApple('');
     setCharge('google');
     try {
       await lierCompteGoogle();
       await refreshProfile();
+      setConfirmePar('google');
       setEtape('succes');
     } catch (e) {
       if (e instanceof Error && /network|réseau|reseau|internet|connexion/i.test(e.message)) setBandeau({ message: 'Pas de connexion internet', reessayer: google });
       else setErreurGoogle(true);
+    } finally {
+      setCharge(null);
+    }
+  };
+
+  // Rattache Apple au compte actuel (jamais un second compte) ; fermer la fenêtre d'Apple affiche un message, pas une erreur technique.
+  const apple = async () => {
+    setBandeau(null);
+    setErreurGoogle(false);
+    setErreurApple('');
+    setCharge('apple');
+    try {
+      if (!(await lierCompteApple())) {
+        setErreurApple(MESSAGE_APPLE_ANNULEE);
+        return;
+      }
+      await refreshProfile();
+      setConfirmePar('apple');
+      setEtape('succes');
+    } catch (e) {
+      if (e instanceof Error && /network|réseau|reseau|internet|connexion/i.test(e.message)) setBandeau({ message: 'Pas de connexion internet', reessayer: apple });
+      else setErreurApple(messageErreurApple(e));
     } finally {
       setCharge(null);
     }
@@ -207,7 +236,7 @@ export default function ConfirmerCompteScreen() {
                     <Ionicons name="checkmark" size={46} color="#fff" />
                   </View>
                 </View>
-                <Text className="text-[26px] font-black text-center mt-8" style={{ color: VERT_FONCE }}>Compte Google confirmé</Text>
+                <Text className="text-[26px] font-black text-center mt-8" style={{ color: VERT_FONCE }}>{confirmePar === 'apple' ? 'Compte Apple confirmé' : 'Compte Google confirmé'}</Text>
                 <Text className="text-[15.5px] text-center mt-3" style={{ color: GRIS }}>Vous pouvez maintenant postuler sur Facilité.</Text>
               </View>
               <Pressable onPress={terminer} accessibilityRole="button" className="items-center justify-center rounded-[18px] mb-4" style={{ height: 58, backgroundColor: VERT }}>
@@ -256,6 +285,15 @@ export default function ConfirmerCompteScreen() {
                     </View>
                   ) : null}
 
+                  {erreurApple ? (
+                    <View className="flex-row items-center gap-3 rounded-[18px] mt-6 p-4" style={{ backgroundColor: '#FEF2F2', borderWidth: 2, borderColor: '#FECACA' }}>
+                      <View className="items-center justify-center rounded-full" style={{ width: 26, height: 26, backgroundColor: ROUGE }}>
+                        <Text className="text-white text-[15px] font-black">!</Text>
+                      </View>
+                      <Text className="flex-1 min-w-0 text-[15px] font-black" style={{ color: '#991B1B' }}>{erreurApple}</Text>
+                    </View>
+                  ) : null}
+
                   <Pressable
                     onPress={google}
                     disabled={charge !== null}
@@ -273,6 +311,8 @@ export default function ConfirmerCompteScreen() {
                       </>
                     )}
                   </Pressable>
+
+                  <BoutonApple onPress={apple} chargement={charge !== null} hauteur={56} rayon={18} espaceHaut={12} />
 
                   <View className="flex-row items-center gap-3 mt-5">
                     <View className="flex-1" style={{ height: 1, backgroundColor: '#D4D1C9' }} />
