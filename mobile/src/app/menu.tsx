@@ -19,7 +19,7 @@ import { useMiseAJour } from '@/lib/miseAJour';
 // page ; en dessous, le bloc « Vos espaces » (comptes, Profil, Boutique), DÉPLIÉ à l'ouverture et replié seulement quand on
 // fait défiler vers le bas ; puis la grille de tuiles, toutes de la même taille. Mode Locaux : « Espace vendeur » (si le
 // compte a une boutique) puis les raccourcis Locaux, aucun élément Facilité. Une seule « Déconnexion », à côté de
-// « Paramètres de langue ». Ne figurent PAS dans ce menu : Messages, Offres d'emploi, Aide et assistance (ils sont dans les
+// « Langue ». Ne figurent PAS dans ce menu : Messages, Offres d'emploi, Aide et assistance (ils sont dans les
 // barres et ailleurs). La recherche (02) filtre les tuiles pendant la saisie.
 const FOND = '#F2F0EA';
 const VERT = '#10B981';
@@ -379,10 +379,10 @@ export default function MenuScreen() {
         </Animated.View>
       </View>
 
-      {/* « Paramètres de langue » et l'UNIQUE « Déconnexion » : FIXES, juste au-dessus de la barre de navigation */}
+      {/* « Langue » et l'UNIQUE « Déconnexion » : FIXES, juste au-dessus de la barre de navigation */}
       <View className="flex-row px-4 pt-2 pb-2" style={{ gap: 12, backgroundColor: '#F2F0EA' }}>
         <Pressable onPress={() => router.push((chemin.startsWith('/marketplace') ? '/marketplace/langue' : '/mon-profil/langue') as Href)} className="flex-1 bg-white flex-row items-center justify-center gap-2" style={{ borderRadius: 16, paddingVertical: 15 }}>
-          <Text className="text-[14px] font-black text-[#1A1A1A]">{t('⚙ Paramètres de langue')}</Text>
+          <Text className="text-[14px] font-black text-[#1A1A1A]">{t('⚙ Langue')}</Text>
         </Pressable>
         <Pressable onPress={confirmerDeconnexion} className="flex-1 bg-white flex-row items-center justify-center gap-2" style={{ borderRadius: 16, paddingVertical: 15 }}>
           <Ionicons name="log-out-outline" size={17} color="#DC2626" />
