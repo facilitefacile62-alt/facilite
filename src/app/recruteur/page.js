@@ -3125,6 +3125,11 @@ export default function RecruteurDashboardPage() {
               répertoire CVthèque) nécessite une accréditation d&apos;entreprise vérifiée. Cette démarche ne prend
               que quelques minutes.
             </p>
+            <p className="-mt-5 mb-8 text-xs font-bold">
+              <Link href="/devenir-recruteur" className="text-emerald-700 underline underline-offset-2 hover:text-emerald-800">
+                Voir les étapes et ce que comprend l&apos;espace recruteur
+              </Link>
+            </p>
 
             {pendingBadgeRequest?.status === "pending" ? (
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 flex items-start gap-3 text-left">

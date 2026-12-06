@@ -137,6 +137,9 @@ const PUBLIC_BROWSABLE_ROUTES = [
   // « Autour de moi » de Facilité : où recrutent les entreprises. Les offres
   // approuvées sont déjà publiques (/offres) ; cette carte ne montre rien de plus.
   "/autour",
+  // Présentation de l'espace recruteur (étapes, ce qui est inclus, questions) : lisible sans compte, c'est la page vers laquelle on envoie une
+  // entreprise qui hésite à s'inscrire. Sans cette entrée, refus par défaut : un visiteur anonyme serait renvoyé vers /login.
+  "/devenir-recruteur",
 ];
 
 // Comparaison par segment de chemin plutôt que préfixe brut
