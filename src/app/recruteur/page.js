@@ -9,10 +9,10 @@ import { messagePublication } from "@/lib/messagePublication";
 import { televerserImagePubliee } from "@/lib/imagePubliee";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase, handleGlobalSignOut, getSignedCvUrl } from "@/lib/supabase";
+import { supabase, getSignedCvUrl } from "@/lib/supabase";
 import { sendMessage } from "@/lib/messages";
 import RoleBadge from "@/components/RoleBadge";
-import UnreadBadge from "@/components/UnreadBadge";
+import RecruteurSidebar from "@/components/RecruteurSidebar";
 import VideoInterviewModal from "@/components/VideoInterviewModal";
 import SocialShareButtons from "@/components/SocialShareButtons";
 import OfferImageWatermark from "@/components/OfferImageWatermark";
@@ -1360,7 +1360,19 @@ export default function RecruteurDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF6F1] font-sans flex flex-col justify-between">
+    <div className="min-h-screen bg-[#FAF6F1] font-sans flex">
+      {/* Barre latérale (modèle de celle de l'administration) : logo, onglets, publier, messagerie, compte et déconnexion. */}
+      <RecruteurSidebar
+        email={userSession?.user?.email}
+        verifie={!!recruiterVerified}
+        ongletActif={activeTab}
+        onChoisirOnglet={setActiveTab}
+        nbCandidatures={myApplications.length}
+        nbMessagesNonLus={unreadMessagesCount}
+        onPublier={handleOpenPublishOffer}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col justify-between">
       {/* Toast */}
       <div
         className={`fixed top-20 right-4 z-[700] bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-2xl transition-all duration-300 transform ${
@@ -1370,48 +1382,9 @@ export default function RecruteurDashboardPage() {
         <span className="text-sm font-semibold">{toast}</span>
       </div>
 
-      {/* Header Nav */}
-      <header className="bg-white border-b border-gray-200 fixed top-0 left-0 right-0 z-50 h-16 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <Link href="/" className="flex items-center space-x-2">
-              <img src="/logo.jpeg" alt="Logo Facilité" className="w-9 h-9 rounded-full object-cover shadow-sm border border-gray-200" />
-              <span className="text-xl font-extrabold text-gray-900 tracking-tight">Facilité</span>
-            </Link>
-            <RoleBadge role="recruteur" />
-          </div>
-
-          <div className="flex items-center space-x-3">
-            {recruiterVerified && (
-              <button
-                type="button"
-                onClick={handleOpenPublishOffer}
-                className="text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-xl transition flex items-center space-x-1.5 cursor-pointer shadow-xs"
-              >
-                <i className="fa-solid fa-plus"></i>
-                <span>Publier une offre</span>
-              </button>
-            )}
-            <Link
-              href="/messagerie"
-              className="text-xs font-bold text-gray-700 hover:text-emerald-700 bg-gray-100 hover:bg-emerald-50 px-3.5 py-2 rounded-xl transition flex items-center space-x-1.5 relative"
-            >
-              <i className="fa-solid fa-comments"></i>
-              <span className="hidden sm:inline">Messagerie</span>
-              <UnreadBadge count={unreadMessagesCount} />
-            </Link>
-            <button
-              onClick={handleGlobalSignOut}
-              className="text-xs font-bold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-3.5 py-2 rounded-xl transition cursor-pointer"
-            >
-              Déconnexion
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-8 flex-1 w-full">
+      {/* Main Content — l'ancien bandeau du haut (logo, publier, messagerie, déconnexion) est passé dans la barre latérale ;
+          sur téléphone, le bouton rond du menu est posé en haut à gauche : d'où le retrait supplémentaire du contenu. */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 md:pt-8 pb-8 flex-1 w-full">
         {/* Banner */}
         <div className="bg-gradient-to-r from-emerald-800 to-teal-900 rounded-3xl p-6 sm:p-8 text-white mb-8 shadow-xl relative overflow-hidden">
           <div className="relative z-10 max-w-2xl">
@@ -1427,68 +1400,7 @@ export default function RecruteurDashboardPage() {
 
         {recruiterVerified ? (
           <>
-        {/* Onglets */}
-        <div className="flex bg-white p-1.5 rounded-2xl border border-gray-200 shadow-xs mb-8 max-w-2xl overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab("vue-ensemble")}
-            className={`flex-1 py-2.5 px-4 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 whitespace-nowrap ${
-              activeTab === "vue-ensemble" ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            <span>📊 Vue d&apos;ensemble</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("offres")}
-            className={`flex-1 py-2.5 px-4 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 whitespace-nowrap ${
-              activeTab === "offres" ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            <span>📢 Mes Offres</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("candidatures")}
-            className={`flex-1 py-2.5 px-4 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 whitespace-nowrap ${
-              activeTab === "candidatures" ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            <span>📥 Candidatures reçues</span>
-            {myApplications.length > 0 && (
-              <span className={`ml-1 px-1.5 rounded-full text-[10px] ${activeTab === "candidatures" ? "bg-white/20" : "bg-gray-100"}`}>
-                {myApplications.length}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("cvtheque")}
-            className={`flex-1 py-2.5 px-4 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 whitespace-nowrap ${
-              activeTab === "cvtheque" ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            <span>🔍 CVthèque</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("rag-matching")}
-            className={`flex-1 py-2.5 px-4 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 whitespace-nowrap ${
-              activeTab === "rag-matching" ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            <span>✨ Matching IA (RAG)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("profil")}
-            className={`flex-1 py-2.5 px-4 text-xs font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center space-x-1.5 whitespace-nowrap ${
-              activeTab === "profil" ? "bg-emerald-600 text-white shadow-sm" : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            <span>🏢 Profil Entreprise</span>
-          </button>
-        </div>
+        {/* Les onglets (Vue d'ensemble, Mes offres, Candidatures, CVthèque, Matching, Profil) sont dans la barre latérale : RecruteurSidebar. */}
 
         {activeTab === "vue-ensemble" && (
           <div className="space-y-8">
@@ -3428,6 +3340,7 @@ export default function RecruteurDashboardPage() {
         isOpen={!!activeInterviewId}
         onClose={() => setActiveInterviewId(null)}
       />
+      </div>
     </div>
   );
 }
