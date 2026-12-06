@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
+import { autorisationOauthPossible } from "@/lib/autorisationOauth";
 import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -20,6 +21,7 @@ function RegisterForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [erreurOauth, setErreurOauth] = useState(""); // erreur de Google/Apple, affichée sous les boutons du haut
   const [isLoading, setIsLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   // Onglet Email / Téléphone (masqué tant que PHONE_SIGNUP_ENABLED est
@@ -125,20 +127,32 @@ function RegisterForm() {
 
   const handleOAuthSignUp = async (provider) => {
     if (oauthLoading) return;
+    setErreurOauth("");
     setOauthLoading(true);
     try {
       const safeRedirect = redirectUrl.startsWith("/") ? redirectUrl : "/";
       // /auth/callback échange le code CÔTÉ SERVEUR puis envoie vers /bienvenue (choix Facilité / Facilité Business)
       // uniquement si le compte vient d'être créé ; un compte déjà existant va directement à sa destination.
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeRedirect)}`;
+      if (provider === "apple") {
+        // Apple : on prépare l'adresse SANS partir, on vérifie qu'elle répond (sinon le navigateur tomberait sur une page JSON brute), puis on y va.
+        const { data, error: erreurApple } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo, skipBrowserRedirect: true } });
+        if (erreurApple) throw erreurApple;
+        if (data?.url && (await autorisationOauthPossible(data.url)) === false) {
+          setErreurOauth("L'inscription avec Apple n'est pas encore disponible. Utilisez Google ou votre e-mail.");
+          setOauthLoading(false);
+          return;
+        }
+        if (data?.url) window.location.assign(data.url);
+        return;
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: provider,
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeRedirect)}`,
-        },
+        options: { redirectTo },
       });
       if (error) throw error;
     } catch (err) {
-      setErrorMessage(`Erreur lors de l'inscription via ${provider}`);
+      setErreurOauth(`Erreur lors de l'inscription via ${provider}`);
       setOauthLoading(false);
     }
   };
@@ -186,6 +200,60 @@ function RegisterForm() {
               </div>
             </div>
           )}
+
+          {/* Connexion rapide : Google et Apple en haut (comme sur la page de connexion), visibles sans défiler, quel que soit l'onglet. */}
+          <div className="space-y-3 mb-1">
+            {/* Bouton Google */}
+            <button
+              type="button"
+              onClick={() => handleOAuthSignUp("google")}
+              disabled={oauthLoading}
+              className="w-full py-3 px-4 bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-800 font-bold text-sm rounded-xl transition flex items-center justify-center space-x-2.5 shadow-xs cursor-pointer disabled:opacity-60"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24">
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.24v3.15C3.26 21.39 7.37 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.24C.45 8.15 0 9.99 0 12s.45 3.85 1.24 5.42l4.04-3.15z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.61 1.24 6.58l4.04 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                />
+              </svg>
+              <span>{oauthLoading ? "Redirection..." : "Continuer avec Google"}</span>
+            </button>
+            {/* Bouton Apple — même route /auth/callback que Google ; le fournisseur doit être activé dans Supabase. */}
+            <button
+              type="button"
+              onClick={() => handleOAuthSignUp("apple")}
+              disabled={oauthLoading}
+              className="w-full py-3 px-4 bg-black border border-black hover:bg-gray-900 text-white font-bold text-sm rounded-xl transition flex items-center justify-center space-x-2.5 shadow-xs cursor-pointer disabled:opacity-60"
+            >
+              <i className="fa-brands fa-apple text-base leading-none" aria-hidden="true"></i>
+              <span>{oauthLoading ? "Redirection..." : "Continuer avec Apple"}</span>
+            </button>
+  {erreurOauth && (
+    <p role="alert" className="text-xs font-semibold text-red-500 bg-red-50 p-2.5 rounded-lg border border-red-100">
+      ⚠️ {erreurOauth}
+    </p>
+  )}
+          </div>
+
+          {/* Séparateur OU */}
+          <div className="relative flex items-center justify-center my-5">
+            <div className="absolute inset-x-0 border-t border-gray-200"></div>
+            <span className="bg-white px-3 text-[11px] font-bold text-gray-600 uppercase tracking-wider relative z-10">
+              OU
+            </span>
+          </div>
 
           {/* Onglets E-mail / Téléphone — Téléphone masqué tant que Twilio
               est fermé (interrupteur feat_connexion_telephone) */}
@@ -363,42 +431,6 @@ function RegisterForm() {
                 ) : (
                   <span>Créer mon compte</span>
                 )}
-              </button>
-
-              {/* Séparateur OR */}
-              <div className="relative flex items-center justify-center my-6">
-                <div className="border-t border-gray-200 w-full"></div>
-                <span className="bg-white px-3 text-[11px] font-bold text-gray-600 uppercase tracking-wider relative z-10">
-                  OU
-                </span>
-              </div>
-
-              {/* Bouton Google */}
-              <button
-                type="button"
-                onClick={() => handleOAuthSignUp("google")}
-                disabled={oauthLoading}
-                className="w-full py-3 px-4 bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-800 font-bold text-sm rounded-xl transition flex items-center justify-center space-x-2.5 shadow-xs cursor-pointer disabled:opacity-60"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.24v3.15C3.26 21.39 7.37 24 12 24z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.24C.45 8.15 0 9.99 0 12s.45 3.85 1.24 5.42l4.04-3.15z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.61 1.24 6.58l4.04 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                  />
-                </svg>
-                <span>{oauthLoading ? "Redirection..." : "Continuer avec Google"}</span>
               </button>
 
               {/* Redirection Log in */}
