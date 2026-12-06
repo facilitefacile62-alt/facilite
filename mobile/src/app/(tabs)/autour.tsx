@@ -2,13 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import ImageVariante from '@/components/ImageVariante';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BLOC_CARTE } from '@/lib/dimensionsBlocCarte';
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
 
 import CarteLeaflet, { type CommandesCarte, type MarqueurCarte, type PopupBoutique } from '@/components/CarteLeaflet';
+import { CarrouselCartes, type CarrouselCartesHandle } from '@/components/CarrouselCartes';
 import { chargerOffresParVille, trouverVille, type GroupeVille, type ResultatAutour } from '@/lib/offresParVille';
 import { SPONTANEOUS_COMPANIES } from '@/lib/spontaneousData';
 import type { Position } from '@/lib/marketplace';
@@ -91,11 +92,9 @@ export default function AutourFaciliteScreen() {
   const [epure, setEpure] = useState(false);
   // Carrousel du bas : entreprises (une pastille par entreprise) ou offres (une carte par offre).
   const [onglet, setOnglet] = useState<'entreprises' | 'offres'>('entreprises');
-  // Flèches du carrousel du bas : défilement par à-coups, avec le décalage courant mémorisé.
-  const listeOffres = useRef<FlatList<any>>(null);
-  const listePastilles = useRef<FlatList<any>>(null);
-  const decalageOffres = useRef(0);
-  const decalagePastilles = useRef(0);
+  // Carrousel du bas « cartes distribuées » (06/12/2026) : on balaie la carte du dessus, elle passe en bas du paquet ; les flèches font la même chose d'un toucher.
+  const paquetOffres = useRef<CarrouselCartesHandle>(null);
+  const paquetPastilles = useRef<CarrouselCartesHandle>(null);
 
   useEffect(() => {
     activer();
@@ -486,9 +485,9 @@ export default function AutourFaciliteScreen() {
               key={f.cote}
               onPress={() => {
                 const offresActif = vue === 'offres' && onglet === 'offres';
-                const decalage = offresActif ? decalageOffres : decalagePastilles;
-                const cible = Math.max(0, decalage.current + f.sens * 240);
-                (offresActif ? listeOffres : listePastilles).current?.scrollToOffset({ offset: cible, animated: true });
+                const paquet = (offresActif ? paquetOffres : paquetPastilles).current;
+                if (f.sens === 1) paquet?.suivant();
+                else paquet?.precedent();
               }}
               accessibilityLabel={f.nom}
               hitSlop={BLOC_CARTE.fleche.zoneTactile}
@@ -502,16 +501,12 @@ export default function AutourFaciliteScreen() {
               {resultat === null ? 'Chargement…' : vue === 'offres' ? (recherche.trim() ? `Aucune offre pour « ${recherche.trim()} ».` : 'Aucune offre à afficher.') : 'Aucun dépôt à afficher.'}
             </Text>
           ) : vue === 'offres' && onglet === 'offres' ? (
-            <FlatList
-              ref={listeOffres}
-              onScroll={(e) => { decalageOffres.current = e.nativeEvent.contentOffset.x; }}
-              scrollEventThrottle={32}
-              horizontal
-              data={[...groupes.flatMap((g) => g.offres.map((o) => ({ ...o, ville: g.ville }))), ...sansVilleFiltrees.map((o) => ({ ...o, ville: 'Sénégal' }))]}
-              keyExtractor={(o) => o.id}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 12, gap: 12 }}
-              renderItem={({ item }) => (
+            <CarrouselCartes
+              ref={paquetOffres}
+              donnees={[...groupes.flatMap((g) => g.offres.map((o) => ({ ...o, ville: g.ville }))), ...sansVilleFiltrees.map((o) => ({ ...o, ville: 'Sénégal' }))]}
+              cle={(o) => o.id}
+              largeurCarte={BLOC_CARTE.offre.largeur}
+              rendu={(item) => (
                 <Pressable onPress={() => router.push(`/offre/${item.id}` as Href)} style={{ width: BLOC_CARTE.offre.largeur }}>
                   <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage, backgroundColor: '#E4DED2' }}>
                     {item.affiche && !item.affiche.startsWith('data:') ? (
@@ -526,16 +521,12 @@ export default function AutourFaciliteScreen() {
               )}
             />
           ) : (
-            <FlatList
-              ref={listePastilles}
-              onScroll={(e) => { decalagePastilles.current = e.nativeEvent.contentOffset.x; }}
-              scrollEventThrottle={32}
-              horizontal
-              data={vue === 'offres' ? entreprisesListe : [...LIEUX.map((e) => ({ cle: `lieu:${e.slug}`, ville: e.company, n: '🏬', couleur: VIOLET, texte: 'Emplacement exact' })), ...groupesSpontanes.map((g) => ({ cle: `sp:${g.ville}`, ville: g.ville, n: g.entreprises.length, couleur: VIOLET, texte: libelleSpontanees(g.entreprises.length) }))]}
-              keyExtractor={(g) => `${g.cle}|${g.ville}`}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 12, gap: 12 }}
-              renderItem={({ item }) => {
+            <CarrouselCartes
+              ref={paquetPastilles}
+              donnees={vue === 'offres' ? entreprisesListe : [...LIEUX.map((e) => ({ cle: `lieu:${e.slug}`, ville: e.company, n: '🏬', couleur: VIOLET, texte: 'Emplacement exact' })), ...groupesSpontanes.map((g) => ({ cle: `sp:${g.ville}`, ville: g.ville, n: g.entreprises.length, couleur: VIOLET, texte: libelleSpontanees(g.entreprises.length) }))]}
+              cle={(g) => `${g.cle}|${g.ville}`}
+              largeurCarte={BLOC_CARTE.pastille.largeur}
+              rendu={(item) => {
                 const actif = selection === item.cle;
                 return (
                   <Pressable onPress={() => choisirVille(item.cle)} className="items-center" style={{ width: BLOC_CARTE.pastille.largeur }}>
