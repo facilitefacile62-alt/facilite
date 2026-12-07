@@ -3,11 +3,13 @@ const fs = require("fs");
 const path = require("path");
 
 /**
- * Page publique « Devenir recruteur » — 06/12/2026, demande de l'utilisateur (modèles : Emploi Dakar, Job Senegal).
- * Ces tests relisent les sources ; l'affichage a été mesuré dans un navigateur (ordinateur 1280 px, téléphone 390 px, sans compte).
+ * Page publique « Devenir recruteur » — 06-07/12/2026. Formules fixées par l'utilisateur : Gratuit 0, Essentiel 15 000, Pro 35 000 (FCFA PAR MOIS).
+ * Ces tests relisent les sources ; l'affichage a été mesuré dans un navigateur (ordinateur 1280 px, téléphone 390 px).
  */
 const racine = path.join(__dirname, "../..");
 const lire = (p) => fs.readFileSync(path.join(racine, p), "utf8").replace(/\r\n/g, "\n");
+// texte visible seulement : les commentaires (qui expliquent pourquoi on n'écrit pas certaines choses) sont écartés
+const sansCommentaires = (t) => t.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
 
 test("/devenir-recruteur est visible sans compte : route publique dans le proxy, page serveur avec canonique", () => {
   const proxy = lire("src/proxy.js");
@@ -19,69 +21,117 @@ test("/devenir-recruteur est visible sans compte : route publique dans le proxy,
   expect(page).not.toContain('"use client"'); // wrapper serveur : les métadonnées restent côté serveur
 });
 
-test("les boutons suivent l'état du visiteur : sans compte → inscription puis retour /recruteur, connecté → /recruteur ; grands comptes → /contact", () => {
+test("les trois formules de l'utilisateur, en FCFA par mois : Gratuit 0, Essentiel 15 000, Pro 35 000 (Recommandée)", () => {
+  const f = lire("src/lib/formulesRecruteur.js");
+  const bloc = f.slice(f.indexOf("export const FORMULES_RECRUTEUR"), f.indexOf("/** Le badge"));
+  expect([...bloc.matchAll(/id: "([a-z]+)"/g)].map((m) => m[1])).toEqual(["gratuit", "essentiel", "pro"]);
+  expect([...bloc.matchAll(/prixFcfa: (\d+),/g)].map((m) => m[1])).toEqual(["0", "15000", "35000"]);
+  expect([...bloc.matchAll(/nom: "([^"]+)"/g)].map((m) => m[1])).toEqual(["Gratuit", "Essentiel", "Pro"]);
+  expect([...bloc.matchAll(/offres: "([^"]+)"/g)].map((m) => m[1])).toEqual(["1 offre active", "Jusqu’à 5 offres actives", "Offres illimitées"]);
+  expect([...bloc.matchAll(/recommandee: (true|false)/g)].map((m) => m[1])).toEqual(["false", "false", "true"]);
+  // le matching IA n'est que sur Essentiel et Pro ; candidatures et messagerie sont partout
+  const parFormule = bloc.split(/\n  \{\n/).slice(1);
+  expect(parFormule).toHaveLength(3);
+  for (const bloc1 of parFormule) {
+    expect(bloc1).toContain('"Réception des candidatures"');
+    expect(bloc1).toContain('"Messagerie avec les candidats"');
+  }
+  expect(parFormule[0]).not.toContain("Matching IA");
+  expect(parFormule[1]).toContain("Matching IA");
+  expect(parFormule[2]).toContain("Matching IA");
+  // l'affichage dit « par mois »
   const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
-  expect(c).toContain('const { user } = useAuth();');
+  expect(c).toContain("par mois");
+  expect(c).toContain("Recommandée");
+});
+
+test("rien n'est promis qui n'existe pas : aucune option « Bientôt », aucune CVthèque dans les formules, badge pour tous, pas de noms ni de présentation de concurrents", () => {
+  const f = lire("src/lib/formulesRecruteur.js");
+  const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
+  const texte = sansCommentaires(f) + sansCommentaires(c);
+  for (const interdit of ["Bientôt", "CVthèque", "Gold", "Premium", "Business", "Découverte", "line-through", "310 000", "5 fois", "TikTok", "Wave", "PayPal", "Visa", "Chèque", "Orange Money"])
+    expect(texte, interdit).not.toContain(interdit);
+  expect(f).not.toContain("LIGNES_FORMULES");
+  // le badge n'est pas une option payante
+  expect(f).toContain("Le badge « Recruteur vérifié » est pour tous");
+  expect(f).toContain("formule gratuite comprise");
+  expect(c).toContain("BADGE_VERIFIE.titre");
+  // ce qui est annoncé existe : candidatures + CV, messagerie, matching IA dans l'espace recruteur
+  const p = lire("src/app/recruteur/page.js");
+  expect(p).toContain("getSignedCvUrl(application.cv_url)");
+  expect(p).toContain('setActiveTab("rag-matching")');
+  expect(p).toContain("/api/recruteur/rag-matching");
+  expect(lire("src/components/RecruteurSidebar.jsx")).toContain('href="/messagerie"');
+});
+
+test("« Choisir cette formule » : sans compte → inscription puis retour, connecté → envoi de la demande (POST), état « Demande envoyée » ; la formule gratuite n'a rien à demander", () => {
+  const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
+  expect(c).toContain("const { user, session } = useAuth();");
+  expect(c).toContain('"/register?redirect=%2Fdevenir-recruteur%23formules"');
   expect(c).toContain('user ? "/recruteur" : "/register?redirect=%2Frecruteur"');
-  expect(c).toContain('href="/login?redirect=%2Frecruteur"');
-  expect(c).toContain('href="/contact"');
-  expect(c).toContain('href="#formules"');
+  expect(c).toContain("Choisir cette formule");
+  expect(c).toContain('fetch("/api/recruteur/formule"');
+  expect(c).toContain('method: "POST"');
+  expect(c).toContain("Demande envoyée");
+  expect(c).toContain("FORMULES_DEMANDABLES.includes(");
   expect(c).toContain('id="formules"');
+  expect(c).toContain('href="#formules"');
   // l'aperçu de l'espace reprend la vraie liste des rubriques, pas une copie qui dériverait
   expect(c).toContain('import { ONGLETS_RECRUTEUR } from "@/components/RecruteurSidebar";');
   expect(c).toContain("ONGLETS_RECRUTEUR.map(");
+  expect(lire("src/lib/formulesRecruteur.js")).toContain('export const FORMULES_DEMANDABLES = ["essentiel", "pro"];');
+});
+
+test("route /api/recruteur/formule : connecté obligatoire, formule contrôlée, tout filtré sur user.id, aucune formule ne peut s'attribuer, e-mail à l'administrateur sans jamais bloquer", () => {
+  const r = lire("src/app/api/recruteur/formule/route.js");
+  expect(r).toContain("requireUser(req");
+  expect(r).toContain("checkRateLimit(user.id)");
+  expect(r).toContain("FORMULES_DEMANDABLES.includes(plan)");
+  expect(r).toContain('.eq("user_id", user.id)');
+  expect(r).toContain('admin.rpc("creer_demande_formule_recruteur", { p_user_id: user.id, p_plan: plan })');
+  // l'utilisateur ne peut écrire QUE une demande : jamais dans recruiter_plans
+  expect(r).not.toMatch(/from\("recruiter_plans"\)\s*\.(insert|update|upsert|delete)/);
+  expect(r).toContain("envoyerEmailDemandeFormule(");
+  const e = lire("src/lib/demandeFormuleEmail.js");
+  expect(e).toContain("echapper(nom)"); // le nom saisi par l'utilisateur est échappé dans l'e-mail
+  expect(e).toContain("return { delivered: false");
+  expect(e).not.toMatch(/throw /);
+});
+
+test("écran d'administration : demandes à activer/refuser, activer ou désactiver une formule, réservé aux administrateurs", () => {
+  const api = lire("src/app/api/admin/formules-recruteurs/route.js");
+  expect(api).toContain("isCallerAdmin(admin, user.id)");
+  expect(api).toContain('admin.rpc("traiter_demande_formule_recruteur"');
+  expect(api).toContain('admin.rpc("changer_formule_recruteur"');
+  expect(api).toContain("status: 403");
+  const page = lire("src/app/admin/formules-recruteurs/page.js");
+  for (const texte of ["Activer la formule", "Refuser", "Désactiver", "Réactiver", "Demandes en attente"]) expect(page, texte).toContain(texte);
+  expect(page).toContain('ligne?.role !== "admin"');
+  expect(lire("src/components/AdminSidebar.jsx")).toContain('href: "/admin/formules-recruteurs"');
+});
+
+test("migration : tables réservées à service_role (RLS, aucun droit), une seule demande en attente par recruteur, fonctions SECURITY DEFINER à search_path vide réservées à service_role", () => {
+  const sql = lire("supabase/migrations/20261207100000_formules_recruteurs.sql");
+  for (const t of ["recruiter_plans", "recruiter_plan_requests"]) {
+    expect(sql).toContain(`ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;`);
+    expect(sql).toContain(`REVOKE ALL ON public.${t} FROM PUBLIC, anon, authenticated;`);
+  }
+  expect(sql).not.toMatch(/CREATE POLICY/);
+  expect(sql).not.toMatch(/GRANT (SELECT|INSERT|UPDATE|DELETE|ALL)[^;]*TO[^;]*(anon|authenticated)/);
+  expect(sql).toContain("WHERE status = 'pending'");
+  expect(sql).toContain("CHECK (plan IN ('essentiel', 'pro'))");
+  const fonctions = [...sql.matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\(/g)].map((m) => m[1]);
+  expect(fonctions).toEqual(["creer_demande_formule_recruteur", "traiter_demande_formule_recruteur", "changer_formule_recruteur"]);
+  expect([...sql.matchAll(/SECURITY DEFINER\nSET search_path = ''/g)]).toHaveLength(3);
+  for (const nom of fonctions) {
+    expect(sql).toMatch(new RegExp(`REVOKE ALL ON FUNCTION public\\.${nom}\\([^)]*\\) FROM PUBLIC, anon, authenticated;`));
+    expect(sql).toMatch(new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${nom}\\([^)]*\\) TO service_role;`));
+  }
 });
 
 test("la vue du recruteur non vérifié renvoie vers la présentation", () => {
   const p = lire("src/app/recruteur/page.js");
   expect(p).toContain('href="/devenir-recruteur"');
   expect(p.indexOf('href="/devenir-recruteur"')).toBeGreaterThan(p.indexOf("Accréditation entreprise requise"));
-});
-
-test("formules et prix fixés par l'utilisateur (07/12/2026) : Découverte essai gratuit, Gold 30 000, Premium 50 000, Business sur devis — et aucun paiement en ligne promis", () => {
-  const f = lire("src/lib/formulesRecruteur.js");
-  const prix = [...f.matchAll(/prixFcfa:\s*([^,\n]+),/g)].map((m) => m[1].trim());
-  expect(prix).toEqual(["0", "30000", "50000", "null"]);
-  for (const nom of ['nom: "Découverte"', 'nom: "Gold"', 'nom: "Premium"', 'nom: "Business"']) expect(f).toContain(nom);
-  expect(f).toContain('prixTexte: "Essai gratuit"');
-  expect(f).toContain('uniteTexte: "par annonce · 30 jours"');
-  // l'administration confirme qu'aucune facturation n'existe : les boutons payants mènent à Contact, pas à un paiement
-  expect(lire("src/app/admin/page.js")).toContain("Aucun système de facturation n'est encore branché sur la plateforme");
-  const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
-  expect(c).toContain('href="/contact"');
-  expect(f).toContain("Le paiement en ligne n’est pas encore ouvert");
-  // texte visible seulement : les commentaires (qui expliquent pourquoi on n'écrit pas ces choses) sont écartés
-  const sansCommentaires = (t) => t.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-  const texte = sansCommentaires(f) + sansCommentaires(c);
-  for (const interdit of ["310 000", "5 fois", "TikTok", "Wave", "PayPal", "Visa", "Chèque", "Orange Money"]) expect(texte, interdit).not.toContain(interdit);
-});
-
-test("chaque ligne du comparatif dit la vérité : « disponible » seulement si la plateforme le fait, sinon pastille « Bientôt »", () => {
-  const f = lire("src/lib/formulesRecruteur.js");
-  // pas encore faites → disponible: false (la page affiche « Bientôt » au lieu de les promettre)
-  for (const id of ["vedette", "remontee", "prioritaire", "linkedin", "accompagnement"]) expect(f, id).toMatch(new RegExp(`id: "${id}"[^\\n]*disponible: false`));
-  // faites aujourd'hui → disponible: true
-  for (const id of ["candidatures", "cvtheque", "alerte", "logo"]) expect(f, id).toMatch(new RegExp(`id: "${id}"[^\\n]*disponible: true`));
-  const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
-  expect(c).toContain("!ligne.disponible");
-  expect(c).toContain("Bientôt");
-  expect(c).toContain("line-through"); // ligne non incluse = barrée
-  // ce qui est annoncé « disponible » existe dans le code
-  const p = lire("src/app/recruteur/page.js");
-  expect(p).toContain("getSignedCvUrl(application.cv_url)"); // gestion des candidatures, CV du candidat
-  expect(p).toContain('activeTab === "cvtheque"'); // CVthèque
-  expect(p).toContain("logo_url"); // logo de l'entreprise
-  expect(lire("src/app/api/postuler/route.js")).toContain("construireEmailRecruteur"); // alerte e-mail au recruteur
-  // aucune fonction « Bientôt » n'existe encore dans le code : si l'une apparaît, passer sa ligne à disponible: true
-  for (const motif of ["is_featured", "en_vedette", "bump_offer", "linkedin.com/shareArticle"]) expect(p, motif).not.toContain(motif);
-});
-
-test("les promesses de la page correspondent à des fonctions qui existent dans l'espace recruteur", () => {
-  const p = lire("src/app/recruteur/page.js");
-  expect(p).toContain("verified_recruiter"); // badge « Recruteur vérifié »
-  expect(p).toContain("getSignedCvUrl(application.cv_url)"); // candidatures avec le CV
-  expect(p).toContain('activeTab === "cvtheque"'); // CVthèque
-  expect(lire("src/components/RecruteurSidebar.jsx")).toContain('href="/messagerie"'); // messagerie
   expect(fs.existsSync(path.join(racine, "src/app/recruteurs/[id]/page.js"))).toBe(true); // page entreprise publique
-  expect(fs.existsSync(path.join(racine, "src/app/contact/page.js"))).toBe(true);
 });
