@@ -116,11 +116,12 @@ export default function DevenirRecruteurClient() {
             )}
           </div>
 
-          {/* Aperçu : les rubriques réelles de l'espace recruteur (même liste que la barre latérale de /recruteur) */}
+          {/* Aperçu : les rubriques réelles de l'espace recruteur (même liste que la barre latérale de /recruteur), SAUF « CVthèque » :
+              elle reste hors de la présentation tant que la décision sur la Banque de données n'est pas prise (option A, 07/12/2026). */}
           <div aria-hidden="true" className="mx-auto w-full max-w-sm rounded-2xl bg-white p-4 text-gray-900 shadow-2xl ring-1 ring-black/5">
             <p className="px-2 pb-3 text-[11px] font-extrabold uppercase tracking-wider text-gray-400">Votre espace recruteur</p>
             <ul className="space-y-1">
-              {ONGLETS_RECRUTEUR.map((onglet, i) => (
+              {ONGLETS_RECRUTEUR.filter((onglet) => onglet.id !== "cvtheque").map((onglet, i) => (
                 <li
                   key={onglet.id}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold ${i === 0 ? "bg-emerald-50 text-emerald-700" : "text-gray-600"}`}

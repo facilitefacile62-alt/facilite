@@ -76,9 +76,11 @@ test("« Choisir cette formule » : sans compte → inscription puis retour, con
   expect(c).toContain("FORMULES_DEMANDABLES.includes(");
   expect(c).toContain('id="formules"');
   expect(c).toContain('href="#formules"');
-  // l'aperçu de l'espace reprend la vraie liste des rubriques, pas une copie qui dériverait
+  // l'aperçu de l'espace reprend la vraie liste des rubriques, pas une copie qui dériverait — SAUF la CVthèque, retirée de la présentation
+  // tant que la Banque de données est fermée (décision A de l'utilisateur, 07/12/2026)
   expect(c).toContain('import { ONGLETS_RECRUTEUR } from "@/components/RecruteurSidebar";');
-  expect(c).toContain("ONGLETS_RECRUTEUR.map(");
+  expect(c).toContain('ONGLETS_RECRUTEUR.filter((onglet) => onglet.id !== "cvtheque").map(');
+  expect(lire("src/components/RecruteurSidebar.jsx")).toContain('id: "cvtheque"'); // la rubrique existe toujours dans l'espace lui-même
   expect(lire("src/lib/formulesRecruteur.js")).toContain('export const FORMULES_DEMANDABLES = ["essentiel", "pro"];');
 });
 
