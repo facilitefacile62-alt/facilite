@@ -38,23 +38,42 @@ test("la vue du recruteur non vérifié renvoie vers la présentation", () => {
   expect(p.indexOf('href="/devenir-recruteur"')).toBeGreaterThan(p.indexOf("Accréditation entreprise requise"));
 });
 
-test("aucun prix ni quota inventé : tant qu'aucune facturation n'existe, seules des formules à 0 FCFA ou sur devis, sans plafond chiffré", () => {
+test("formules et prix fixés par l'utilisateur (07/12/2026) : Découverte essai gratuit, Gold 30 000, Premium 50 000, Business sur devis — et aucun paiement en ligne promis", () => {
   const f = lire("src/lib/formulesRecruteur.js");
-  // le fichier de données cite la règle et l'état réel de la facturation
-  expect(f).toContain("Aucun système de facturation n'est encore branché");
-  const admin = lire("src/app/admin/page.js");
-  expect(admin).toContain("Aucun système de facturation n'est encore branché sur la plateforme");
-  // formules : prix 0 ou null uniquement
   const prix = [...f.matchAll(/prixFcfa:\s*([^,\n]+),/g)].map((m) => m[1].trim());
-  expect(prix.length).toBeGreaterThanOrEqual(2);
-  for (const p of prix) expect(["0", "null"]).toContain(p);
-  // rien de ce que les sites cités annoncent et que Facilité ne fait pas
-  // texte visible seulement : les commentaires (qui expliquent justement pourquoi on n'écrit pas ces choses) sont écartés
-  const sansCommentaires = (s) => s.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-  const texte = sansCommentaires(f) + sansCommentaires(lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx"));
-  for (const interdit of ["310 000", "TikTok", "LinkedIn", "5 fois", "ATS", "offres par mois", "consultations de CV", "analyses", "Wave", "PayPal", "Visa"]) {
-    expect(texte, interdit).not.toContain(interdit);
-  }
+  expect(prix).toEqual(["0", "30000", "50000", "null"]);
+  for (const nom of ['nom: "Découverte"', 'nom: "Gold"', 'nom: "Premium"', 'nom: "Business"']) expect(f).toContain(nom);
+  expect(f).toContain('prixTexte: "Essai gratuit"');
+  expect(f).toContain('uniteTexte: "par annonce · 30 jours"');
+  // l'administration confirme qu'aucune facturation n'existe : les boutons payants mènent à Contact, pas à un paiement
+  expect(lire("src/app/admin/page.js")).toContain("Aucun système de facturation n'est encore branché sur la plateforme");
+  const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
+  expect(c).toContain('href="/contact"');
+  expect(f).toContain("Le paiement en ligne n’est pas encore ouvert");
+  // texte visible seulement : les commentaires (qui expliquent pourquoi on n'écrit pas ces choses) sont écartés
+  const sansCommentaires = (t) => t.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  const texte = sansCommentaires(f) + sansCommentaires(c);
+  for (const interdit of ["310 000", "5 fois", "TikTok", "Wave", "PayPal", "Visa", "Chèque", "Orange Money"]) expect(texte, interdit).not.toContain(interdit);
+});
+
+test("chaque ligne du comparatif dit la vérité : « disponible » seulement si la plateforme le fait, sinon pastille « Bientôt »", () => {
+  const f = lire("src/lib/formulesRecruteur.js");
+  // pas encore faites → disponible: false (la page affiche « Bientôt » au lieu de les promettre)
+  for (const id of ["vedette", "remontee", "prioritaire", "linkedin", "accompagnement"]) expect(f, id).toMatch(new RegExp(`id: "${id}"[^\\n]*disponible: false`));
+  // faites aujourd'hui → disponible: true
+  for (const id of ["candidatures", "cvtheque", "alerte", "logo"]) expect(f, id).toMatch(new RegExp(`id: "${id}"[^\\n]*disponible: true`));
+  const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
+  expect(c).toContain("!ligne.disponible");
+  expect(c).toContain("Bientôt");
+  expect(c).toContain("line-through"); // ligne non incluse = barrée
+  // ce qui est annoncé « disponible » existe dans le code
+  const p = lire("src/app/recruteur/page.js");
+  expect(p).toContain("getSignedCvUrl(application.cv_url)"); // gestion des candidatures, CV du candidat
+  expect(p).toContain('activeTab === "cvtheque"'); // CVthèque
+  expect(p).toContain("logo_url"); // logo de l'entreprise
+  expect(lire("src/app/api/postuler/route.js")).toContain("construireEmailRecruteur"); // alerte e-mail au recruteur
+  // aucune fonction « Bientôt » n'existe encore dans le code : si l'une apparaît, passer sa ligne à disponible: true
+  for (const motif of ["is_featured", "en_vedette", "bump_offer", "linkedin.com/shareArticle"]) expect(p, motif).not.toContain(motif);
 });
 
 test("les promesses de la page correspondent à des fonctions qui existent dans l'espace recruteur", () => {

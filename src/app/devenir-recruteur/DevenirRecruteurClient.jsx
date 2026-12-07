@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { ONGLETS_RECRUTEUR } from "@/components/RecruteurSidebar";
-import { ETAPES_RECRUTEUR, FORMULES_RECRUTEUR, QUESTIONS_RECRUTEUR, libellePrix } from "@/lib/formulesRecruteur";
+import { ETAPES_RECRUTEUR, FORMULES_RECRUTEUR, LIGNES_FORMULES, QUESTIONS_RECRUTEUR, libellePrix } from "@/lib/formulesRecruteur";
 
 // Page publique « Devenir recruteur » : présente l'espace recruteur (ce qu'il contient, comment y accéder, ce qu'il coûte aujourd'hui).
 // Le contenu vit dans src/lib/formulesRecruteur.js. Les boutons suivent l'état du visiteur : sans compte → inscription puis retour sur /recruteur ;
@@ -103,56 +103,83 @@ export default function DevenirRecruteurClient() {
         </ol>
       </section>
 
-      {/* Formules */}
+      {/* Formules : une carte par formule ; les lignes viennent de LIGNES_FORMULES (src/lib/formulesRecruteur.js) */}
       <section id="formules" className="scroll-mt-20 border-y border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/40">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 sm:py-16">
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-balance">Ce que comprend l&apos;espace recruteur</h2>
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-balance">Choisissez la formule de votre annonce</h2>
           <p className="mt-2 max-w-2xl text-sm sm:text-base text-gray-600 dark:text-gray-400">
-            Aucune facturation n&apos;est active aujourd&apos;hui : l&apos;espace recruteur est offert aux entreprises accréditées.
+            Le prix est celui d&apos;une annonce. Le paiement en ligne n&apos;est pas encore ouvert : pour une formule payante, contactez l&apos;équipe Facilité.
           </p>
 
-          <div className="mt-10 grid items-start gap-5 md:grid-cols-2">
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {FORMULES_RECRUTEUR.map((formule) => (
               <article
                 key={formule.id}
-                className={`relative flex flex-col rounded-3xl border bg-white dark:bg-gray-900 p-6 sm:p-7 ${
+                className={`relative flex flex-col rounded-3xl border bg-white dark:bg-gray-900 p-5 sm:p-6 ${
                   formule.recommandee ? "border-emerald-500 shadow-lg shadow-emerald-900/5" : "border-gray-200 dark:border-gray-800"
                 }`}
               >
                 {formule.recommandee && (
                   <span
-                    className="absolute -top-3 left-6 rounded-full px-3 py-1 text-[11px] font-extrabold text-gray-900"
+                    className="absolute -top-3 left-5 rounded-full px-3 py-1 text-[11px] font-extrabold text-gray-900"
                     style={{ backgroundColor: MENTHE }}
                   >
-                    Disponible maintenant
+                    Recommandée
                   </span>
                 )}
                 <h3 className="text-lg font-extrabold">{formule.nom}</h3>
                 <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{formule.accroche}</p>
-                <p className="mt-5 text-3xl sm:text-4xl font-black tracking-tight tabular-nums">{libellePrix(formule)}</p>
-                <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{formule.note}</p>
+                <p className="mt-4 text-2xl sm:text-3xl font-black tracking-tight tabular-nums">{libellePrix(formule)}</p>
+                <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">{formule.uniteTexte}</p>
 
-                <ul className="mt-6 space-y-3 text-sm">
-                  {formule.avantages.map((avantage) => (
-                    <li key={avantage} className="flex items-start gap-2.5">
-                      <i className="fa-solid fa-check mt-1 text-xs text-emerald-600" aria-hidden="true"></i>
-                      <span className="text-gray-700 dark:text-gray-300">{avantage}</span>
-                    </li>
-                  ))}
+                <ul className="mt-5 space-y-2.5 text-[13px] leading-snug">
+                  {LIGNES_FORMULES.map((ligne) => {
+                    const valeur = ligne.valeurs[formule.id];
+                    if (valeur === false) {
+                      return (
+                        <li key={ligne.id} className="flex items-start gap-2.5 text-gray-400 dark:text-gray-600">
+                          <i className="fa-solid fa-xmark mt-0.5 w-3 text-center text-xs" aria-hidden="true"></i>
+                          <span>
+                            <span className="line-through">{ligne.libelle}</span>
+                            <span className="sr-only"> : non inclus</span>
+                          </span>
+                        </li>
+                      );
+                    }
+                    const precision = typeof valeur === "string" ? (ligne.valeurSeule ? valeur : `${ligne.libelle} : ${valeur}`) : ligne.libelle;
+                    return (
+                      <li key={ligne.id} className="flex items-start gap-2.5">
+                        <i className="fa-solid fa-check mt-0.5 w-3 text-center text-xs text-emerald-600" aria-hidden="true"></i>
+                        <span className="text-gray-700 dark:text-gray-300">
+                          {precision}
+                          {!ligne.disponible && (
+                            <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-extrabold uppercase tracking-wide text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                              Bientôt
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
 
-                <div className="mt-7 flex">
+                <div className="mt-auto pt-6">
                   {formule.action.type === "contact" ? (
                     <Link
                       href="/contact"
-                      className={`w-full rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-3 text-center text-sm font-extrabold transition hover:bg-gray-50 dark:hover:bg-gray-800 ${FOCUS}`}
+                      className={`block w-full rounded-xl border px-4 py-3 text-center text-sm font-extrabold transition ${
+                        formule.recommandee
+                          ? "border-transparent text-gray-900 hover:brightness-95"
+                          : "border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800"
+                      } ${FOCUS}`}
+                      style={formule.recommandee ? { backgroundColor: MENTHE } : undefined}
                     >
                       {formule.action.libelle}
                     </Link>
                   ) : (
                     <Link
                       href={cible}
-                      className={`w-full rounded-xl px-4 py-3 text-center text-sm font-extrabold text-gray-900 transition hover:brightness-95 ${FOCUS}`}
+                      className={`block w-full rounded-xl px-4 py-3 text-center text-sm font-extrabold text-gray-900 transition hover:brightness-95 ${FOCUS}`}
                       style={{ backgroundColor: MENTHE }}
                     >
                       {user ? formule.action.libelleConnecte : formule.action.libelle}
@@ -162,6 +189,13 @@ export default function DevenirRecruteurClient() {
               </article>
             ))}
           </div>
+
+          <p className="mt-6 max-w-3xl text-xs leading-relaxed text-gray-500 dark:text-gray-400">
+            <span className="mr-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+              Bientôt
+            </span>
+            signale une option de la formule qui n&apos;est pas encore disponible sur la plateforme. Une ligne barrée n&apos;est pas incluse dans la formule.
+          </p>
         </div>
       </section>
 
