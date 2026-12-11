@@ -777,6 +777,31 @@ function detectAnySectionHeader(line) {
 }
 
 /**
+ * Nombre minimal de caractères pour qu'un PDF soit considéré comme « un vrai PDF texte » : au-dessus, on lit la couche texte EN LOCAL et on n'envoie rien à la
+ * vision de Gemini (appel payant) ; en dessous, c'est un scan ou une photo (une couche texte de quelques mots, comme un filigrane, ne suffit pas pour un CV).
+ */
+export const SEUIL_TEXTE_PDF_LOCAL = 200;
+
+/** Le texte lu en local est-il assez fourni pour se passer de la vision ? (les espaces et retours à la ligne ne comptent pas) */
+export function texteLocalSuffisant(texte) {
+  return typeof texte === "string" && texte.replace(/\s+/g, " ").trim().length >= SEUIL_TEXTE_PDF_LOCAL;
+}
+
+/**
+ * Lit la couche texte d'un PDF sans aucun appel réseau. Renvoie le texte seulement s'il est assez fourni (voir SEUIL_TEXTE_PDF_LOCAL), sinon "" : un scan, une
+ * photo, un PDF vide ou illisible se reconnaissent à ce "" et suivent alors le chemin habituel (vision, puis OCR). Ne lève jamais.
+ */
+export async function lireTextePdfSiSuffisant(buffer) {
+  try {
+    const pdf = await getDocumentProxy(new Uint8Array(buffer));
+    const { text } = await extractText(pdf, { mergePages: true });
+    return texteLocalSuffisant(text) ? text : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * Extrait le texte brut d'un fichier (PDF, DOCX, image) selon son type MIME/extension.
  * Les images passent par l'OCR (Google Vision, repli automatique sur
  * tesseract.js), les PDF/DOCX par une extraction textuelle native.

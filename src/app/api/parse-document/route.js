@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
-import { extractTextFromFile, mapTextToProfileFields, extractCvWithGeminiVision } from "@/lib/documentParser";
+import { extractTextFromFile, mapTextToProfileFields, extractCvWithGeminiVision, lireTextePdfSiSuffisant } from "@/lib/documentParser";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { checkAiQuota, AI_DAILY_QUOTA } from "@/lib/aiQuota";
 import { ParseDocumentJsonSchema, validateUploadedFile } from "@/lib/validation";
@@ -209,7 +209,11 @@ export async function POST(req) {
           return NextResponse.json({ error: check.error }, { status: check.status });
         }
 
-        if (mimeType.startsWith("image/") || mimeType === "application/pdf") {
+        // Un PDF qui a déjà une couche texte est lu EN LOCAL : ni la vision de Gemini (payante), ni l'OCR. Seuls les scans, les photos et les PDF sans
+        // texte exploitable suivent le chemin habituel ci-dessous. Les DOCX n'ont jamais été envoyés à la vision (lecture locale avec mammoth).
+        const texteLocal = mimeType === "application/pdf" ? await lireTextePdfSiSuffisant(buffer) : "";
+
+        if (!texteLocal && (mimeType.startsWith("image/") || mimeType === "application/pdf")) {
           try {
             const visionResult = await extractCvWithGeminiVision(buffer, mimeType, SYSTEM_PROMPT);
             // `!visionResult.error` ne suffisait pas : un objet sans champ
@@ -226,7 +230,7 @@ export async function POST(req) {
           }
         }
 
-        documentText = await extractTextFromFile(buffer, filename, mimeType);
+        documentText = texteLocal || (await extractTextFromFile(buffer, filename, mimeType));
       }
     }
 
