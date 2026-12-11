@@ -7,7 +7,7 @@ import { useFonctionnalite, useFonctionnalites } from '@/lib/featureFlags';
 // Valeurs propres à l'appareil (voir biensNumeriquesLogique.ts pour la règle).
 export const agentUtilisateurApp = marqueurAgentUtilisateur(Platform.OS);
 
-/** Les achats de biens numériques sont-ils autorisés ? Jamais sur iPhone ; sur Android seulement si l'interrupteur serveur est ouvert (suit les changements en direct). */
+/** Les achats de biens numériques sont-ils autorisés ? JAMAIS (iPhone, Android, administrateur compris) : l'interrupteur serveur est lu mais n'a plus d'effet (voir biensNumeriquesLogique.ts). Ne pas l'utiliser pour les commandes de biens physiques. */
 export function usePaiementsAutorises(): boolean {
   return achatNumeriqueAutorise(Platform.OS, useFonctionnalite(ID_INTERRUPTEUR_PAIEMENTS));
 }
