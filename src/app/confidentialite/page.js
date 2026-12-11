@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { FOURNISSEURS, lignePays } from "@/lib/fournisseursDonnees";
 
 export default function ConfidentialitePage() {
   const [activeSection, setActiveSection] = useState("preambule");
@@ -28,35 +29,13 @@ export default function ConfidentialitePage() {
   ];
 
   /**
-   * Services tiers qui reçoivent réellement des données d'utilisateurs.
-   *
-   * Ajoutée le 2026-08-29 : la politique n'en nommait AUCUN, alors que onze
-   * services en reçoivent. Google recoupe la fiche Data Safety avec la
-   * politique publiée — une déclaration plus détaillée que la politique est
-   * un motif de rejet classique.
-   *
-   * Liste établie en relevant les intégrations réelles du code (variables
-   * d'environnement utilisées, scripts chargés dans layout.js), pas les
-   * intentions. À reprendre à chaque ajout d'un service.
+   * Prestataires qui reçoivent réellement des données d'utilisateurs : la liste vient du registre src/lib/fournisseursDonnees.js (source unique).
+   * Le test tests/unit/confidentialite-fournisseurs.spec.js compare ce registre avec ce que le code appelle vraiment (clés d'API, hôtes, paquets) :
+   * un service ajouté au code sans être déclaré, ou déclaré sans exister, fait échouer le test. Historique : le 2026-08-29 la page n'en nommait AUCUN
+   * (Google recoupe la fiche Data Safety avec la politique publiée) ; le 2026-12-11 elle présentait DeepSeek comme un simple secours et attribuait
+   * à OpenAI des fonctions qui passent par DeepSeek, sans jamais citer la Chine.
    */
-  const sousTraitants = [
-    { nom: "Supabase", role: "Hébergement des données", detail: "Authentification, base de données et stockage des fichiers. Reçoit le profil, les CV et les messages." },
-    { nom: "Vercel", role: "Hébergement de l'application", detail: "Exécution des pages et des fonctions serveur, journaux techniques de requêtes." },
-    { nom: "Microsoft Clarity", role: "Analyse d'audience", detail: "Enregistre les interactions et rejoue les sessions de navigation pour comprendre les difficultés d'usage." },
-    { nom: "Plausible", role: "Mesure d'audience", detail: "Statistiques de fréquentation, sans cookie ni identifiant persistant." },
-    { nom: "Sentry", role: "Rapports d'erreur", detail: "Reçoit les erreurs techniques. Les champs sensibles sont retirés avant envoi." },
-    { nom: "Google (Gemini)", role: "Traitement par intelligence artificielle", detail: "Assistant, analyse de CV, extraction d'annonces et lecture des pièces d'identité." },
-    { nom: "Groq et DeepSeek", role: "Traitement par intelligence artificielle", detail: "Modèles de secours lorsque le service principal est indisponible." },
-    { nom: "OpenAI", role: "Traitement par intelligence artificielle", detail: "Diagnostic de CV, scan et optimisation des annonces Marketplace, extraction et classification de documents, matching recruteur et amélioration de texte de CV." },
-    { nom: "KPay et PayDunya", role: "Paiement", detail: "Encaissement des commandes. Vos coordonnées bancaires sont saisies chez eux et ne transitent jamais par Facilité." },
-    { nom: "Orange Money (Orange Sonatel)", role: "Paiement", detail: "Intégration directe (contrairement à Wave, qui passe par le paiement hébergé de KPay/PayDunya) pour la formation de rédaction de CV et l'achat de jetons. Vos coordonnées de paiement sont saisies chez eux et ne transitent jamais par Facilité." },
-    { nom: "Resend", role: "Envoi des e-mails", detail: "Confirmations d'inscription, alertes et notifications de candidature." },
-    { nom: "Twilio", role: "Notifications WhatsApp", detail: "Envoi des confirmations d'achat par WhatsApp : votre numéro de téléphone, votre nom complet et les détails de la facture lui sont transmis." },
-    { nom: "Daily.co", role: "Entretiens vidéo", detail: "Transport des flux audio et vidéo pendant un entretien." },
-    { nom: "Cloudflare R2", role: "Stockage de fichiers", detail: "Stockage complémentaire des documents." },
-    { nom: "OpenRouteService", role: "Calcul d'itinéraire routier", detail: "Lorsque vous utilisez « M'y rendre » sur une boutique, votre position et celle de la boutique lui sont transmises pour calculer le trajet à pied. Facilité ne conserve pas votre position." },
-    { nom: "OpenStreetMap", role: "Fonds de carte", detail: "Fournit les images de carte affichées avec un itinéraire de transport. Votre adresse IP et la zone affichée lui parviennent au chargement de la carte ; votre position GPS ne lui est jamais transmise." },
-  ];
+  const sousTraitants = FOURNISSEURS;
 
   return (
     <div className="min-h-screen bg-[#FAF6F1] dark:bg-gray-950 text-gray-900 dark:text-gray-100 font-sans flex flex-col justify-between transition-colors duration-300">
@@ -107,9 +86,9 @@ export default function ConfidentialitePage() {
             La protection de vos données personnelles et de votre vie privée est une priorité absolue pour <strong>Facilité</strong> (ffacilite.com). Découvrez nos engagements en matière de transparence, de sécurité et d&apos;utilisation responsable.
           </p>
           <div className="mt-4 flex items-center justify-center gap-4 text-xs font-bold text-gray-500 dark:text-gray-400 flex-wrap">
-            <span><i className="fa-regular fa-calendar-check mr-1.5 text-emerald-600"></i> Dernière mise à jour : 4 Octobre 2026</span>
+            <span><i className="fa-regular fa-calendar-check mr-1.5 text-emerald-600"></i> Dernière mise à jour : 11 Décembre 2026</span>
             <span>•</span>
-            <span><i className="fa-solid fa-building-shield mr-1.5 text-emerald-600"></i> Version 2.8</span>
+            <span><i className="fa-solid fa-building-shield mr-1.5 text-emerald-600"></i> Version 2.9</span>
           </div>
         </div>
 
@@ -291,7 +270,7 @@ export default function ConfidentialitePage() {
                   </div>
                   <div className="p-3.5 bg-gray-50 dark:bg-gray-800/80 rounded-2xl border border-gray-100 dark:border-gray-700">
                     <h4 className="font-extrabold text-gray-900 dark:text-white mb-1">🤖 Outils d&apos;Assistance IA &amp; OCR</h4>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">Lecture automatique d&apos;affiches d&apos;offres d&apos;emploi et aide à la rédaction de lettres.</p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">Import et diagnostic de CV, amélioration de texte, remplissage automatique du créateur de CV, lecture d&apos;affiches d&apos;offres et de pièces d&apos;identité, mise en correspondance pour les recruteurs. Prestataires et pays : voir la section 8.</p>
                   </div>
                   <div className="p-3.5 bg-gray-50 dark:bg-gray-800/80 rounded-2xl border border-gray-100 dark:border-gray-700">
                     <h4 className="font-extrabold text-gray-900 dark:text-white mb-1">🛡️ Sécurité &amp; Prévention des Abus</h4>
@@ -399,7 +378,7 @@ export default function ConfidentialitePage() {
               <ul className="space-y-3">
                 {sousTraitants.map((s) => (
                   <li
-                    key={s.nom}
+                    key={s.id}
                     className="border-l-2 border-emerald-200 dark:border-emerald-900/60 pl-4 py-0.5"
                   >
                     <p className="text-xs sm:text-sm font-extrabold text-gray-900 dark:text-white">
@@ -407,13 +386,17 @@ export default function ConfidentialitePage() {
                       <span className="font-bold text-gray-400 dark:text-gray-500"> — {s.role}</span>
                     </p>
                     <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mt-0.5">{s.detail}</p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed mt-0.5">{lignePays(s)}</p>
                   </li>
                 ))}
               </ul>
 
               <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed space-y-3 pt-1">
                 <p>
-                  Certains de ces prestataires hébergent leurs serveurs hors du Sénégal, notamment en Europe et aux États-Unis. Vos données peuvent donc y être transférées pour être traitées.
+                  Certains de ces prestataires sont installés ou traitent vos données hors du Sénégal : en Europe (notre hébergement principal est en Irlande), aux États-Unis et, pour DeepSeek, en Chine. Vos données peuvent donc y être transférées pour être traitées.
+                </p>
+                <p>
+                  <strong>Intelligence artificielle et CV.</strong> Quand vous utilisez l&apos;import de CV, le diagnostic de CV, l&apos;amélioration de texte, le remplissage automatique du créateur de CV ou l&apos;assistant « magique », ou quand vous ajoutez un document à votre profil, le texte de votre CV (nom, coordonnées, parcours) est envoyé à DeepSeek, en Chine, qui le traite et le conserve et où la loi chinoise s&apos;applique. Les CV envoyés en photo ou en PDF scanné sont lus par Google (Gemini). Quand un recruteur lance la mise en correspondance des profils, le nom, la ville, les compétences et un extrait du CV des profils proposés sont envoyés à DeepSeek (et d&apos;abord à Groq, aux États-Unis).
                 </p>
                 <p>
                   Les recruteurs vérifiés constituent une catégorie distincte : ils accèdent à votre CV uniquement si vous avez rendu votre profil visible aux recruteurs, ou si vous avez postulé à leur offre. Vous gardez la main sur ce réglage depuis votre profil.
