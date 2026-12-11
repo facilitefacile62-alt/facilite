@@ -178,10 +178,22 @@ test("en mode prudent : Gemini d'abord (import de CV, diagnostic, amélioration,
   const rag = lire("src/app/api/recruteur/rag-matching/route.js");
   expect(rag).toContain('verdict: "Analyse IA indisponible"');
   expect(rag).toContain("aiDegraded: !aiEvaluation,");
-  expect(rag.indexOf("appelerGeminiTexte({")).toBeLessThan(rag.indexOf("groq.chat.completions.create"));
+  expect(rag.indexOf("appelerGeminiTexte({")).toBeLessThan(rag.indexOf("deepseek.chat.completions.create"));
 
   const nlp = lire("src/app/api/nlp/route.js");
   expect(nlp.match(/message: MESSAGE_ANALYSE_PARTIELLE/g)).toHaveLength(2);
+});
+
+test("Groq est retiré d'improve-text et de rag-matching (modèle disparu : on supprime l'appel au lieu de changer de modèle)", async () => {
+  for (const route of ["src/app/api/cv/improve-text/route.js", "src/app/api/recruteur/rag-matching/route.js"]) {
+    const src = lire(route).replace(/^\s*\/\/.*$/gm, ""); // le code seul : les commentaires gardent l'historique de la décision
+    expect(src, route).not.toMatch(/groq/i);
+    expect(src, route).not.toContain("llama-3.3-70b-versatile");
+    // DeepSeek reste le fournisseur du mode actuel (option fermée) et reste gardé par l'option prudente.
+    expect(src, route).toContain("deepseek.chat.completions.create");
+  }
+  // Le matching garde son texte de repli ; le gros du texte du candidat n'a plus qu'un seul destinataire hors option : DeepSeek.
+  expect(lire("src/app/api/cv/improve-text/route.js")).toContain("await improveWithDeepSeek(parsed.data.text)");
 });
 
 test("l'option reste fermée tant qu'on ne l'ouvre pas : aucune valeur par défaut ni fichier d'environnement ne l'active dans le dépôt", async () => {

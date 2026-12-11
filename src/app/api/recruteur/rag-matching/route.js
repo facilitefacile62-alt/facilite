@@ -18,11 +18,6 @@ const RagMatchSchema = z.object({
   matchCount: z.number().int().min(1).max(15).optional().default(6),
 });
 
-const groq = new OpenAI({
-  apiKey: process.env.GROQ_API_KEY || "dummy",
-  baseURL: "https://api.groq.com/openai/v1",
-});
-
 const deepseek = new OpenAI({
   apiKey: process.env.DEEPSEEK_API_KEY || "dummy",
   baseURL: "https://api.deepseek.com",
@@ -263,9 +258,9 @@ Pour CHAQUE candidat listé ci-dessus, analyse rigoureusement la correspondance 
   ]
 }`;
 
-    // 6. GENERATION : Appel du LLM (Groq / DeepSeek avec repli)
+    // 6. GENERATION : Appel du LLM (DeepSeek ; Gemini seul en option prudente). Groq retiré le 11/12/2026 : son modèle n'existe plus, l'appel échouait à chaque fois.
     let aiEvaluation = null;
-    // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK) : les noms et extraits de CV des candidats ne partent NI chez Groq NI chez DeepSeek ; Gemini seul.
+    // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK) : les noms et extraits de CV des candidats ne partent pas chez DeepSeek ; Gemini seul.
     if (candidatsSansDeepseek()) {
       const brut = await appelerGeminiTexte({
         systemPrompt: "Tu es un expert RH et Lead Recruteur spécialisé dans le matching IA de profils.",
@@ -281,23 +276,6 @@ Pour CHAQUE candidat listé ci-dessus, analyse rigoureusement la correspondance 
         }
       }
     }
-    try {
-      if (!candidatsSansDeepseek() && process.env.GROQ_API_KEY) {
-        const groqCompletion = await groq.chat.completions.create({
-          model: "llama-3.3-70b-versatile",
-          messages: [
-            { role: "system", content: "Tu es un expert RH et Lead Recruteur spécialisé dans le matching IA de profils." },
-            { role: "user", content: prompt },
-          ],
-          response_format: { type: "json_object" },
-          temperature: 0.2,
-        });
-        aiEvaluation = cleanAndParseJSON(groqCompletion.choices[0]?.message?.content);
-      }
-    } catch (groqErr) {
-      console.warn("[RAG Match] Échec Groq, tentative avec DeepSeek:", groqErr.message);
-    }
-
     if (!aiEvaluation && !candidatsSansDeepseek() && process.env.DEEPSEEK_API_KEY) {
       try {
         const deepseekCompletion = await deepseek.chat.completions.create({
