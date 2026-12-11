@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import { requireUser, checkRateLimit } from '@/lib/apiAuth';
+import { candidatsSansDeepseek } from '@/lib/iaCandidats';
 
 export const runtime = 'nodejs';
 
@@ -87,8 +88,9 @@ ${texteNettoye}
 
     // 4. DeepSeek en modèle principal
     let texteAmeliore = null;
+    // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK) : le texte du CV ne part pas chez DeepSeek ; Gemini passe en premier.
     const dsKey = process.env.DEEPSEEK_API_KEY;
-    if (dsKey && !dsKey.includes('[') && dsKey.trim() !== '') {
+    if (!candidatsSansDeepseek() && dsKey && !dsKey.includes('[') && dsKey.trim() !== '') {
       try {
         const dsResponse = await deepseek.chat.completions.create({
           model: 'deepseek-chat',

@@ -1,0 +1,261 @@
+{
+ "CV1": {
+  "etat_civil": {
+   "nom": "Mariama Seck-Thiam",
+   "titre_professionnel": "Comptable confirmée"
+  },
+  "contacts": {
+   "telephone": "+221 77 000 12 34",
+   "email": "mariama.seckthiam@example.com",
+   "localisation": "Sacré-Cœur 3, Dakar",
+   "permis": "Permis B"
+  },
+  "profil_professionnel": "Comptable avec 7 ans d'expérience en comptabilité générale et analytique, rigoureuse, à l'aise avec les clôtures mensuelles et la fiscalité sénégalaise.",
+  "qualites_personnelles": [
+   "rigoureuse"
+  ],
+  "competences_informatiques": {
+   "detail": [
+    "Sage Saari",
+    "Excel avancé"
+   ]
+  },
+  "langues": {
+   "detail": [
+    "Français (langue maternelle)",
+    "Wolof (courant)",
+    "Anglais (intermédiaire)"
+   ]
+  },
+  "centres_d_interet": [
+   "Lecture",
+   "bénévolat associatif",
+   "football"
+  ],
+  "formations": [
+   {
+    "diplome": "Licence en Comptabilité et Gestion Financière",
+    "etablissement": "Université Cheikh Anta Diop (UCAD)",
+    "dates": "2017",
+    "domaine": "Comptabilité et Gestion Financière",
+    "lieu": "Dakar"
+   },
+   {
+    "diplome": "BTS Comptabilité et Gestion",
+    "etablissement": "Institut Supérieur de Management (ISM)",
+    "dates": "2015",
+    "domaine": "Comptabilité et Gestion",
+    "lieu": "Dakar"
+   }
+  ],
+  "experiences_professionnelles": [
+   {
+    "dates": "Mars 2022 - Présent",
+    "duree_mentionnee": null,
+    "poste": "Comptable principale",
+    "entreprise": "Société Atlantique Distribution",
+    "localisation": "Dakar",
+    "missions": [
+     "Tenue de la comptabilité générale et analytique",
+     "Déclarations de TVA et préparation du bilan annuel",
+     "Encadrement de 2 assistants comptables"
+    ]
+   },
+   {
+    "dates": "Septembre 2019 - Février 2022",
+    "duree_mentionnee": null,
+    "poste": "Comptable",
+    "entreprise": "Cabinet Baobab Conseil",
+    "localisation": "Thiès",
+    "missions": [
+     "Saisie et révision des comptes de 25 clients PME",
+     "Établissement des déclarations fiscales mensuelles"
+    ]
+   },
+   {
+    "dates": "Octobre 2017 - Août 2019",
+    "duree_mentionnee": null,
+    "poste": "Assistante comptable",
+    "entreprise": "Pharmacie Teranga",
+    "localisation": "Dakar",
+    "missions": [
+     "Rapprochements bancaires et suivi des fournisseurs"
+    ]
+   }
+  ],
+  "competences_cles_hard_skills": [
+   "Sage Saari",
+   "Excel avancé",
+   "SYSCOHADA",
+   "fiscalité sénégalaise",
+   "rapprochement bancaire"
+  ]
+ },
+ "CV2": {
+  "etat_civil": {
+   "nom": "Ousmane Fall",
+   "titre_professionnel": "Technicien réseaux & systèmes"
+  },
+  "contacts": {
+   "telephone": "78 000 45 67 / 33 000 45 68",
+   "email": "ofall.reseaux@example.com",
+   "localisation": "Dakar - Parcelles Assainies",
+   "permis": "Permis B"
+  },
+  "profil_professionnel": null,
+  "qualites_personnelles": [],
+  "competences_informatiques": {
+   "detail": [
+    "Cisco (CCNA)",
+    "Mikrotik",
+    "VLAN",
+    "Linux",
+    "Zabbix",
+    "Wireshark",
+    "Windows Server"
+   ]
+  },
+  "langues": {
+   "detail": [
+    "Français",
+    "Anglais technique (lu, écrit)",
+    "Wolof"
+   ]
+  },
+  "centres_d_interet": [],
+  "formations": [
+   {
+    "diplome": "Licence professionnelle Réseaux et Télécommunications",
+    "etablissement": "ESMT",
+    "dates": "2016",
+    "domaine": "Réseaux et Télécommunications",
+    "lieu": "Dakar"
+   },
+   {
+    "diplome": "BTS Informatique de Gestion",
+    "etablissement": "ISM Dakar",
+    "dates": "2014",
+    "domaine": "Informatique de Gestion",
+    "lieu": "Dakar"
+   },
+   {
+    "diplome": "CCNA Routing & Switching",
+    "etablissement": "Cisco",
+    "dates": "2018",
+    "domaine": null,
+    "lieu": null
+   }
+  ],
+  "experiences_professionnelles": [
+   {
+    "dates": "09/2019 – en cours",
+    "duree_mentionnee": null,
+    "poste": "Technicien réseaux",
+    "entreprise": "SENTEL Télécom",
+    "localisation": "Dakar",
+    "missions": [
+     "Supervision du réseau d'accès, 40 sites",
+     "Astreintes et résolution d'incidents N2"
+    ]
+   },
+   {
+    "dates": "Janv. 2016 → Août 2019",
+    "duree_mentionnee": null,
+    "poste": "Administrateur systèmes junior",
+    "entreprise": "Groupe Kër Informatique",
+    "localisation": "Mbour",
+    "missions": [
+     "Gestion de 60 postes et du serveur de fichiers",
+     "Mise en place d'une sauvegarde automatisée"
+    ]
+   },
+   {
+    "dates": "2014-2015",
+    "duree_mentionnee": null,
+    "poste": "Stage puis CDD au service informatique",
+    "entreprise": "Mairie de Rufisque",
+    "localisation": "Rufisque",
+    "missions": []
+   }
+  ],
+  "competences_cles_hard_skills": [
+   "Supervision du réseau d'accès",
+   "Astreintes et résolution d'incidents N2",
+   "Gestion de 60 postes et du serveur de fichiers",
+   "Mise en place d'une sauvegarde automatisée",
+   "Cisco (CCNA)",
+   "Mikrotik",
+   "VLAN",
+   "Linux",
+   "Zabbix",
+   "Wireshark",
+   "Windows Server"
+  ]
+ },
+ "CV3": {
+  "etat_civil": {
+   "nom": "Khady Mbaye",
+   "titre_professionnel": "Junior Digital Marketing / Assistante marketing digital"
+  },
+  "contacts": {
+   "telephone": "+221 76 000 98 76",
+   "email": null,
+   "localisation": "Saint-Louis, Sénégal",
+   "permis": null
+  },
+  "profil_professionnel": "Jeune diplômée motivée, passionnée par les réseaux sociaux et la création de contenu. Looking for a first full-time position.",
+  "qualites_personnelles": [],
+  "competences_informatiques": {
+   "detail": [
+    "Canva",
+    "CapCut",
+    "Meta Business Suite",
+    "Google Analytics (notions)"
+   ]
+  },
+  "langues": {
+   "detail": [
+    "Français (courant)",
+    "English (B2)",
+    "Wolof (maternelle)"
+   ]
+  },
+  "centres_d_interet": [],
+  "formations": [
+   {
+    "diplome": "Master 1 Marketing Digital",
+    "etablissement": "Université Gaston Berger",
+    "dates": "2025 - 2027 (en cours)",
+    "domaine": "Marketing Digital",
+    "lieu": "Saint-Louis"
+   },
+   {
+    "diplome": "Licence Information et Communication",
+    "etablissement": "Université Gaston Berger",
+    "dates": "2022 - 2025",
+    "domaine": "Information et Communication",
+    "lieu": "Saint-Louis"
+   }
+  ],
+  "experiences_professionnelles": [
+   {
+    "dates": "Juin 2025 - Septembre 2025",
+    "duree_mentionnee": null,
+    "poste": "Stagiaire Community Manager",
+    "entreprise": "Agence Kaay Digital",
+    "localisation": "Dakar",
+    "missions": [
+     "Création de contenus pour Instagram et TikTok",
+     "Suivi des statistiques et reporting hebdomadaire"
+    ]
+   }
+  ],
+  "competences_cles_hard_skills": [
+   "Canva",
+   "CapCut",
+   "Meta Business Suite",
+   "rédaction de contenus",
+   "Google Analytics (notions)"
+  ]
+ }
+}

@@ -4,6 +4,7 @@ import { extractTextFromFile } from "@/lib/documentParser";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { checkAiQuota, AI_DAILY_QUOTA } from "@/lib/aiQuota";
 import { DiagnosticPayloadSchema, validateUploadedFile } from "@/lib/validation";
+import { candidatsSansDeepseek, appelerGeminiTexte, MESSAGE_ANALYSE_INDISPONIBLE } from "@/lib/iaCandidats";
 
 export const runtime = "nodejs";
 // L'OCR (Vision + repli Tesseract, jusqu'à ~33s dans le pire cas) doit avoir
@@ -137,8 +138,25 @@ async function callAITextModel(extractedText, customRules = null) {
   // Groq-principal/DeepSeek-secondaire — remis dans le même ordre que les
   // 5 autres usages texte pur déjà basculés (parse-document, classify,
   // magique, nlp, voice-assistant FAQ), pour une politique cohérente.
+  // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK) : le texte du CV ne part NI chez DeepSeek NI chez Groq ; Gemini seul, sans bascule vers un autre fournisseur.
+  if (candidatsSansDeepseek()) {
+    const brut = await appelerGeminiTexte({
+      systemPrompt,
+      userPrompt: `Voici le texte brut du CV à analyser :\n\n${extractedText}`,
+      json: true,
+      temperature: 0.2,
+    });
+    if (!brut) return null;
+    try {
+      return cleanAndParseJSON(brut);
+    } catch (erreurJson) {
+      console.error("Diagnostic: JSON Gemini illisible :", erreurJson?.message);
+      return null;
+    }
+  }
+
   const dsKey = process.env.DEEPSEEK_API_KEY;
-  if (dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
+  if (!candidatsSansDeepseek() && dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
     try {
       console.log("Diagnostic: Appel DeepSeek (deepseek-chat)...");
       const response = await deepseek.chat.completions.create({
@@ -159,7 +177,7 @@ async function callAITextModel(extractedText, customRules = null) {
 
   // Repli Groq si DeepSeek indisponible ou en échec
   const groqKey = process.env.GROQ_API_KEY;
-  if (groqKey && !groqKey.includes("[") && groqKey.trim() !== "") {
+  if (!candidatsSansDeepseek() && groqKey && !groqKey.includes("[") && groqKey.trim() !== "") {
     try {
       console.log("Diagnostic: Appel Groq (llama-3.3-70b-versatile)...");
       const response = await groq.chat.completions.create({
@@ -247,6 +265,10 @@ export async function POST(req) {
     // clients qui l'ignorent gardent le comportement actuel.
     let degraded = false;
     if (!result) {
+      // Option prudente : pas de score inventé. Un diagnostic générique présenté comme un audit serait trompeur ; on le dit honnêtement.
+      if (candidatsSansDeepseek()) {
+        return NextResponse.json({ success: false, degraded: true, error: MESSAGE_ANALYSE_INDISPONIBLE }, { status: 503 });
+      }
       console.warn("Diagnostic: Tous les modèles IA ont échoué, utilisation du diagnostic de secours.");
       degraded = true;
       result = {

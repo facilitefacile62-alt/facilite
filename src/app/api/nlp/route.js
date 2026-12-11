@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import { requireUser, checkRateLimit } from '@/lib/apiAuth';
+import { candidatsSansDeepseek, MESSAGE_ANALYSE_PARTIELLE } from '@/lib/iaCandidats';
 
 export const runtime = 'nodejs';
 
@@ -172,8 +173,9 @@ Laisse des chaînes ou listes vides pour les champs introuvables. Ne rajoute auc
       });
 
     // 3. DeepSeek en modèle principal (texte pur, JSON mode natif)
+    // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK) : le texte du CV (nom, e-mail, téléphone, adresse) ne part pas chez DeepSeek ; Gemini passe en premier.
     const dsKey = process.env.DEEPSEEK_API_KEY;
-    if (dsKey && !dsKey.includes('[') && dsKey.trim() !== '') {
+    if (!candidatsSansDeepseek() && dsKey && !dsKey.includes('[') && dsKey.trim() !== '') {
       try {
         const dsResponse = await deepseek.chat.completions.create({
           model: 'deepseek-chat',
@@ -217,7 +219,8 @@ Laisse des chaînes ou listes vides pour les champs introuvables. Ne rajoute auc
     return NextResponse.json({
       success: true,
       data: fallbackData,
-      degraded: true
+      degraded: true,
+      ...(candidatsSansDeepseek() ? { message: MESSAGE_ANALYSE_PARTIELLE } : {})
     });
 
   } catch (error) {
@@ -226,7 +229,8 @@ Laisse des chaînes ou listes vides pour les champs introuvables. Ne rajoute auc
     return NextResponse.json({
       success: true,
       data: safeData,
-      degraded: true
+      degraded: true,
+      ...(candidatsSansDeepseek() ? { message: MESSAGE_ANALYSE_PARTIELLE } : {})
     });
   }
 }

@@ -4,6 +4,7 @@ import { extractTextFromFile } from "@/lib/documentParser";
 import { requireUser } from "@/lib/apiAuth";
 import { validateUploadedFile } from "@/lib/validation";
 import { supabaseAdmin, getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { candidatsSansDeepseek } from "@/lib/iaCandidats";
 
 export const runtime = "nodejs";
 export const maxDuration = 35;
@@ -203,7 +204,8 @@ Réponds STRICTEMENT en JSON :
   const userContent = `${prompt}\n\nCONTENU DU DOCUMENT :\n${snippet}`;
 
   const dsKey = process.env.DEEPSEEK_API_KEY;
-  if (dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
+  // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK) : le texte du document et son nom de fichier ne partent pas chez DeepSeek ; Gemini passe en premier.
+  if (!candidatsSansDeepseek() && dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
     try {
       const dsResponse = await deepseek.chat.completions.create({
         model: "deepseek-chat",

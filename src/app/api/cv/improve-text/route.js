@@ -3,13 +3,9 @@ import OpenAI from "openai";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { z } from "zod";
+import { candidatsSansDeepseek, appelerGeminiTexte } from "@/lib/iaCandidats";
 
 export const runtime = "nodejs";
-
-const groq = new OpenAI({
-  apiKey: process.env.GROQ_API_KEY || "dummy",
-  baseURL: "https://api.groq.com/openai/v1",
-});
 
 const deepseek = new OpenAI({
   apiKey: process.env.DEEPSEEK_API_KEY || "dummy",
@@ -25,26 +21,10 @@ On te fournit la description d'une expérience professionnelle rédigée par un 
 verbes d'action, résultats concrets/chiffrés si plausibles, phrases courtes, sans emojis ni markdown.
 Réponds UNIQUEMENT avec le texte réécrit, sans préambule ni guillemets, dans la même langue que le texte fourni.`;
 
-async function improveWithGroq(text) {
-  const groqKey = process.env.GROQ_API_KEY;
-  if (!groqKey || groqKey.includes("[") || groqKey.trim() === "") return null;
-  try {
-    const response = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: text },
-      ],
-      temperature: 0.4,
-    });
-    return response.choices[0]?.message?.content?.trim() || null;
-  } catch (err) {
-    console.error("[CV improve-text] Échec Groq, essai avec DeepSeek...", err.message);
-    return null;
-  }
-}
-
+// Groq retiré de cette route le 11/12/2026 : son modèle (llama-3.3-70b-versatile) n'existe plus chez Groq, la demande partait pour rien. Décision : le supprimer
+// plutôt que de passer à un autre modèle, pour ne pas laisser le texte du candidat chez un prestataire de plus.
 async function improveWithDeepSeek(text) {
+  if (candidatsSansDeepseek()) return null; // option prudente : rien ne part chez DeepSeek
   const dsKey = process.env.DEEPSEEK_API_KEY;
   if (!dsKey || dsKey.includes("[") || dsKey.trim() === "") return null;
   try {
@@ -61,6 +41,12 @@ async function improveWithDeepSeek(text) {
     console.error("[CV improve-text] Échec DeepSeek:", err.message);
     return null;
   }
+}
+
+// Option prudente : Gemini seul (le texte de l'expérience ne part pas chez DeepSeek).
+async function improveWithGemini(text) {
+  const texte = await appelerGeminiTexte({ systemPrompt: SYSTEM_PROMPT, userPrompt: text, temperature: 0.4, maxOutputTokens: 1024 });
+  return texte ? texte.trim() : null;
 }
 
 export async function POST(req) {
@@ -103,7 +89,9 @@ export async function POST(req) {
       );
     }
 
-    const improved = (await improveWithGroq(parsed.data.text)) || (await improveWithDeepSeek(parsed.data.text));
+    const improved = candidatsSansDeepseek()
+      ? await improveWithGemini(parsed.data.text)
+      : await improveWithDeepSeek(parsed.data.text);
 
     if (!improved) {
       // Rembourse le crédit consommé : l'utilisateur ne doit pas payer un
