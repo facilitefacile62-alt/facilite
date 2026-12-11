@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import OpenAI from "openai";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
+import { refuserSiQuotaOutilsIaAtteint } from "@/lib/aiQuota";
 
 export const runtime = "nodejs";
 
@@ -62,6 +63,11 @@ export async function POST(req) {
         { status: 400 }
       );
     }
+
+    // Outil IA payant : 3 utilisations par jour et par compte (décision du 11/12/2026, src/lib/aiQuota.js). Compté ICI — requête valide, juste avant l'appel IA —
+    // pour qu'une requête mal formée n'use pas l'un des trois essais.
+    const quotaOutilsIa = await refuserSiQuotaOutilsIaAtteint(user.id);
+    if (quotaOutilsIa) return quotaOutilsIa;
 
     const systemPrompt = `Tu es un Expert E-Commerce & SEO Marketplace Senior spécialisé dans le marché sénégalais (Dakar, Thiès, Touba...).
 Ton rôle : À partir d'un nom de produit brut ou approximatif saisi par un vendeur, tu dois :

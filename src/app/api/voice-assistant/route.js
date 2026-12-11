@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import { requireUser, checkRateLimit } from '@/lib/apiAuth';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/env';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+import { checkAiQuota } from '@/lib/aiQuota';
 
 export const runtime = 'nodejs';
 
@@ -253,6 +254,12 @@ export async function POST(req) {
 
     if (!message || typeof message !== 'string') {
       return NextResponse.json({ error: "Message invalide" }, { status: 400 });
+    }
+
+    // Assistant d'aide (base de connaissances fermée) : pas un outil payant, donc PAS la limite de 3 par jour — mais jusqu'ici aucun plafond quotidien (seulement
+    // 20 requêtes par minute, soit des milliers d'appels de synthèse vocale par jour et par compte). Compteur ordinaire de 40 par jour, comme les autres routes IA.
+    if (!(await checkAiQuota(user.id))) {
+      return NextResponse.json({ error: "Vous avez atteint la limite quotidienne d'utilisation de l'assistant. Réessayez demain." }, { status: 429 });
     }
 
     const apiKey = process.env.GEMINI_API_KEY;

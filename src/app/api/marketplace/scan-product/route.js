@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import OpenAI from "openai";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
+import { refuserSiQuotaOutilsIaAtteint } from "@/lib/aiQuota";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -223,11 +224,13 @@ export async function POST(req) {
 
     // Vérification d'authentification facultative ou souple
     const authHeader = req.headers.get("authorization") || "";
+    let utilisateurId = null; // renseigné seulement pour un compte connecté : seul un compte peut être compté par le quota des outils IA
     if (authHeader.startsWith("Bearer ")) {
       const { user, error: authError } = await requireUser(req);
       if (!authError && user?.id) {
         const { allowed, error: rateError } = await checkRateLimit(user.id);
         if (!allowed && rateError) return rateError;
+        utilisateurId = user.id;
       }
     }
 
@@ -294,6 +297,13 @@ export async function POST(req) {
         { success: false, error: "Veuillez fournir une image de produit à analyser." },
         { status: 400 }
       );
+    }
+
+    // Outil IA payant : 3 utilisations par jour et par compte (décision du 11/12/2026, src/lib/aiQuota.js), compté juste avant l'appel IA.
+    // Un appel SANS compte (authentification facultative sur cette route) ne peut pas être compté par compte : voir le rapport du 11/12/2026.
+    if (utilisateurId) {
+      const quotaOutilsIa = await refuserSiQuotaOutilsIaAtteint(utilisateurId);
+      if (quotaOutilsIa) return quotaOutilsIa;
     }
 
     // 1. Essai avec Gemini Vision

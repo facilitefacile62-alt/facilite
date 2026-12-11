@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { extractTextFromFile } from "@/lib/documentParser";
 import { requireUser } from "@/lib/apiAuth";
+import { checkAiQuota } from "@/lib/aiQuota";
 import { validateUploadedFile } from "@/lib/validation";
 import { supabaseAdmin, getSupabaseAdmin } from "@/lib/supabaseAdmin";
 
@@ -273,7 +274,9 @@ export async function POST(req) {
     const extractedText = await extractTextFromFile(buffer, file.name, file.type);
 
     // 2. Classification IA & Extraction d'identité avec repli heuristique
-    let aiResult = await classifyWithAI(extractedText, file.name);
+    // Import de CV : reste GRATUIT (décision du 11/12/2026), avec sa propre limite (compteur ordinaire de 40 par jour). Limite atteinte : on saute l'IA et on
+    // classe avec l'heuristique ci-dessous — l'envoi du document n'échoue jamais pour cause de quota.
+    let aiResult = (await checkAiQuota(user.id)) ? await classifyWithAI(extractedText, file.name) : null;
     let docType = aiResult?.type;
     let extractedFullName = aiResult?.fullName;
     let extractedEmail = aiResult?.email;

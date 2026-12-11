@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import { requireUser, checkRateLimit } from '@/lib/apiAuth';
+import { refuserSiQuotaOutilsIaAtteint } from '@/lib/aiQuota';
 
 export const runtime = 'nodejs';
 
@@ -61,6 +62,11 @@ export async function POST(req) {
     }
 
     const texteNettoye = texte.trim();
+
+    // Outil IA payant : 3 utilisations par jour et par compte (décision du 11/12/2026, src/lib/aiQuota.js). Compté ICI — requête valide, juste avant l'appel IA —
+    // pour qu'une requête mal formée n'use pas l'un des trois essais.
+    const quotaOutilsIa = await refuserSiQuotaOutilsIaAtteint(user.id);
+    if (quotaOutilsIa) return quotaOutilsIa;
 
     // 3. Construction du prompt optimisé selon le contexte
     let promptContexte = "";
