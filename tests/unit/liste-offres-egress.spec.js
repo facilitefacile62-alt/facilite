@@ -15,16 +15,18 @@ const COLONNES_REELLES = [
   "salary_range", "image_url", "audio_url", "contact_email", "contact_phone", "contact_whatsapp", "external_link", "application_url", "application_email",
   "additional_info", "recruiter_id", "listing_type", "min_education_level", "min_education_level_code", "requires_cover_letter", "is_sponsored",
   "sponsor_priority", "sponsored_until", "view_count", "archived_at", "is_test_account", "embedding", "recherche_norm",
+  // Ajoutée par la migration 20261211100000 (formule Gratuit du recruteur).
+  "candidatures_dans_facilite",
 ];
 // Lues par les écrans de liste (voir l'audit dans la description de la PR) : tout le reste est exclu des listes.
 const EXCLUES = ["embedding", "recherche_norm", "additional_info", "updated_at", "status_updated_at", "archived_at", "min_education_level", "is_test_account", "requires_cover_letter"];
 const FICHIERS_LISTES = ["src/app/page.js", "src/app/HomeClient.jsx", "src/app/offres/OffresClient.jsx", "src/app/recherche/page.js"];
 
 test.describe("colonnes des listes d'offres", () => {
-  test("26 colonnes, toutes réelles, sans doublon ; ni embedding, ni recherche_norm, ni les six colonnes jamais lues", async () => {
+  test("27 colonnes, toutes réelles, sans doublon ; ni embedding, ni recherche_norm, ni les six colonnes jamais lues", async () => {
     const { COLONNES_LISTE_OFFRES, SELECT_LISTE_OFFRES } = await colonnes();
-    expect(COLONNES_LISTE_OFFRES).toHaveLength(26);
-    expect(new Set(COLONNES_LISTE_OFFRES).size).toBe(26);
+    expect(COLONNES_LISTE_OFFRES).toHaveLength(27);
+    expect(new Set(COLONNES_LISTE_OFFRES).size).toBe(27);
     for (const c of COLONNES_LISTE_OFFRES) expect(COLONNES_REELLES, c).toContain(c);
     for (const c of EXCLUES) expect(COLONNES_LISTE_OFFRES, c).not.toContain(c);
     expect(SELECT_LISTE_OFFRES.split(", ")).toEqual(COLONNES_LISTE_OFFRES);

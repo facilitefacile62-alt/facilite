@@ -380,6 +380,14 @@ export async function POST(req) {
       // (20260827130000_candidature_unique_par_offre.sql) : ce n'est pas une
       // panne, c'est une règle métier. Un 500 « Impossible d'enregistrer »
       // laisserait le candidat croire à un bug et réessayer indéfiniment.
+      // Recruteur sans formule payante (trg_candidature_recruteur_gratuit, migration 20261211100000) : il ne reçoit pas les candidatures
+      // dans Facilité. Le candidat doit joindre le contact de l'offre ; ce n'est pas une panne.
+      if (candidatureError.hint === "candidatures_hors_facilite") {
+        return NextResponse.json(
+          { error: "Ce recruteur ne reçoit pas les candidatures dans Facilité : contactez-le directement avec le contact indiqué sur l'offre.", code: "candidatures_hors_facilite" },
+          { status: 409 }
+        );
+      }
       if (candidatureError.code === "23505") {
         return NextResponse.json(
           { error: "Vous avez déjà postulé à cette offre.", code: "candidature_doublon" },

@@ -122,7 +122,7 @@ export function useOffresReelles(limite = 30, etat: EtatOffres = 'disponibles') 
         const { data: lignes, error } = await appliquerEtat(
           supabase
             .from('job_offers')
-            .select('id, title, company, location, contract_type, salary_range, description, contact_email, contact_phone, contact_whatsapp, external_link, application_url, application_email, deadline, image_url, audio_url, created_at, listing_type, view_count, status'),
+            .select('id, title, company, location, contract_type, salary_range, description, contact_email, contact_phone, contact_whatsapp, external_link, application_url, application_email, deadline, image_url, audio_url, created_at, listing_type, view_count, status, candidatures_dans_facilite'),
           etat
         )
           .order('created_at', { ascending: false })
