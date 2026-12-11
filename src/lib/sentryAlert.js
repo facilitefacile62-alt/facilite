@@ -47,10 +47,24 @@ export function captureCriticalPaymentError(message, extra = {}) {
   }
 }
 
+// Erreurs sans conséquence, qui ne méritent jamais d'e-mail d'alerte (elles restent visibles dans Sentry).
+//  - « The destination stream closed early » : le visiteur a fermé la page ou coupé sa connexion pendant que le serveur lui envoyait
+//    la réponse. Rien à corriger côté site.
+const ERREURS_NON_CRITIQUES = [/the destination stream closed early/i];
+
+// Vrai quand TOUTES les exceptions de l'événement sont de cette famille : une exception inconnue dans la même chaîne reste critique.
+function estErreurNonCritique(event) {
+  const valeurs = event?.exception?.values;
+  if (!Array.isArray(valeurs) || valeurs.length === 0) return false;
+  return valeurs.every((v) => ERREURS_NON_CRITIQUES.some((motif) => motif.test(`${v?.type || ""} ${v?.value || ""}`)));
+}
+
 export function isCriticalSentryEvent(event) {
   if (!event) return false;
-  if (event.exception?.values?.length > 0) return true;
-  return event.tags?.critical === "true" || event.tags?.critical === true;
+  // Une marque « critical » posée à la main l'emporte toujours (échecs de paiement et de webhook).
+  if (event.tags?.critical === "true" || event.tags?.critical === true) return true;
+  if (event.exception?.values?.length > 0) return !estErreurNonCritique(event);
+  return false;
 }
 
 // Hôtes qui désignent un poste de développement : boucle locale, noms .localhost / .local, réseaux privés (192.168.x.x, 10.x.x.x, 172.16-31.x.x).

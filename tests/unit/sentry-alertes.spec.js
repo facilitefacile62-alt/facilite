@@ -1,7 +1,8 @@
 const { test, expect } = require("@playwright/test");
-const { estServeurLocal, sendCriticalAlertEmail } = require("../../src/lib/sentryAlert");
+const { estServeurLocal, sendCriticalAlertEmail, isCriticalSentryEvent } = require("../../src/lib/sentryAlert");
 
-// Amélioration des alertes e-mail critiques (11/12/2026) : (1) aucune alerte depuis un serveur local.
+// Amélioration des alertes e-mail critiques (11/12/2026) : (1) aucune alerte depuis un serveur local ;
+// (2) « The destination stream closed early » classée non critique.
 
 const evenement = (url, extra = {}) => ({
   exception: { values: [{ type: "TypeError", value: "boom" }] },
@@ -70,5 +71,44 @@ test.describe("Alerte e-mail — serveur local", () => {
     }
     expect(messages.some((m) => m.includes("serveur local"))).toBe(true);
     expect(messages.some((m) => m.includes("RESEND_API_KEY"))).toBe(false);
+  });
+});
+
+test.describe("Alerte e-mail — « The destination stream closed early » (non critique)", () => {
+  const fluxFerme = (message) => ({ exception: { values: [{ type: "Error", value: message }] } });
+
+  test("l'erreur de flux coupé par le visiteur n'est pas critique", () => {
+    expect(isCriticalSentryEvent(fluxFerme("The destination stream closed early."))).toBe(false);
+    expect(isCriticalSentryEvent(fluxFerme("the destination stream closed early"))).toBe(false);
+    expect(isCriticalSentryEvent(fluxFerme("Error: The destination stream closed early. (while streaming /api/x)"))).toBe(false);
+  });
+
+  test("une autre exception reste critique", () => {
+    expect(isCriticalSentryEvent(fluxFerme("boom"))).toBe(true);
+    expect(isCriticalSentryEvent(fluxFerme("The source stream closed early."))).toBe(true);
+  });
+
+  test("une chaîne d'exceptions dont une seule est inconnue reste critique", () => {
+    const ev = {
+      exception: {
+        values: [
+          { type: "Error", value: "The destination stream closed early." },
+          { type: "TypeError", value: "Cannot read properties of undefined" },
+        ],
+      },
+    };
+    expect(isCriticalSentryEvent(ev)).toBe(true);
+  });
+
+  test("une marque « critical » posée à la main l'emporte sur la liste des erreurs sans conséquence", () => {
+    const ev = { ...fluxFerme("The destination stream closed early."), tags: { critical: "true" } };
+    expect(isCriticalSentryEvent(ev)).toBe(true);
+  });
+
+  test("le reste de la classification ne change pas", () => {
+    expect(isCriticalSentryEvent({ message: "paiement refusé", tags: { critical: "true" } })).toBe(true);
+    expect(isCriticalSentryEvent({ message: "info banale" })).toBe(false);
+    expect(isCriticalSentryEvent({ exception: { values: [] } })).toBe(false);
+    expect(isCriticalSentryEvent(null)).toBe(false);
   });
 });
