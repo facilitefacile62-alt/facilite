@@ -163,7 +163,7 @@ RETURNS TABLE(intention_id UUID, resultat TEXT)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $$
 DECLARE
   v_user_id UUID := auth.uid();
   v_email TEXT;
@@ -282,7 +282,7 @@ BEGIN
 
   RETURN;
 END;
-$;
+$$;
 
 -- ---------------------------------------------------------------------
 -- 4. Offres déjà publiées + journal de la bascule

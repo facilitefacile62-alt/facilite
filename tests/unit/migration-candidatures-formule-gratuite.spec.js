@@ -104,3 +104,12 @@ test("code qui accompagne : colonnes de liste et de fiche, deux lectures de l'ap
   expect(bloc.toLowerCase()).not.toMatch(/formule|essentiel|prix|fcfa|payer/);
   expect(debut).toBeLessThan(route.indexOf('candidatureError.code === "23505"')); // avant le cas du doublon
 });
+
+test("délimiteurs de corps de fonction intacts : chaque « $$ » ouvrant a son « $$ » fermant (une recopie par script les avait réduits à « $ »)", () => {
+  expect(SQL).not.toMatch(/^AS \$\s*$/m);
+  expect(SQL).not.toMatch(/^\$;\s*$/m);
+  const delimiteurs = SQL.match(/\$\$/g) || [];
+  expect(delimiteurs.length % 2).toBe(0);
+  // 5 fonctions + le bloc DO = 6 corps, donc 12 délimiteurs
+  expect(delimiteurs).toHaveLength(12);
+});
