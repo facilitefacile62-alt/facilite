@@ -199,7 +199,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 // notifications Facilité hors contexte.
 const TYPES_NOTIF_FACILITE = new Set([
   "jobs", "posts", "mentions", "candidature", "reponse", "badge",
-  "message", "system", "document_access", "document_delivery", "support_escalade",
+  "message", "system", "document_access", "document_delivery", "support_escalade", "candidature_envoyee",
 ]);
 const TYPES_NOTIF_MARKETPLACE = new Set(["marketplace_signalement"]);
 
@@ -407,6 +407,8 @@ export default function Header() {
     title:
       n.type === "candidature"
         ? "Nouvelle candidature"
+        : n.type === "candidature_envoyee"
+        ? "Candidature envoyée"
         : n.type === "reponse"
         ? "Réponse recruteur"
         : n.type === "jobs"
@@ -426,6 +428,8 @@ export default function Header() {
     badgeIcon:
       n.type === "candidature"
         ? "fa-gem"
+        : n.type === "candidature_envoyee"
+        ? "fa-paper-plane"
         : n.type === "reponse"
         ? "fa-reply"
         : n.type === "jobs"
@@ -440,6 +444,8 @@ export default function Header() {
         ? "bg-[#1877F2]"
         : n.type === "candidature"
         ? "bg-[#9333EA]"
+        : n.type === "candidature_envoyee"
+        ? "bg-[#10B981]"
         : n.type === "message"
         ? "bg-[#10B981]"
         : "bg-[#1877F2]",

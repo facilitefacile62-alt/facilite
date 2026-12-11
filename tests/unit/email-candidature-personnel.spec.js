@@ -4,7 +4,7 @@ const path = require("path");
 
 /**
  * E-mail de candidature reçu par le recruteur : il se présente comme un message écrit par le candidat (objet, nom d'expéditeur, corps, signature), sans aucune
- * mention de la plateforme ; « Répondre » écrit au candidat. L'e-mail de confirmation du candidat garde son nom.
+ * mention de la plateforme ; « Répondre » écrit au candidat. Le candidat ne reçoit plus d'e-mail de confirmation (notification dans Facilité à la place).
  */
 const racine = path.join(__dirname, "../..");
 const lire = (p) => fs.readFileSync(path.join(racine, p), "utf8").replace(/\r\n/g, "\n");
@@ -83,13 +83,13 @@ test("téléphone et ville du profil du candidat : ajoutés à la phrase de rép
   expect(construireEmailRecruteur({ ...base, nomsPieces: ["CV_Awa.pdf", "Lettre_de_motivation_Awa.pdf"] }).text).toContain("mon CV et ma lettre de motivation");
 });
 
-test("la route de candidature utilise ce modèle pour le recruteur ; la confirmation du candidat est inchangée", () => {
+test("la route de candidature utilise ce modèle pour le recruteur ; le candidat ne reçoit plus d'e-mail de confirmation (11/12/2026)", () => {
   const r = lire("src/app/api/postuler/route.js");
   expect(r).toContain('import { construireEmailRecruteur } from "@/lib/emailCandidature";');
   expect(r).toContain("...emailRecruteur,");
   expect(r).toContain("telephone: telephoneCandidat,");
   expect(r).not.toContain("[Facilite] Candidature");
   expect(r).not.toContain("Nouvelle candidature reçue");
-  expect(r).toContain("Confirmation de votre candidature :");
-  expect(r).toContain("from: candidateSender,");
+  expect(r).not.toContain("Confirmation de votre candidature :");
+  expect(r).not.toContain("candidateSender");
 });

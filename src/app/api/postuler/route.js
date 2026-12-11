@@ -395,15 +395,16 @@ export async function POST(req) {
 
     // Configuration et adresses e-mail
     const isProd = process.env.NODE_ENV === "production";
+    // UN SEUL e-mail par candidature (décision du 11/12/2026) : celui du recruteur, avec le CV en pièce jointe. Le candidat n'en reçoit plus : il
+    // voit « Votre candidature a bien été envoyée » à l'écran, reçoit une notification dans Facilité (déclencheur de base, voir la migration
+    // 20261211120000_notification_candidature_envoyee.sql) et retrouve la candidature dans « Mes candidatures ». Cela économise le quota de Resend.
     const recruiterSender = process.env.RESEND_FROM_RECRUITER || (isProd ? "Facilite Recrutement <recrutement@ffacilite.com>" : "Facilite Recrutement <onboarding@resend.dev>");
-    const candidateSender = process.env.RESEND_FROM_CANDIDATE || (isProd ? "Facilite <noreply@ffacilite.com>" : "Facilite <onboarding@resend.dev>");
-    
-    // On est en mode onboarding si l'un des expéditeurs contient onboarding@resend.dev
-    const isResendOnboarding = recruiterSender.includes("onboarding@resend.dev") || candidateSender.includes("onboarding@resend.dev");
+
+    // On est en mode onboarding si l'expéditeur contient onboarding@resend.dev
+    const isResendOnboarding = recruiterSender.includes("onboarding@resend.dev");
 
     const testRecipient = isResendOnboarding ? (process.env.RESEND_TEST_RECIPIENT || process.env.RESEND_VERIFIED_EMAIL || null) : null;
     const finalRecruiterEmail = testRecipient || recruiterEmail;
-    const finalCandidateEmail = testRecipient || email;
 
     // Auto-création d'une conversation et d'un message 'OFFRE' dans Supabase,
     // uniquement pour une vraie offre recruteur (le flux historique n'a pas
@@ -553,54 +554,6 @@ export async function POST(req) {
       if (error) {
         console.error("[Resend] Échec e-mail recruteur (candidature déjà enregistrée) :", handleResendError(error));
         emailDelivered = false;
-      }
-    }
-
-    const { error } = await resend.emails.send({
-      from: candidateSender,
-      to: finalCandidateEmail,
-      subject: `Confirmation de votre candidature : ${customSubject || jobTitle} chez ${company}`,
-      html: `
-        <div style="font-family: sans-serif; line-height: 1.5; color: #333;">
-          <h2 style="color: #10E688;">Bonjour ${fullName},</h2>
-          <p>Nous vous confirmons que votre candidature pour le poste de <strong>${customSubject || jobTitle}</strong> chez <strong>${company}</strong> a bien été transmise avec succès (avec ${allAttachments.length} pièce(s) jointe(s)).</p>
-          <p>Le recruteur étudiera votre profil avec la plus grande attention. Vous serez recontacté(e) directement par e-mail si votre candidature est retenue.</p>
-          <br/>
-          <p style="border-top: 1px solid #eee; padding-top: 15px; font-size: 12px; color: #777;">
-            Cordialement,<br/>
-            L'équipe de recrutement Facilite
-          </p>
-        </div>
-      `,
-    });
-
-    if (error) {
-      console.error("[Resend] Échec e-mail candidat (candidature déjà enregistrée) :", handleResendError(error));
-      emailDelivered = false;
-    }
-
-    // 7. Enregistrement automatique de l'e-mail dans la messagerie interne Supabase (messages)
-    // Décision explicite : sans recruteur identifié, aucun message n'est créé
-    // (ni ici ni au point 4 ci-dessus) — l'ancien fallback sender_id :
-    // offerRecruiterId || user.id envoyait un message du candidat à lui-même
-    // dans ce cas, un bug que ce garde corrige.
-    if (publieurRecoitMessages) {
-      try {
-        const emailContentText = `📧 [E-mail de confirmation] Candidature transmise avec succès pour le poste de ${jobTitle} chez ${company}.\n\nLe recruteur (${finalRecruiterEmail}) étudiera votre profil avec attention.`;
-        const { error: confirmMsgError } = await supabase.from("messages").insert({
-          sender_id: offerRecruiterId,
-          receiver_id: user.id,
-          conversation_id: conversationId,
-          content: emailContentText,
-          type_discussion: "OFFRE",
-          job_offer_id: jobOfferId || null,
-          created_at: new Date().toISOString()
-        });
-        if (confirmMsgError) {
-          console.error("Erreur d'enregistrement du message de confirmation:", confirmMsgError.message);
-        }
-      } catch (msgErr) {
-        console.error("Erreur de synchronisation de l'e-mail dans la messagerie Supabase:", msgErr?.message);
       }
     }
 

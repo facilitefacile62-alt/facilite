@@ -50,7 +50,7 @@ export default function ConfidentialitePage() {
     { nom: "OpenAI", role: "Traitement par intelligence artificielle", detail: "Diagnostic de CV, scan et optimisation des annonces Marketplace, extraction et classification de documents, matching recruteur et amélioration de texte de CV." },
     { nom: "KPay et PayDunya", role: "Paiement", detail: "Encaissement des commandes. Vos coordonnées bancaires sont saisies chez eux et ne transitent jamais par Facilité." },
     { nom: "Orange Money (Orange Sonatel)", role: "Paiement", detail: "Intégration directe (contrairement à Wave, qui passe par le paiement hébergé de KPay/PayDunya) pour la formation de rédaction de CV et l'achat de jetons. Vos coordonnées de paiement sont saisies chez eux et ne transitent jamais par Facilité." },
-    { nom: "Resend", role: "Envoi des e-mails", detail: "Confirmations d'inscription, alertes et notifications de candidature." },
+    { nom: "Resend", role: "Envoi des e-mails", detail: "Confirmations d'inscription, alertes de sécurité et envoi des candidatures aux recruteurs." },
     { nom: "Twilio", role: "Notifications WhatsApp", detail: "Envoi des confirmations d'achat par WhatsApp : votre numéro de téléphone, votre nom complet et les détails de la facture lui sont transmis." },
     { nom: "Daily.co", role: "Entretiens vidéo", detail: "Transport des flux audio et vidéo pendant un entretien." },
     { nom: "Cloudflare R2", role: "Stockage de fichiers", detail: "Stockage complémentaire des documents." },

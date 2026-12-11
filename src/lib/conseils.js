@@ -239,7 +239,7 @@ export const PAGES_CONSEILS = [
       {
         h2: "Postuler depuis Facilité",
         paragraphes: [
-          "Sur une offre de Facilité, le bouton Postuler vous permet d'écrire un message et de joindre votre CV. Votre candidature part par e-mail vers le recruteur, qui peut vous répondre directement, et vous recevez un e-mail de confirmation. Certaines offres proposent aussi un contact direct, par exemple un bouton WhatsApp ou une adresse e-mail : l'offre indique ce que le recruteur accepte.",
+          "Sur une offre de Facilité, le bouton Postuler vous permet d'écrire un message et de joindre votre CV. Votre candidature part par e-mail vers le recruteur, qui peut vous répondre directement. Vous recevez une notification dans Facilité et vous la retrouvez dans « Mes candidatures » : aucun e-mail de confirmation ne vous est envoyé. Certaines offres proposent aussi un contact direct, par exemple un bouton WhatsApp ou une adresse e-mail : l'offre indique ce que le recruteur accepte.",
           "Avant de postuler, [[/creer-cv|préparez votre CV]] et lisez bien l'offre. Vous pouvez parcourir [[/offres|toutes les offres disponibles]] et choisir celles qui correspondent à votre profil.",
         ],
       },

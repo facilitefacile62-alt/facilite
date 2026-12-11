@@ -210,12 +210,12 @@ function FeuilleCandidature({ visible, offre, onFermer, onEnvoyee }: Props) {
             <Text className="text-[23px] font-black text-[#1A1A1A] mt-4">Candidature Envoyée !</Text>
             <Text className="text-[14px] text-center mt-3 leading-[21px]" style={{ color: 'rgba(0,0,0,0.6)' }}>
               Votre candidature pour <Text className="font-extrabold text-[#1A1A1A]">{offre.titre}</Text> chez{' '}
-              <Text className="font-extrabold text-[#1A1A1A]">{offre.entreprise}</Text> a bien été transmise avec toutes vos
+              <Text className="font-extrabold text-[#1A1A1A]">{offre.entreprise}</Text> a bien été envoyée avec toutes vos
               pièces jointes.
             </Text>
             <Text className="text-[12.5px] text-center mt-3" style={{ color: 'rgba(0,0,0,0.45)' }}>
-              Vous recevrez un e-mail de confirmation à l&apos;adresse{' '}
-              <Text className="font-extrabold text-[#1A1A1A]">{email}</Text>.
+              Vous la retrouvez dans <Text className="font-extrabold text-[#1A1A1A]">Mes candidatures</Text>, et une
+              notification vous a été ajoutée dans Facilité.
             </Text>
             <Pressable
               onPress={fermerConfirmation}

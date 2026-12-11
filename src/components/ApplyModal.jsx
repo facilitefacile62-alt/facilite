@@ -418,10 +418,10 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
             <div className="space-y-2 px-1">
               <h4 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">Candidature Envoyée !</h4>
               <p className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-300 max-w-sm mx-auto leading-relaxed">
-                Votre candidature pour <span className="text-gray-900 dark:text-white font-extrabold">{subject || (selectedLang === "FR" ? job.titleFR : job.titleEN)}</span> chez <span className="text-gray-900 dark:text-white font-extrabold">{job.company}</span> a bien été transmise avec toutes vos pièces jointes.
+                Votre candidature pour <span className="text-gray-900 dark:text-white font-extrabold">{subject || (selectedLang === "FR" ? job.titleFR : job.titleEN)}</span> chez <span className="text-gray-900 dark:text-white font-extrabold">{job.company}</span> a bien été envoyée avec toutes vos pièces jointes.
               </p>
               <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium pt-2">
-                Vous recevrez un e-mail de confirmation à l&apos;adresse <strong className="text-gray-700 dark:text-gray-200">{email}</strong>.
+                Vous la retrouvez à tout moment dans <Link href="/candidat/candidatures" className="font-bold text-gray-700 dark:text-gray-200 underline">Mes candidatures</Link>, et une notification vous a été ajoutée dans Facilité.
               </p>
             </div>
             <div className="pt-2">
