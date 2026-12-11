@@ -16,7 +16,7 @@ const PLATEFORMES = ["ios", "android"];
 const ETATS_INTERRUPTEUR = [true, false, undefined, null, "true", 1];
 
 test.describe("règle des biens numériques : iPhone ET Android", () => {
-  test("l'achat n'est JAMAIS autorisé, sur aucune plateforme, quelle que soit la valeur de l'interrupteur ; marqueur d'identité posé sur iOS seulement", async () => {
+  test("l'achat n'est JAMAIS autorisé, sur aucune plateforme, quelle que soit la valeur de l'interrupteur ; marqueur d'identité posé sur iOS ET sur Android", async () => {
     const { achatNumeriqueAutorise, marqueurAgentUtilisateur, MARQUEUR_APP_IOS } = await logique();
     for (const os of [...PLATEFORMES, "web", "windows", "", undefined]) {
       for (const ouvert of ETATS_INTERRUPTEUR) {
@@ -24,7 +24,8 @@ test.describe("règle des biens numériques : iPhone ET Android", () => {
       }
     }
     expect(marqueurAgentUtilisateur("ios")).toBe(MARQUEUR_APP_IOS);
-    expect(marqueurAgentUtilisateur("android")).toBeUndefined();
+    expect(marqueurAgentUtilisateur("android")).toBe("FaciliteApp/android"); // marqueur Android posé depuis le 11/12/2026 (le site s'en sert, voir marqueur-app-facilite.spec.js)
+    expect(marqueurAgentUtilisateur("web")).toBeUndefined();
   });
 
   test("aucune exception administrateur : l'administrateur voit les interrupteurs ouverts mais l'achat reste interdit sur iPhone et sur Android", async () => {

@@ -43,8 +43,22 @@
 
 const CLE = "facilite:contexte-play";
 
+// L'APPLICATION FACILITÉ ELLE-MÊME (Expo, iPhone ET Android), pas seulement la TWA : ses pages du site s'ouvrent dans une WebView dont l'identité
+// (user-agent) porte « FaciliteApp/ios » ou « FaciliteApp/android » (posée par mobile/src/lib/biensNumeriquesLogique.ts, `applicationNameForUserAgent`).
+// Avant le 11/12/2026 la détection ne voyait que la TWA (referrer « android-app:// ») : la WebView Expo n'en pose aucun, donc la fenêtre de paiement
+// de CV de /creer-cv, Premium et la formation s'y affichaient dès que leur écran était ouvert (interrupteur ouvert, ou compte administrateur).
+// Les deux fonctions ci-dessous sont PURES (testables sans navigateur).
+export function agentUtilisateurEstApp(agent) {
+  return /(?:^|\s)FaciliteApp\/(?:ios|android)\b/i.test(String(agent || ""));
+}
+// Second signal : le cookie durable « app_embed=1 » que le pont de session de l'application (src/app/auth/mobile-bridge) et src/proxy.js posent dans
+// sa WebView. Le navigateur d'une personne ne l'a jamais (jar de cookies propre à l'application).
+export function cookieEstApp(cookie) {
+  return /(?:^|;\s*)app_embed=1(?:;|$)/.test(String(cookie || ""));
+}
+
 /**
- * @returns {boolean} vrai uniquement si l'on tourne dans l'app Android.
+ * @returns {boolean} vrai uniquement si l'on tourne dans une application : la TWA Android de Google Play, ou l'application Facilité (iPhone ET Android).
  *
  * En cas de doute, renvoie faux — c'est-à-dire « on est sur le web, montre
  * l'achat ». Le choix est délibéré : cette fonction est appelée depuis le
@@ -53,6 +67,18 @@ const CLE = "facilite:contexte-play";
  */
 export function estDansAppPlay() {
   if (typeof window === "undefined") return false;
+
+  // Application Facilité (WebView Expo, iPhone ET Android) : signaux présents à CHAQUE page, donc jamais mémorisés ni écrits dans le stockage.
+  try {
+    if (typeof navigator !== "undefined" && agentUtilisateurEstApp(navigator.userAgent)) return true;
+  } catch {
+    // Identité illisible : on passe aux autres signaux.
+  }
+  try {
+    if (typeof document !== "undefined" && cookieEstApp(document.cookie)) return true;
+  } catch {
+    // Cookies illisibles : on passe aux autres signaux.
+  }
 
   // Mémorisé lors d'une navigation précédente de la même session.
   try {

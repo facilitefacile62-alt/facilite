@@ -19,9 +19,14 @@ export const ID_INTERRUPTEUR_PAIEMENTS = 'feat_paiements_application';
 /** L'achat de biens numériques n'est JAMAIS autorisé dans l'application : ni iOS, ni Android, quel que soit l'interrupteur, quel que soit le rôle. */
 export const achatNumeriqueAutorise = (_os: string, _interrupteurOuvert: boolean): boolean => false;
 
-/** Marqueur ajouté à l'identité (user-agent) des pages du site ouvertes dans l'application iOS. */
+/**
+ * Marqueur ajouté à l'identité (user-agent) des pages du site ouvertes dans l'application, sur iPhone ET sur Android : le site s'en sert pour ne JAMAIS
+ * afficher une fenêtre de paiement de bien numérique (CV, Premium, formation) dans l'application, quel que soit l'interrupteur (src/lib/contextePlay.js).
+ */
+export const MARQUEUR_APP = 'FaciliteApp/';
 export const MARQUEUR_APP_IOS = 'FaciliteApp/ios';
-export const marqueurAgentUtilisateur = (os: string): string | undefined => (os === 'ios' ? MARQUEUR_APP_IOS : undefined);
+export const MARQUEUR_APP_ANDROID = 'FaciliteApp/android';
+export const marqueurAgentUtilisateur = (os: string): string | undefined => (os === 'ios' ? MARQUEUR_APP_IOS : os === 'android' ? MARQUEUR_APP_ANDROID : undefined);
 
 /** Pages du site dont le seul but est un paiement de bien numérique (Premium, formation, facturation : jetons et mise en avant) : jamais ouvertes dans l'application. */
 export const CLES_WEB_PAIEMENT = ['premium', 'formations', 'facturation'] as const;
