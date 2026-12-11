@@ -11,6 +11,7 @@
 // éprouvé en production.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { BANQUE_CV_GELEE, refuserSiBanqueGelee } from "@/lib/banqueCvGel";
 
 // Interrupteur admin « Banque de CV — Analyse IA » (migration 20261120240000). Fermé : AUCUN appel IA, pour
 // personne, administrateur compris — c'est lui qui importe, un passe-droit ne protégerait aucun crédit.
@@ -21,6 +22,8 @@ export const MESSAGE_IA_BANQUE_CV_EN_PAUSE =
   "L'analyse IA de la banque de CV est en pause (crédits IA à recharger). Elle se rouvre dans Administration → Fonctionnalités.";
 
 export async function iaBanqueCvOuverte() {
+  // Banque gelée (banqueCvGel.js) : fermé quoi que dise l'interrupteur en base.
+  if (BANQUE_CV_GELEE) return false;
   try {
     const { data } = await getSupabaseAdmin().from("feature_flags").select("enabled").eq("id", FLAG_IA_BANQUE_CV).maybeSingle();
     return data?.enabled === true;
@@ -92,6 +95,7 @@ function cleGemini() {
  * @param {string=} nomIndique nom saisi par l'admin, prioritaire sur celui deviné par le modèle
  */
 export async function categoriserCv(texteExtrait, codesNiveaux, nomIndique) {
+  refuserSiBanqueGelee();
   const cle = cleGemini();
 
   const schema = {
@@ -189,6 +193,7 @@ ${texteExtrait}
  * identique dans tout le projet.
  */
 export async function embarquerTexte(texte) {
+  refuserSiBanqueGelee();
   const res = await fetch(`${SUPABASE_URL}/functions/v1/gemini-orchestrator`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
@@ -213,6 +218,7 @@ export async function embarquerTexte(texte) {
  * @param {Array<{id:string, nom_complet:string, categorie:string, niveau_etude_code:string, annees_experience:number, competences:string[], resume_profil:string, points_forts:string[]}>} candidats
  */
 export async function diagnostiquerCandidats(poste, candidats) {
+  refuserSiBanqueGelee();
   const cle = cleGemini();
 
   const contexte = candidats

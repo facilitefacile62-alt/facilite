@@ -15,6 +15,7 @@ import { isCallerAdmin } from "@/lib/rbac";
 import { extractTextFromFile, genererApercuPdf } from "@/lib/documentParser";
 import { validateUploadedFile } from "@/lib/validation";
 import { categoriserCv, embarquerTexte, checkBanqueCvQuota, iaBanqueCvOuverte, BANQUE_CV_DAILY_QUOTA } from "@/lib/banqueCvIA";
+import { BANQUE_CV_GELEE, MESSAGE_BANQUE_CV_GELEE } from "@/lib/banqueCvGel";
 
 export const runtime = "nodejs";
 // OCR éventuel + catégorisation + embedding dans le même appel : plus long
@@ -48,6 +49,12 @@ async function authorizeAdmin(req) {
 export async function POST(req) {
   const { admin, user, error } = await authorizeAdmin(req);
   if (error) return error;
+
+  // Banque gelée (consentement des personnes non recueilli) : AUCUN import, rien n'est lu, stocké ni envoyé à l'IA.
+  // 423 « Locked », juste après le contrôle administrateur et avant toute lecture du formulaire.
+  if (BANQUE_CV_GELEE) {
+    return NextResponse.json({ error: MESSAGE_BANQUE_CV_GELEE, banque_gelee: true }, { status: 423 });
+  }
 
   // Interrupteur « Banque de CV — Analyse IA » : lu AVANT tout (quota compris). Fermé, cette route ne fait aucun appel
   // IA — ni OCR, ni catégorisation, ni embedding — et n'entame pas le quota ; le CV est simplement enregistré.

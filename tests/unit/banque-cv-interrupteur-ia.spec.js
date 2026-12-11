@@ -110,7 +110,8 @@ test.describe("Banque de CV : interrupteur IA", () => {
     expect(lire(LISTE)).toContain("iaOuverte: await iaBanqueCvOuverte()");
     const ecran = lire("src/components/BanqueCvTab.jsx");
     expect(ecran).toContain("if (typeof data.iaOuverte === \"boolean\") setIaOuverte(data.iaOuverte);");
-    expect(ecran).toContain("{iaOuverte === false && (");
+    // le bandeau « IA en pause » ne s'affiche que si la banque n'est pas gelée (le bandeau de gel prend le dessus)
+    expect(ecran).toContain("{!banqueGelee && iaOuverte === false && (");
     expect(ecran).toContain('cv.statut === "nouveau"');
     expect(ecran).toContain("En attente d&apos;analyse");
   });

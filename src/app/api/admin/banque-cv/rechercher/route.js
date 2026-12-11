@@ -21,6 +21,7 @@ import {
   BANQUE_CV_DAILY_QUOTA,
   MESSAGE_IA_BANQUE_CV_EN_PAUSE,
 } from "@/lib/banqueCvIA";
+import { BANQUE_CV_GELEE, MESSAGE_BANQUE_CV_GELEE } from "@/lib/banqueCvGel";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -41,6 +42,11 @@ export async function POST(req) {
   const admin = getSupabaseAdmin();
   if (!(await isCallerAdmin(admin, user.id))) {
     return NextResponse.json({ error: "Action réservée aux administrateurs." }, { status: 403 });
+  }
+
+  // Banque gelée (consentement non recueilli) : aucune recherche sur ces CV, donc aucun envoi à l'IA.
+  if (BANQUE_CV_GELEE) {
+    return NextResponse.json({ success: false, banque_gelee: true, error: MESSAGE_BANQUE_CV_GELEE }, { status: 423 });
   }
 
   // Interrupteur « Banque de CV — Analyse IA » : la recherche utilise l'IA deux fois (embedding du poste, puis

@@ -72,6 +72,9 @@ async function jeton() {
 }
 
 export default function BanqueCvTab() {
+  // Banque gelée (banqueCvGel.js) : aucun import, aucune recherche, aucun envoi à l'IA tant que le consentement n'est pas
+  // recueilli. Vrai tant que le serveur n'a pas répondu — jamais ouvert sur une supposition. La lecture reste permise.
+  const [banqueGelee, setBanqueGelee] = useState(true);
   // --- Référentiel des niveaux d'étude, pour l'affichage (lecture publique
   // par policy — indépendant du verrou de banque_cv). ---
   const [libellesNiveaux, setLibellesNiveaux] = useState({});
@@ -93,7 +96,7 @@ export default function BanqueCvTab() {
 
   const rechercher = async (e) => {
     e.preventDefault();
-    if (poste.trim().length < 2) return;
+    if (banqueGelee || poste.trim().length < 2) return;
     setRechercheEnCours(true);
     setErreurRecherche("");
     setResultats(null);
@@ -146,7 +149,7 @@ export default function BanqueCvTab() {
 
   const importer = async (e) => {
     e.preventDefault();
-    if (!fichierCv) return;
+    if (banqueGelee || !fichierCv) return;
     setImportEnCours(true);
     setMessageImport(null);
     try {
@@ -217,7 +220,7 @@ export default function BanqueCvTab() {
   };
 
   const lancerImportGroupe = async () => {
-    if (fichiersGroupe.length === 0) return;
+    if (banqueGelee || fichiersGroupe.length === 0) return;
     setGroupeEnCours(true);
     // Drapeau LOCAL, pas relu depuis l'état React : setEtatsGroupe est
     // asynchrone, le lire juste après l'avoir appelé renverrait encore
@@ -298,6 +301,7 @@ export default function BanqueCvTab() {
           setTotalListe(data.total || 0);
           setPageChargee(page);
           if (typeof data.iaOuverte === "boolean") setIaOuverte(data.iaOuverte);
+          if (typeof data.banqueGelee === "boolean") setBanqueGelee(data.banqueGelee);
         }
       } finally {
         setChargementListe(false);
@@ -385,7 +389,18 @@ export default function BanqueCvTab() {
 
   return (
     <div className="p-4 space-y-6">
-      {iaOuverte === false && (
+      {banqueGelee && (
+        <div
+          data-testid="banque-cv-gelee"
+          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-900"
+        >
+          <i className="fa-solid fa-lock mr-1.5"></i>
+          Banque gelée : aucun import, aucune recherche et aucun envoi à l&apos;IA tant que les personnes concernées n&apos;ont
+          pas donné leur accord. Les CV déjà présents sont conservés et restent consultables ; rien n&apos;est supprimé.
+        </div>
+      )}
+
+      {!banqueGelee && iaOuverte === false && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-semibold text-amber-900">
           <i className="fa-solid fa-circle-pause mr-1.5"></i>
           L&apos;analyse IA est en pause (crédits à recharger). Les imports sont enregistrés « en attente d&apos;analyse » sans
@@ -395,7 +410,7 @@ export default function BanqueCvTab() {
       )}
 
       {/* --- Recherche --- */}
-      <section className="bg-gray-50 rounded-2xl border border-gray-200 p-4">
+      <fieldset disabled={banqueGelee} className="min-w-0 bg-gray-50 rounded-2xl border border-gray-200 p-4 disabled:opacity-50">
         <h3 className="text-sm font-black text-gray-900 mb-1">Trouver le candidat idéal</h3>
         <p className="text-[11px] text-gray-500 mb-3">
           Tapez un intitulé de poste : la recherche compare le sens du poste au parcours réel de
@@ -489,10 +504,10 @@ export default function BanqueCvTab() {
             ))}
           </ul>
         )}
-      </section>
+      </fieldset>
 
       {/* --- Import --- */}
-      <section className="bg-gray-50 rounded-2xl border border-gray-200 p-4">
+      <fieldset disabled={banqueGelee} className="min-w-0 bg-gray-50 rounded-2xl border border-gray-200 p-4 disabled:opacity-50">
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-sm font-black text-gray-900">Importer des CV</h3>
           <div className="flex gap-1 bg-white rounded-lg border border-gray-200 p-0.5">
@@ -634,7 +649,7 @@ export default function BanqueCvTab() {
           </button>
         </div>
         )}
-      </section>
+      </fieldset>
 
       {/* --- Galerie --- */}
       <section>

@@ -7,6 +7,7 @@ import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { isCallerAdmin } from "@/lib/rbac";
 import { iaBanqueCvOuverte } from "@/lib/banqueCvIA";
+import { BANQUE_CV_GELEE } from "@/lib/banqueCvGel";
 
 export const runtime = "nodejs";
 
@@ -77,7 +78,8 @@ export async function GET(req) {
   }));
 
   // iaOuverte : l'écran affiche un bandeau « IA en pause » et adapte le bouton d'import (état de l'interrupteur).
-  return NextResponse.json({ success: true, cvs, total: count || 0, page, iaOuverte: await iaBanqueCvOuverte() });
+  // banqueGelee : la banque est figée tant que le consentement n'est pas recueilli (banqueCvGel.js). La lecture reste permise.
+  return NextResponse.json({ success: true, cvs, total: count || 0, page, iaOuverte: await iaBanqueCvOuverte(), banqueGelee: BANQUE_CV_GELEE });
 }
 
 export async function DELETE(req) {
