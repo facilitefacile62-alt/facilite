@@ -27,6 +27,8 @@ import { DETAILED_EDUCATION_LEVELS } from "@/lib/eligibility";
 import { useUnreadMessagesBadge } from "@/lib/useUnreadMessages";
 import CandidatsPotentielsOffre from "@/components/CandidatsPotentielsOffre";
 import { competencesReelles } from "@/lib/valeursExemple";
+import { contactSuffisant, MESSAGE_CONTACT_OBLIGATOIRE } from "@/lib/contactObligatoire";
+import CandidaturesVerrouillees from "@/components/CandidaturesVerrouillees";
 
 const EMPTY_OFFER = {
   title: "",
@@ -202,6 +204,14 @@ export default function RecruteurDashboardPage() {
     }
   };
   const [sortByScore, setSortByScore] = useState(false);
+  // Formule du recruteur (« gratuit », « essentiel » ou « pro » ; null tant qu'elle n'est pas chargée). Gratuit : on publie sans payer, mais les candidatures
+  // ne sont pas reçues dans Facilité et les filtres sont fermés (décision du 11/12/2026). Inconnue = on ne bloque rien.
+  const [formuleRecruteur, setFormuleRecruteur] = useState(null);
+  const estGratuit = formuleRecruteur === "gratuit";
+  const [filtreOffre, setFiltreOffre] = useState("");
+  const [filtreStatut, setFiltreStatut] = useState("");
+  const [scoreMin, setScoreMin] = useState(0);
+  const [filtreVille, setFiltreVille] = useState("");
 
   // --- Onglet CVthèque ---
   const [candidates, setCandidates] = useState([]);
@@ -538,6 +548,22 @@ export default function RecruteurDashboardPage() {
     }
     load();
   }, [activeTab, userSession?.user?.id]);
+
+  // Formule du recruteur : route serveur (les tables de formules sont fermées au navigateur).
+  useEffect(() => {
+    const jeton = userSession?.access_token;
+    if (!jeton) return;
+    let annule = false;
+    fetch("/api/recruteur/formule", { headers: { Authorization: `Bearer ${jeton}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!annule && json?.formule) setFormuleRecruteur(json.formule);
+      })
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, [userSession?.access_token]);
 
   // Synchronisation Realtime sur les offres du recruteur
   useEffect(() => {
@@ -983,6 +1009,11 @@ export default function RecruteurDashboardPage() {
 
       const finalEmail = (currentOfferData.contact_email || currentOfferData.application_email || "").trim();
 
+      if (estGratuit && !contactSuffisant({ email: finalEmail, applicationEmail: currentOfferData.application_email, applicationUrl: currentOfferData.application_url, externalLink, phoneDigits })) {
+        triggerToast(MESSAGE_CONTACT_OBLIGATOIRE);
+        return;
+      }
+
       {
         const problemes = problemesReferencement({ ...currentOfferData, company: currentOfferData.company || recruiterProfileForm.company_name });
         if (problemes.length) {
@@ -1068,6 +1099,11 @@ export default function RecruteurDashboardPage() {
       }
 
       const finalEmail = (offerForm.contact_email || offerForm.application_email || "").trim();
+
+      if (estGratuit && !contactSuffisant({ email: finalEmail, applicationEmail: offerForm.application_email, applicationUrl: offerForm.application_url, externalLink, phoneDigits })) {
+        triggerToast(MESSAGE_CONTACT_OBLIGATOIRE);
+        return;
+      }
 
       {
         const problemes = problemesReferencement({ ...offerForm, company: offerForm.company || recruiterProfileForm.company_name });
@@ -1221,6 +1257,21 @@ export default function RecruteurDashboardPage() {
   // directement) — un filtre client par myOfferIds exclurait à tort ces
   // dernières (job_offer_id NULL, jamais dans myOfferIds).
   const myApplications = applications;
+  // Tri par score et filtres (offre, statut, score minimum, ville du poste) : Essentiel et Pro seulement. En formule Gratuit : la liste telle quelle.
+  const candidaturesAffichees = (() => {
+    const liste = [...myApplications];
+    if (estGratuit) return liste;
+    let resultat = liste;
+    if (filtreOffre) resultat = resultat.filter((a) => a.job_offer_id === filtreOffre);
+    if (filtreStatut) resultat = resultat.filter((a) => (a.status || "pending") === filtreStatut);
+    if (scoreMin > 0) resultat = resultat.filter((a) => (a.cv_match_score ?? -1) >= scoreMin);
+    if (filtreVille.trim()) {
+      const ville = filtreVille.trim().toLowerCase();
+      resultat = resultat.filter((a) => (myOffers.find((o) => o.id === a.job_offer_id)?.location || "").toLowerCase().includes(ville));
+    }
+    if (sortByScore) resultat = [...resultat].sort((a, b) => (b.cv_match_score || 0) - (a.cv_match_score || 0));
+    return resultat;
+  })();
 
   const handleApplicationStatusChange = async (applicationId, newStatus) => {
     const previous = applications;
@@ -2442,12 +2493,46 @@ export default function RecruteurDashboardPage() {
                 <select
                   value={sortByScore ? "score_desc" : "date_desc"}
                   onChange={(e) => setSortByScore(e.target.value === "score_desc")}
+                  disabled={estGratuit}
+                  title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined}
                   className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-extrabold text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
                 >
                   <option value="date_desc">📅 Plus récentes</option>
                   <option value="score_desc">⚡ Meilleur Match CV (Score ⬇)</option>
                 </select>
               </div>
+            </div>
+
+            {estGratuit && <CandidaturesVerrouillees nbAnciennes={myApplications.length} />}
+
+            <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 bg-gray-50/60 px-6 py-3" data-testid="filtres-candidatures">
+              {estGratuit && (
+                <span className="text-xs font-extrabold text-amber-700">
+                  <i className="fa-solid fa-lock mr-1" aria-hidden="true"></i>Filtres : Essentiel ou Pro
+                </span>
+              )}
+              <select aria-label="Filtrer par offre" value={filtreOffre} onChange={(e) => setFiltreOffre(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                <option value="">Toutes les offres</option>
+                {myOffers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.title}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Filtrer par statut" value={filtreStatut} onChange={(e) => setFiltreStatut(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                <option value="">Tous les statuts</option>
+                {APPLICATION_STATUSES.map((st) => (
+                  <option key={st.value} value={st.value}>
+                    {st.label}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Score minimum" value={scoreMin} onChange={(e) => setScoreMin(Number(e.target.value))} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                <option value={0}>Tous les scores</option>
+                <option value={50}>Score 50 % et plus</option>
+                <option value={75}>Score 75 % et plus</option>
+              </select>
+              <input type="text" aria-label="Ville du poste" placeholder="Ville du poste" value={filtreVille} onChange={(e) => setFiltreVille(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="w-40 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 placeholder:font-medium disabled:opacity-50 disabled:cursor-not-allowed" />
             </div>
 
             <div className="overflow-x-auto">
@@ -2464,16 +2549,14 @@ export default function RecruteurDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-xs font-medium">
-                  {myApplications.length === 0 ? (
+                  {candidaturesAffichees.length === 0 ? (
                     <tr>
                       <td colSpan="7" className="py-8 text-center text-gray-400 italic">
-                        Aucune candidature reçue pour le moment.
+                        {estGratuit ? "Aucune candidature à afficher ici : les candidats vous contactent par le contact de vos offres." : myApplications.length > 0 ? "Aucune candidature ne correspond à ces filtres." : "Aucune candidature reçue pour le moment."}
                       </td>
                     </tr>
                   ) : (
-                    [...myApplications]
-                      .sort((a, b) => (sortByScore ? (b.cv_match_score || 0) - (a.cv_match_score || 0) : 0))
-                      .map((application) => {
+                    candidaturesAffichees.map((application) => {
                         const offer = myOffers.find((o) => o.id === application.job_offer_id);
                         const score = application.cv_match_score;
                         const hasScore = score !== null && score !== undefined;
