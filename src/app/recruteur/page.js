@@ -2495,7 +2495,7 @@ export default function RecruteurDashboardPage() {
                   onChange={(e) => setSortByScore(e.target.value === "score_desc")}
                   disabled={estGratuit}
                   title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined}
-                  className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-extrabold text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
+                  className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-extrabold text-gray-700 focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <option value="date_desc">📅 Plus récentes</option>
                   <option value="score_desc">⚡ Meilleur Match CV (Score ⬇)</option>
@@ -2511,7 +2511,7 @@ export default function RecruteurDashboardPage() {
                   <i className="fa-solid fa-lock mr-1" aria-hidden="true"></i>Filtres : Essentiel ou Pro
                 </span>
               )}
-              <select aria-label="Filtrer par offre" value={filtreOffre} onChange={(e) => setFiltreOffre(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+              <select aria-label="Filtrer par offre" value={filtreOffre} onChange={(e) => setFiltreOffre(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="max-w-full sm:max-w-[14rem] px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
                 <option value="">Toutes les offres</option>
                 {myOffers.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -2519,7 +2519,7 @@ export default function RecruteurDashboardPage() {
                   </option>
                 ))}
               </select>
-              <select aria-label="Filtrer par statut" value={filtreStatut} onChange={(e) => setFiltreStatut(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+              <select aria-label="Filtrer par statut" value={filtreStatut} onChange={(e) => setFiltreStatut(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="max-w-full sm:max-w-[14rem] px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
                 <option value="">Tous les statuts</option>
                 {APPLICATION_STATUSES.map((st) => (
                   <option key={st.value} value={st.value}>
@@ -2527,12 +2527,12 @@ export default function RecruteurDashboardPage() {
                   </option>
                 ))}
               </select>
-              <select aria-label="Score minimum" value={scoreMin} onChange={(e) => setScoreMin(Number(e.target.value))} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
+              <select aria-label="Score minimum" value={scoreMin} onChange={(e) => setScoreMin(Number(e.target.value))} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="max-w-full sm:max-w-[14rem] px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">
                 <option value={0}>Tous les scores</option>
                 <option value={50}>Score 50 % et plus</option>
                 <option value={75}>Score 75 % et plus</option>
               </select>
-              <input type="text" aria-label="Ville du poste" placeholder="Ville du poste" value={filtreVille} onChange={(e) => setFiltreVille(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="w-40 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 placeholder:font-medium disabled:opacity-50 disabled:cursor-not-allowed" />
+              <input type="text" aria-label="Ville du poste" placeholder="Ville du poste" value={filtreVille} onChange={(e) => setFiltreVille(e.target.value)} disabled={estGratuit} title={estGratuit ? "Non inclus dans votre formule actuelle" : undefined} className="w-full sm:w-40 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 placeholder:font-medium disabled:opacity-50 disabled:cursor-not-allowed" />
             </div>
 
             <div className="overflow-x-auto">
