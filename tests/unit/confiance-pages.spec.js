@@ -123,7 +123,7 @@ test("page Contact : seulement des coordonnées déjà publiées (WhatsApp d'ass
   expect(lire("src/app/faq/page.js")).toContain(FACILITE_WHATSAPP_DISPLAY);
   expect(lire("src/app/aide-candidature/page.js")).toContain(FACILITE_WHATSAPP_DISPLAY);
   expect(lire("src/app/conditions/page.js")).toContain(FACILITE_EMAIL_CONTACT);
-  expect(lire("src/app/confidentialite/page.js")).toContain(FACILITE_EMAIL_CONTACT);
+  expect(lire("src/app/confidentialite/ConfidentialiteContenu.jsx")).toContain(FACILITE_EMAIL_CONTACT);
   expect(FACILITE_WHATSAPP_NUMBER).toBe(FACILITE_WHATSAPP_DISPLAY.replace(/\D/g, ""));
   const page = lire("src/app/contact/page.js");
   expect(page).toContain("FACILITE_WHATSAPP_DISPLAY");

@@ -126,9 +126,9 @@ test("tout nom d'hôte appelé par le code est déclaré dans le registre (ou es
 });
 
 test("la page lit le registre : plus aucune liste de prestataires écrite en dur, et chaque pays est affiché", async () => {
-  const page = lire(path.join(racine, "src/app/confidentialite/page.js"));
+  const page = lire(path.join(racine, "src/app/confidentialite/ConfidentialiteContenu.jsx"));
   expect(page).toContain('from "@/lib/fournisseursDonnees"');
-  expect(page).toContain("const sousTraitants = FOURNISSEURS;");
+  expect(page).toContain("const sousTraitants = fournisseursSelonMode(sansDeepseek);");
   expect(page).toContain("lignePays(s)");
   expect(page).not.toMatch(/\{\s*nom:\s*"/);
 });
@@ -147,7 +147,7 @@ test("exactitude sur l'intelligence artificielle : DeepSeek est le principal pou
     expect(d.detail, `DeepSeek : « ${fonction} »`).toContain(fonction);
   }
   // L'ancienne phrase fausse ne doit plus exister, ni côté registre ni côté page.
-  const tout = JSON.stringify(FOURNISSEURS) + lire(path.join(racine, "src/app/confidentialite/page.js"));
+  const tout = JSON.stringify(FOURNISSEURS) + lire(path.join(racine, "src/app/confidentialite/ConfidentialiteContenu.jsx")) + lire(path.join(racine, "src/lib/confidentialiteIA.js"));
   expect(tout).not.toContain("Modèles de secours lorsque le service principal est indisponible");
   expect(tout).not.toContain("Groq et DeepSeek");
 
@@ -174,20 +174,22 @@ test("routes qui envoient des données à DeepSeek, Groq et OpenAI : liste figé
     "recruteur/rag-matching",
     "voice-assistant",
   ]);
-  // Groq : premier destinataire pour l'amélioration de texte et le matching, secours pour l'import et le diagnostic.
-  expect(routesAvec("GROQ_API_KEY")).toEqual(["cv/improve-text", "diagnostic-cv", "parse-document", "recruteur/rag-matching"]);
+  // Groq : secours pour l'import et le diagnostic seulement (retiré de l'amélioration de texte et du matching le 11/12/2026 : son modèle n'existait plus).
+  expect(routesAvec("GROQ_API_KEY")).toEqual(["diagnostic-cv", "parse-document"]);
   // OpenAI : uniquement le repli de la recherche par photo.
   expect(routesAvec("OPENAI_API_KEY")).toEqual(["marketplace/scan-product"]);
 });
 
-test("la page dit la Chine et les fonctions concernées, et explique l'envoi du CV à DeepSeek", async () => {
-  const page = lire(path.join(racine, "src/app/confidentialite/page.js"));
-  expect(page).toContain("pour DeepSeek, en Chine");
+test("la page (mode actuel) dit la Chine et les fonctions concernées, et explique l'envoi du CV à DeepSeek", async () => {
+  // Le texte vit dans src/lib/confidentialiteIA.js (deux modes, voir confidentialite-suit-interrupteur.spec.js) ; ici le mode actuel, interrupteur fermé.
+  const page = lire(path.join(racine, "src/app/confidentialite/ConfidentialiteContenu.jsx"));
+  const textes = lire(path.join(racine, "src/lib/confidentialiteIA.js"));
   expect(page).toContain("Intelligence artificielle et CV");
-  for (const mot of ["l&apos;import de CV", "le diagnostic de CV", "l&apos;amélioration de texte", "mise en correspondance"]) expect(page, mot).toContain(mot);
-  expect(page).toContain("loi chinoise");
+  expect(textes).toContain("pour DeepSeek, en Chine");
+  for (const mot of ["l'import de CV", "le diagnostic de CV", "l'amélioration de texte", "mise en correspondance"]) expect(textes, mot).toContain(mot);
+  expect(textes).toContain("loi chinoise");
   // L'ancienne phrase qui ne citait que l'Europe et les États-Unis a disparu.
-  expect(page).not.toContain("notamment en Europe et aux États-Unis");
+  expect(page + textes).not.toContain("notamment en Europe et aux États-Unis");
 });
 
 test("lignePays : le pays est affiché tel quel, jamais deviné ; sans pays, « à confirmer »", async () => {

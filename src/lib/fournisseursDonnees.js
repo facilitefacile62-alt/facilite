@@ -11,6 +11,8 @@
  *  - paysAConfirmer : le pays de la société n'a pas pu être établi (code, configuration, documentation officielle) ; la page l'écrit tel quel (« à confirmer »).
  *  - hebergementAConfirmer : la société est connue, mais le lieu où les données sont stockées dépend d'un réglage de notre compte (région choisie à la création) et ne
  *    se lit ni dans le code ni dans la documentation : à vérifier dans le tableau de bord du service. Établi le 11/12/2026 d'après la documentation officielle de chaque service.
+ *  - sansDeepseek : ce que la page dit À LA PLACE quand l'interrupteur IA_CANDIDATS_SANS_DEEPSEEK est ouvert (src/lib/iaCandidats.js) : champs remplacés (role, detail),
+ *    ou { masque: true } si le prestataire ne reçoit alors plus aucune donnée. La page suit l'interrupteur toute seule (src/lib/confidentialiteIA.js).
  *  - ia : prestataire d'intelligence artificielle (regroupés dans la section 8 ; c'est l'ordre d'appel du code qui fait « principal » ou « secours »).
  *  - equipeSeulement : outil réservé à l'équipe, qui ne reçoit aucune donnée de candidat ni d'utilisateur.
  *  - hotes / cles / traces : ce que le test cherche dans le code. hotes = noms d'hôtes (fin de nom acceptée), cles = noms de variables d'environnement
@@ -72,7 +74,12 @@ export const FOURNISSEURS = [
     pays: "Chine",
     hebergement: "Chine : les données envoyées y sont traitées et conservées, et la loi chinoise s'y applique (politique de confidentialité de DeepSeek)",
     detail:
-      "Principal destinataire pour : l'import de CV (structuration du texte), le diagnostic de CV, l'amélioration de texte de CV, la mise en correspondance des profils pour les recruteurs (matching), le remplissage automatique du créateur de CV, l'assistant « magique », le classement des documents du profil et l'optimisation des annonces Marketplace. Il reçoit le texte de votre CV : nom, coordonnées (e-mail, téléphone, adresse) et parcours.",
+      "Principal destinataire pour : l'import de CV (structuration du texte), le diagnostic de CV, l'amélioration de texte de CV, la mise en correspondance des profils pour les recruteurs (matching), le remplissage automatique du créateur de CV, l'assistant « magique », le classement des documents du profil, l'optimisation des annonces Marketplace et l'assistant vocal (la question que vous lui posez lui est envoyée). Il reçoit le texte de votre CV : nom, coordonnées (e-mail, téléphone, adresse) et parcours.",
+    sansDeepseek: {
+      role: "Traitement par intelligence artificielle — uniquement des tâches sans donnée de candidat",
+      detail:
+        "Reçoit seulement le titre, la description, la catégorie et la localisation (quartier, ville) d'une annonce de la Marketplace à optimiser, et la question posée à l'assistant vocal. Les CV, profils, coordonnées et candidatures ne lui sont jamais envoyés.",
+    },
     ia: true,
     hotes: ["api.deepseek.com"],
     cles: ["DEEPSEEK_API_KEY"],
@@ -84,7 +91,12 @@ export const FOURNISSEURS = [
     pays: "États-Unis (Google)",
     hebergement: "Traitement possible dans tout pays où Google exploite des serveurs",
     detail:
-      "Lecture des CV envoyés en photo ou en PDF scanné, lecture des pièces d'identité (nom, prénom et quartier seulement, sans conservation), lecture des affiches d'offres, extraction d'adresses e-mail, assistant de discussion, analyse de la banque de CV et calcul des recommandations. Sert aussi de repli pour le diagnostic de CV, le classement des documents, le remplissage automatique du créateur de CV et l'assistant « magique ».",
+      "Lecture des CV envoyés en photo ou en PDF scanné, lecture des pièces d'identité (nom, prénom et quartier seulement, sans conservation), lecture des affiches d'offres, extraction d'adresses e-mail, assistant de discussion, analyse de la banque de CV et calcul des recommandations. Sert aussi de repli pour le diagnostic de CV, le classement des documents, le remplissage automatique du créateur de CV et l'assistant « magique ». Offre payante : Google n'utilise pas ces données pour améliorer ses produits ; il en garde des journaux pendant une durée limitée pour détecter les abus.",
+    sansDeepseek: {
+      role: "Traitement par intelligence artificielle — seul destinataire des données de candidats",
+      detail:
+        "Reçoit toutes les données de candidats traitées par l'intelligence artificielle : import de CV (texte, photo ou PDF scanné), diagnostic de CV, amélioration de texte, remplissage automatique du créateur de CV, assistant « magique », classement des documents du profil et mise en correspondance des profils pour les recruteurs (nom, ville, compétences et extrait de CV des profils proposés). Lit aussi les pièces d'identité (nom, prénom et quartier seulement, sans conservation), les affiches d'offres et les adresses e-mail à extraire, et alimente l'assistant de discussion, l'analyse de la banque de CV et le calcul des recommandations. Si Google ne répond pas, la fonction affiche un message d'indisponibilité ou un résultat simplifié obtenu sans intelligence artificielle : les données ne sont envoyées à aucun autre prestataire à la place. Offre payante : Google n'utilise pas ces données pour améliorer ses produits ; il en garde des journaux pendant une durée limitée pour détecter les abus.",
+    },
     ia: true,
     hotes: ["generativelanguage.googleapis.com"],
     cles: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY"],
@@ -96,7 +108,8 @@ export const FOURNISSEURS = [
     role: "Traitement par intelligence artificielle",
     pays: "États-Unis",
     detail:
-      "Reçoit les mêmes extraits de texte avant DeepSeek pour l'amélioration de texte de CV et le matching des recruteurs (le modèle utilisé y est aujourd'hui indisponible, la demande part quand même), et sert de secours pour l'import et le diagnostic de CV.",
+      "Secours pour l'import de CV et le diagnostic de CV : il reçoit le texte du CV seulement quand DeepSeek ne répond pas (pour le diagnostic, le modèle utilisé y est aujourd'hui indisponible : la demande part quand même).",
+    sansDeepseek: { masque: true },
     ia: true,
     hotes: ["api.groq.com"],
     cles: ["GROQ_API_KEY"],

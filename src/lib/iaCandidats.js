@@ -8,8 +8,9 @@
  * Routes concernées : parse-document, documents/classify, diagnostic-cv, cv/improve-text, recruteur/rag-matching, nlp, magique.
  * (optimize-product et voice-assistant n'envoient aucune donnée de candidat : elles restent sur DeepSeek.)
  *
- * Quand l'option est activée, la page /confidentialite (src/lib/fournisseursDonnees.js) doit être mise à jour : elle décrit aujourd'hui DeepSeek comme
- * destinataire principal du texte des CV.
+ * La page /confidentialite SUIT cet interrupteur toute seule : son composant serveur (src/app/confidentialite/page.js) appelle candidatsSansDeepseek() à chaque
+ * demande, et le texte de chaque mode vit dans src/lib/confidentialiteIA.js et dans les variantes `sansDeepseek` de src/lib/fournisseursDonnees.js.
+ * Ajouter une route d'IA qui envoie des données de candidats = la protéger par cet interrupteur ET relire ces deux fichiers.
  */
 
 export const VARIABLE_IA_CANDIDATS_SANS_DEEPSEEK = "IA_CANDIDATS_SANS_DEEPSEEK";
