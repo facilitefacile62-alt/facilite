@@ -29,20 +29,35 @@ test("les trois formules de l'utilisateur, en FCFA par mois : Gratuit 0, Essenti
   expect([...bloc.matchAll(/nom: "([^"]+)"/g)].map((m) => m[1])).toEqual(["Gratuit", "Essentiel", "Pro"]);
   expect([...bloc.matchAll(/offres: "([^"]+)"/g)].map((m) => m[1])).toEqual(["1 offre active", "Jusqu’à 5 offres actives", "Offres illimitées"]);
   expect([...bloc.matchAll(/recommandee: (true|false)/g)].map((m) => m[1])).toEqual(["false", "false", "true"]);
-  // le matching IA n'est que sur Essentiel et Pro ; candidatures et messagerie sont partout
+  // règle du 11/12/2026 : publier est gratuit partout ; candidatures reçues dans Facilité, tri et filtres, messagerie et matching IA seulement sur Essentiel et Pro
   const parFormule = bloc.split(/\n  \{\n/).slice(1);
   expect(parFormule).toHaveLength(3);
-  for (const bloc1 of parFormule) {
-    expect(bloc1).toContain('"Réception des candidatures"');
-    expect(bloc1).toContain('"Messagerie avec les candidats"');
+  const inclus = parFormule.map((b1) => (b1.match(/\n    inclus: \[(.*)\],/) || [])[1] || "");
+  const payant = ["Candidatures reçues dans Facilité", "Tri et filtres", "Messagerie avec les candidats", "Matching IA"];
+  for (const i of [0, 1, 2]) expect(inclus[i]).toContain("Publication avec le publieur");
+  expect(inclus[0]).toContain("Les candidats vous contactent par votre e-mail, WhatsApp ou lien");
+  for (const mot of payant) expect(inclus[0], mot).not.toContain(mot);
+  expect(parFormule[0]).toContain('nonInclus: ["Candidatures reçues dans Facilité", "Tri et filtres des candidatures"]');
+  for (const i of [1, 2]) {
+    for (const mot of payant) expect(inclus[i], mot).toContain(mot);
+    expect(parFormule[i]).not.toContain("nonInclus");
   }
-  expect(parFormule[0]).not.toContain("Matching IA");
-  expect(parFormule[1]).toContain("Matching IA");
-  expect(parFormule[2]).toContain("Matching IA");
   // l'affichage dit « par mois »
   const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
   expect(c).toContain("par mois");
   expect(c).toContain("Recommandée");
+  expect(c).toContain("formule.nonInclus");
+  expect(c).toContain("Non inclus : ");
+});
+
+test("la page ne promet plus les candidatures dans Facilité à tout le monde : étape 3, bandeau et FAQ disent que c'est payant, et que le contact est obligatoire pour publier", () => {
+  const f = lire("src/lib/formulesRecruteur.js");
+  const c = lire("src/app/devenir-recruteur/DevenirRecruteurClient.jsx");
+  expect(f).toContain("publiez vos offres gratuitement. Avec Essentiel ou Pro, vous recevez aussi les candidatures dans Facilité");
+  expect(c).toContain("Publiez vos offres gratuitement. Avec une formule payante, recevez les candidatures");
+  expect(f).toContain("Que comprend la formule Gratuit ?");
+  expect(f).toContain("Un contact est obligatoire dans l’offre (e-mail, WhatsApp ou lien)");
+  expect(f).toContain("Recevoir les candidatures dans Facilité et les filtrer demande Essentiel");
 });
 
 test("rien n'est promis qui n'existe pas : aucune option « Bientôt », aucune CVthèque dans les formules, badge pour tous, pas de noms ni de présentation de concurrents", () => {

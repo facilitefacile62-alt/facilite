@@ -88,8 +88,8 @@ export default function DevenirRecruteurClient() {
               Recrutez directement auprès des candidats de Facilité
             </h1>
             <p className="mt-4 max-w-xl text-base sm:text-lg text-emerald-50/85">
-              Publiez vos offres, recevez les candidatures avec leur CV et écrivez aux candidats depuis la messagerie. Une accréditation d&apos;entreprise protège les
-              données de chacun.
+              Publiez vos offres gratuitement. Avec une formule payante, recevez les candidatures avec leur CV dans votre espace, filtrez-les et écrivez aux candidats
+              depuis la messagerie. Une accréditation d&apos;entreprise protège les données de chacun.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
@@ -213,6 +213,15 @@ export default function DevenirRecruteurClient() {
                           aria-hidden="true"
                         ></i>
                         <span className={sombre ? "text-emerald-50" : "text-gray-700 dark:text-gray-300"}>{ligne}</span>
+                      </li>
+                    ))}
+                    {(formule.nonInclus || []).map((ligne) => (
+                      <li key={ligne} className="flex items-start gap-2.5">
+                        <i className="fa-solid fa-xmark mt-0.5 w-3.5 text-center text-xs text-gray-400" aria-hidden="true"></i>
+                        <span className="text-gray-500 dark:text-gray-400">
+                          <span className="sr-only">Non inclus : </span>
+                          {ligne}
+                        </span>
                       </li>
                     ))}
                   </ul>
