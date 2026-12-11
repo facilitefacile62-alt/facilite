@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import { REGLAGES_DEEPSEEK } from "@/lib/deepseekModele";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { checkAiQuota, AI_DAILY_QUOTA } from "@/lib/aiQuota";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
@@ -284,7 +285,7 @@ Pour CHAQUE candidat listé ci-dessus, analyse rigoureusement la correspondance 
     if (!aiEvaluation && process.env.DEEPSEEK_API_KEY) {
       try {
         const deepseekCompletion = await deepseek.chat.completions.create({
-          model: "deepseek-chat",
+          ...REGLAGES_DEEPSEEK,
           messages: [
             { role: "system", content: "Tu es un expert RH et Lead Recruteur. Réponds impérativement en JSON." },
             { role: "user", content: prompt },

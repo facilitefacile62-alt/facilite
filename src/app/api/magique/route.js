@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
+import { REGLAGES_DEEPSEEK } from '@/lib/deepseekModele';
 import { requireUser, checkRateLimit } from '@/lib/apiAuth';
 
 export const runtime = 'nodejs';
@@ -91,7 +92,7 @@ ${texteNettoye}
     if (dsKey && !dsKey.includes('[') && dsKey.trim() !== '') {
       try {
         const dsResponse = await deepseek.chat.completions.create({
-          model: 'deepseek-chat',
+          ...REGLAGES_DEEPSEEK,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: consignes },

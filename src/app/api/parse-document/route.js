@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import { REGLAGES_DEEPSEEK } from "@/lib/deepseekModele";
 import { extractTextFromFile, mapTextToProfileFields, extractCvWithGeminiVision } from "@/lib/documentParser";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { checkAiQuota, AI_DAILY_QUOTA } from "@/lib/aiQuota";
@@ -256,9 +257,9 @@ export async function POST(req) {
     const dsKey = process.env.DEEPSEEK_API_KEY;
     if (dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
       try {
-        console.log("Appel DeepSeek OpenAI Client (deepseek-chat)...");
+        console.log("Appel DeepSeek OpenAI Client (deepseek-flash)...");
         const dsResponse = await deepseek.chat.completions.create({
-          model: "deepseek-chat",
+          ...REGLAGES_DEEPSEEK,
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: `Voici le texte du document à analyser :\n\n${documentText}` },

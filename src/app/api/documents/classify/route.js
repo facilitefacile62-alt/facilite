@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import { REGLAGES_DEEPSEEK } from "@/lib/deepseekModele";
 import { extractTextFromFile } from "@/lib/documentParser";
 import { requireUser } from "@/lib/apiAuth";
 import { validateUploadedFile } from "@/lib/validation";
@@ -206,7 +207,7 @@ Réponds STRICTEMENT en JSON :
   if (dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
     try {
       const dsResponse = await deepseek.chat.completions.create({
-        model: "deepseek-chat",
+        ...REGLAGES_DEEPSEEK,
         messages: [{ role: "user", content: userContent }],
         temperature: 0.1,
         response_format: { type: "json_object" },

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import { REGLAGES_DEEPSEEK } from "@/lib/deepseekModele";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { z } from "zod";
@@ -49,7 +50,7 @@ async function improveWithDeepSeek(text) {
   if (!dsKey || dsKey.includes("[") || dsKey.trim() === "") return null;
   try {
     const response = await deepseek.chat.completions.create({
-      model: "deepseek-chat",
+      ...REGLAGES_DEEPSEEK,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: text },

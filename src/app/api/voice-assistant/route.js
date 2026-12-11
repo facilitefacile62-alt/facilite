@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import OpenAI from 'openai';
+import { REGLAGES_DEEPSEEK } from '@/lib/deepseekModele';
 import { requireUser, checkRateLimit } from '@/lib/apiAuth';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/env';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
@@ -328,7 +329,7 @@ RÈGLE ABSOLUE (pour toute VRAIE QUESTION D'INFORMATION uniquement — pas la po
     if (dsKey && !dsKey.includes('[') && dsKey.trim() !== '') {
       try {
         const dsResponse = await deepseek.chat.completions.create({
-          model: 'deepseek-chat',
+          ...REGLAGES_DEEPSEEK,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: `Question posée : "${message}"` },

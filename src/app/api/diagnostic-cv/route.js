@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
+import { REGLAGES_DEEPSEEK } from "@/lib/deepseekModele";
 import { extractTextFromFile } from "@/lib/documentParser";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { checkAiQuota, AI_DAILY_QUOTA } from "@/lib/aiQuota";
@@ -140,9 +141,9 @@ async function callAITextModel(extractedText, customRules = null) {
   const dsKey = process.env.DEEPSEEK_API_KEY;
   if (dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
     try {
-      console.log("Diagnostic: Appel DeepSeek (deepseek-chat)...");
+      console.log("Diagnostic: Appel DeepSeek (deepseek-flash)...");
       const response = await deepseek.chat.completions.create({
-        model: "deepseek-chat",
+        ...REGLAGES_DEEPSEEK,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: `Voici le texte brut du CV à analyser :\n\n${extractedText}` }
