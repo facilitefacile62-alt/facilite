@@ -8,7 +8,9 @@
  * Champs :
  *  - nom, role, detail : le texte montré à l'utilisateur (français simple, ce qui part vraiment chez le prestataire).
  *  - pays : pays du siège de la société. hebergement : où les données sont traitées, quand le code ou la configuration le prouvent (sinon absent).
- *  - paysAConfirmer : le pays ou l'hébergement n'a pas pu être établi par le code ; la page l'écrit tel quel (« à confirmer ») au lieu de le deviner.
+ *  - paysAConfirmer : le pays de la société n'a pas pu être établi (code, configuration, documentation officielle) ; la page l'écrit tel quel (« à confirmer »).
+ *  - hebergementAConfirmer : la société est connue, mais le lieu où les données sont stockées dépend d'un réglage de notre compte (région choisie à la création) et ne
+ *    se lit ni dans le code ni dans la documentation : à vérifier dans le tableau de bord du service. Établi le 11/12/2026 d'après la documentation officielle de chaque service.
  *  - ia : prestataire d'intelligence artificielle (regroupés dans la section 8 ; c'est l'ordre d'appel du code qui fait « principal » ou « secours »).
  *  - equipeSeulement : outil réservé à l'équipe, qui ne reçoit aucune donnée de candidat ni d'utilisateur.
  *  - hotes / cles / traces : ce que le test cherche dans le code. hotes = noms d'hôtes (fin de nom acceptée), cles = noms de variables d'environnement
@@ -56,9 +58,10 @@ export const FOURNISSEURS = [
     id: "sentry",
     nom: "Sentry",
     role: "Rapports d'erreur",
-    pays: "États-Unis (société)",
-    paysAConfirmer: true,
-    detail: "Reçoit les erreurs techniques. Les champs sensibles sont retirés avant envoi. Région de stockage : à confirmer.",
+    pays: "États-Unis (Functional Software, Inc., San Francisco)",
+    hebergement: "États-Unis (Iowa) ou Union européenne (Francfort), selon la région choisie pour notre compte",
+    hebergementAConfirmer: true,
+    detail: "Reçoit les erreurs techniques. Les champs sensibles sont retirés avant envoi. Région de stockage de notre compte : à confirmer.",
     cles: ["NEXT_PUBLIC_SENTRY_DSN", "SENTRY_DSN"],
     traces: ["@sentry/nextjs"],
   },
@@ -140,8 +143,8 @@ export const FOURNISSEURS = [
     id: "orange-sms",
     nom: "Orange (API SMS)",
     role: "Envoi des codes par SMS",
-    pays: "France (groupe Orange)",
-    paysAConfirmer: true,
+    pays: "Sénégal (Sonatel Mobiles, via la plateforme Orange Developer)",
+    hebergementAConfirmer: true,
     detail: "Quand vous vous connectez avec votre numéro de téléphone, ce numéro et le code à six chiffres lui sont transmis pour envoyer le SMS (Twilio sert de secours).",
     hotes: ["api.orange.com"],
     cles: ["ORANGE_SMS_AUTHORIZATION_HEADER", "ORANGE_SMS_CLIENT_ID", "ORANGE_SMS_CLIENT_SECRET"],
@@ -188,8 +191,8 @@ export const FOURNISSEURS = [
     id: "upstash",
     nom: "Upstash",
     role: "Limitation du nombre de demandes",
-    pays: "États-Unis (société)",
-    paysAConfirmer: true,
+    pays: "États-Unis (Upstash, Inc., Californie)",
+    hebergementAConfirmer: true,
     detail:
       "Compteurs temporaires (de quelques minutes à une journée) qui empêchent les abus : ils portent un identifiant de compte ou une adresse IP, jamais le contenu de vos demandes. Région de stockage : à confirmer.",
     cles: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
@@ -199,9 +202,10 @@ export const FOURNISSEURS = [
     id: "rabbitmq",
     nom: "RabbitMQ (file d'attente interne)",
     role: "Transmission des notifications de paiement",
-    pays: "",
-    paysAConfirmer: true,
-    detail: "File d'attente qui relaie les événements de paiement vers les notifications ; l'hébergeur dépend de l'adresse configurée. Hébergeur et pays : à confirmer.",
+    pays: "Suède (CloudAMQP, société 84codes AB)",
+    hebergementAConfirmer: true,
+    detail:
+      "File d'attente qui relaie les événements de paiement vers les notifications. L'hébergeur dépend de l'adresse configurée : celle de développement pointe vers CloudAMQP (société suédoise). Région d'hébergement : à confirmer.",
     cles: ["RABBITMQ_URL"],
     traces: ["amqplib"],
   },
@@ -244,9 +248,9 @@ export const FOURNISSEURS = [
     id: "flagcdn",
     nom: "FlagCDN",
     role: "Drapeaux des pays",
-    pays: "",
-    paysAConfirmer: true,
-    detail: "Affiche les drapeaux dans le champ du numéro de téléphone : votre adresse IP lui parvient au chargement.",
+    pays: "République tchèque (exploitant : un indépendant, Flagpedia.net)",
+    hebergement: "Serveurs Cloudflare ; le service n'indique pas dans quel pays",
+    detail: "Affiche les drapeaux dans le champ du numéro de téléphone : votre adresse IP lui parvient au chargement. Le service ne dit pas s'il enregistre les adresses IP.",
     hotes: ["flagcdn.com"],
   },
   {
@@ -263,20 +267,20 @@ export const FOURNISSEURS = [
     id: "pollinations",
     nom: "Pollinations",
     role: "Génération d'images d'affiches (outil de l'équipe)",
-    pays: "Allemagne",
+    pays: "",
     paysAConfirmer: true,
     equipeSeulement: true,
-    detail: "Outil réservé aux administrateurs et recruteurs : reçoit le texte de description d'une affiche (titre du poste, entreprise), jamais de donnée de candidat.",
+    detail: "Outil réservé aux administrateurs et recruteurs : reçoit le texte de description d'une affiche (titre du poste, entreprise), jamais de donnée de candidat. La société et son pays ne sont pas indiqués sur le site du service.",
     hotes: ["image.pollinations.ai"],
   },
 ];
 
 /** Prestataires dont le pays ou l'hébergement n'a pas pu être établi par le code : à confirmer avant de publier la page. */
-export const FOURNISSEURS_A_CONFIRMER = FOURNISSEURS.filter((f) => f.paysAConfirmer).map((f) => f.nom);
+export const FOURNISSEURS_A_CONFIRMER = FOURNISSEURS.filter((f) => f.paysAConfirmer || f.hebergementAConfirmer).map((f) => f.nom);
 
 /** Ligne « pays » montrée sous chaque prestataire. Aucun pays n'est jamais deviné : sans information, la ligne dit « à confirmer ». */
 export function lignePays(f) {
-  const siege = f.pays ? `Société : ${f.pays}` : "Pays de la société : à confirmer";
-  const heberge = f.hebergement ? ` · Traitement des données : ${f.hebergement}` : "";
-  return f.paysAConfirmer && f.pays ? `${siege} (à confirmer)${heberge}` : `${siege}${heberge}`;
+  const siege = f.pays ? `Société : ${f.pays}${f.paysAConfirmer ? " (à confirmer)" : ""}` : "Pays de la société : à confirmer";
+  if (f.hebergement) return `${siege} · Traitement des données : ${f.hebergement}${f.hebergementAConfirmer ? " (à confirmer)" : ""}`;
+  return f.hebergementAConfirmer ? `${siege} · Lieu de traitement des données : à confirmer` : siege;
 }

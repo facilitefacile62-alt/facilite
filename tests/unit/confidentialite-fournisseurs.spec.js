@@ -196,6 +196,30 @@ test("lignePays : le pays est affiché tel quel, jamais deviné ; sans pays, « 
   expect(lignePays({ pays: "États-Unis (société)", hebergement: "Irlande" })).toBe("Société : États-Unis (société) · Traitement des données : Irlande");
   expect(lignePays({ pays: "", paysAConfirmer: true })).toBe("Pays de la société : à confirmer");
   expect(lignePays({ pays: "France", paysAConfirmer: true })).toBe("Société : France (à confirmer)");
-  for (const f of FOURNISSEURS.filter((x) => x.paysAConfirmer)) expect(lignePays(f)).toContain("à confirmer");
-  expect(FOURNISSEURS_A_CONFIRMER.length).toBe(FOURNISSEURS.filter((x) => x.paysAConfirmer).length);
+  // Société connue, lieu de stockage à lire dans le tableau de bord du service.
+  expect(lignePays({ pays: "Suède", hebergementAConfirmer: true })).toBe("Société : Suède · Lieu de traitement des données : à confirmer");
+  expect(lignePays({ pays: "États-Unis", hebergement: "Irlande ou Iowa", hebergementAConfirmer: true })).toBe("Société : États-Unis · Traitement des données : Irlande ou Iowa (à confirmer)");
+  for (const f of FOURNISSEURS.filter((x) => x.paysAConfirmer || x.hebergementAConfirmer)) expect(lignePays(f), f.id).toContain("à confirmer");
+  expect(FOURNISSEURS_A_CONFIRMER.length).toBe(FOURNISSEURS.filter((x) => x.paysAConfirmer || x.hebergementAConfirmer).length);
+});
+
+test("pays établis le 11/12/2026 d'après la documentation officielle (rien n'est deviné) : sociétés connues, régions et deux sociétés encore inconnues", async () => {
+  const { FOURNISSEURS } = await registre();
+  const par = Object.fromEntries(FOURNISSEURS.map((f) => [f.id, f]));
+  // Sentry : Functional Software, Inc. (San Francisco) ; région US (Iowa) ou UE (Francfort) = réglage de l'organisation, à lire dans Sentry.
+  expect(par.sentry.pays).toContain("États-Unis");
+  expect(par.sentry.hebergementAConfirmer).toBe(true);
+  // Orange SMS : le contrat « SMS Senegal » est avec Sonatel Mobiles (Sénégal), pas avec Orange SA (France) : l'ancienne hypothèse « France » est corrigée.
+  expect(par["orange-sms"].pays).toContain("Sénégal");
+  expect(par["orange-sms"].pays).not.toContain("France");
+  // CloudAMQP (84codes AB, Suède) ; Upstash, Inc. (Californie).
+  expect(par.rabbitmq.pays).toContain("Suède");
+  expect(par.upstash.pays).toContain("Californie");
+  // FlagCDN : un indépendant en République tchèque, hébergé sur Cloudflare.
+  expect(par.flagcdn.pays).toContain("République tchèque");
+  // KPay (site en maintenance, aucune mention légale lisible) et Pollinations (aucun exploitant indiqué) : on n'invente rien.
+  for (const id of ["kpay", "pollinations"]) {
+    expect(par[id].pays, id).toBe("");
+    expect(par[id].paysAConfirmer, id).toBe(true);
+  }
 });
