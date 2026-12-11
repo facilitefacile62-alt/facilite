@@ -152,6 +152,38 @@ export async function POST(req) {
       );
     }
 
+    // Contenu de l'e-mail. Ces quatre valeurs (sender, finalRecipient, finalSubject, htmlContent) ont disparu de la route lors de la
+    // refonte multi-pièces jointes du 28/08/2026 : chaque envoi tombait en ReferenceError, attrapée plus bas, et répondait « Échec de l'envoi ».
+    const echapperHtml = (texte) =>
+      String(texte ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const finalSubject = subject || `Candidature de ${candidateName} via Facilite`;
+    const messageHtml = message
+      ? `<p style="font-size: 14px; color: #374151; line-height: 1.6; white-space: pre-wrap;">${echapperHtml(message)}</p>`
+      : `<p style="font-size: 14px; color: #374151; line-height: 1.6;"><strong>${echapperHtml(candidateName)}</strong> (${echapperHtml(candidateEmail)}) vous adresse sa candidature en réponse à votre annonce de recrutement.</p>`;
+
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 16px; padding: 24px; background-color: #ffffff;">
+        <h2 style="color: #059669; font-size: 20px; font-weight: bold; margin-bottom: 16px;">
+          🚀 Nouvelle Candidature via Facilite
+        </h2>
+        <p style="font-size: 14px; color: #374151; line-height: 1.6;">Bonjour,</p>
+        ${messageHtml}
+        <p style="font-size: 13px; color: #6b7280;">Vous trouverez son CV en pièce jointe à cet e-mail.</p>
+        <hr style="border: 0; border-top: 1px solid #f3f4f6; margin: 24px 0;" />
+        <p style="font-size: 11px; color: #9ca3af; text-align: center;">
+          Candidature envoyée via la plateforme Facilité · Recrutement Simplifié.
+        </p>
+      </div>
+    `;
+
+    // Même logique de bac à sable Resend que /api/postuler : sans domaine vérifié (expéditeur onboarding@resend.dev), l'envoi est
+    // redirigé vers l'adresse de test configurée plutôt que d'échouer.
+    const isProd = process.env.NODE_ENV === "production";
+    const sender = process.env.RESEND_FROM_CANDIDATE || (isProd ? "Facilite <noreply@ffacilite.com>" : "Facilite <onboarding@resend.dev>");
+    const isResendOnboarding = sender.includes("onboarding@resend.dev");
+    const testRecipient = isResendOnboarding ? (process.env.RESEND_TEST_RECIPIENT || process.env.RESEND_VERIFIED_EMAIL || null) : null;
+    const finalRecipient = testRecipient || recipientEmail;
+
     const { error: resendError } = await resend.emails.send({
       from: sender,
       to: finalRecipient,
