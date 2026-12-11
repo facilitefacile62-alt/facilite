@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { SITE_URL } from '@/lib/webEcrans';
 import * as DocumentPicker from 'expo-document-picker';
 import type { FichierLocal } from '@/lib/candidature';
+import { ajouterFichier } from './fichierFormData';
 
 // « Écrire un e-mail » : envoi par la route /api/envoyer-email du site, qui
 // contrôle la session, plafonne à 10 envois par 24 h et envoie depuis le domaine
@@ -39,10 +40,7 @@ export async function envoyerEmail(champs: { to: string; subject: string; messag
   formData.append('message', champs.message.trim());
   // « Joindre : Mon CV · Lettre » : seuls les identifiants partent ; le serveur relit lui-même les documents de l'utilisateur.
   (champs.resumeIds ?? []).forEach((id) => formData.append('resume_ids', id));
-  champs.pieces.forEach((f) => {
-    // Forme propre à React Native pour un fichier local (pas la Blob web).
-    formData.append('pieces', { uri: f.uri, name: f.nom, type: f.type } as unknown as Blob);
-  });
+  for (const f of champs.pieces) await ajouterFichier(formData, 'pieces', f);
 
   const reponse = await fetch(`${SITE_URL}/api/envoyer-email`, {
     method: 'POST',
