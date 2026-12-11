@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { z } from "zod";
+import { candidatsSansDeepseek, appelerGeminiTexte } from "@/lib/iaCandidats";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,7 @@ verbes d'action, résultats concrets/chiffrés si plausibles, phrases courtes, s
 Réponds UNIQUEMENT avec le texte réécrit, sans préambule ni guillemets, dans la même langue que le texte fourni.`;
 
 async function improveWithGroq(text) {
+  if (candidatsSansDeepseek()) return null; // option prudente : rien ne part chez Groq
   const groqKey = process.env.GROQ_API_KEY;
   if (!groqKey || groqKey.includes("[") || groqKey.trim() === "") return null;
   try {
@@ -45,6 +47,7 @@ async function improveWithGroq(text) {
 }
 
 async function improveWithDeepSeek(text) {
+  if (candidatsSansDeepseek()) return null; // option prudente : rien ne part chez DeepSeek
   const dsKey = process.env.DEEPSEEK_API_KEY;
   if (!dsKey || dsKey.includes("[") || dsKey.trim() === "") return null;
   try {
@@ -61,6 +64,12 @@ async function improveWithDeepSeek(text) {
     console.error("[CV improve-text] Échec DeepSeek:", err.message);
     return null;
   }
+}
+
+// Option prudente : Gemini seul (le texte de l'expérience ne part ni chez Groq ni chez DeepSeek).
+async function improveWithGemini(text) {
+  const texte = await appelerGeminiTexte({ systemPrompt: SYSTEM_PROMPT, userPrompt: text, temperature: 0.4, maxOutputTokens: 1024 });
+  return texte ? texte.trim() : null;
 }
 
 export async function POST(req) {
@@ -103,7 +112,9 @@ export async function POST(req) {
       );
     }
 
-    const improved = (await improveWithGroq(parsed.data.text)) || (await improveWithDeepSeek(parsed.data.text));
+    const improved = candidatsSansDeepseek()
+      ? await improveWithGemini(parsed.data.text)
+      : (await improveWithGroq(parsed.data.text)) || (await improveWithDeepSeek(parsed.data.text));
 
     if (!improved) {
       // Rembourse le crédit consommé : l'utilisateur ne doit pas payer un

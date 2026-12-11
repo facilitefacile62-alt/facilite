@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { SUPABASE_URL } from "@/lib/env";
 import { z } from "zod";
 import { competencesReelles } from "@/lib/valeursExemple";
+import { candidatsSansDeepseek, appelerGeminiTexte, MESSAGE_ANALYSE_INDISPONIBLE } from "@/lib/iaCandidats";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -264,8 +265,24 @@ Pour CHAQUE candidat listé ci-dessus, analyse rigoureusement la correspondance 
 
     // 6. GENERATION : Appel du LLM (Groq / DeepSeek avec repli)
     let aiEvaluation = null;
+    // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK) : les noms et extraits de CV des candidats ne partent NI chez Groq NI chez DeepSeek ; Gemini seul.
+    if (candidatsSansDeepseek()) {
+      const brut = await appelerGeminiTexte({
+        systemPrompt: "Tu es un expert RH et Lead Recruteur spécialisé dans le matching IA de profils.",
+        userPrompt: prompt,
+        json: true,
+        temperature: 0.2,
+      });
+      if (brut) {
+        try {
+          aiEvaluation = cleanAndParseJSON(brut);
+        } catch (erreurJson) {
+          console.error("[RAG Match] JSON Gemini illisible :", erreurJson?.message);
+        }
+      }
+    }
     try {
-      if (process.env.GROQ_API_KEY) {
+      if (!candidatsSansDeepseek() && process.env.GROQ_API_KEY) {
         const groqCompletion = await groq.chat.completions.create({
           model: "llama-3.3-70b-versatile",
           messages: [
@@ -281,7 +298,7 @@ Pour CHAQUE candidat listé ci-dessus, analyse rigoureusement la correspondance 
       console.warn("[RAG Match] Échec Groq, tentative avec DeepSeek:", groqErr.message);
     }
 
-    if (!aiEvaluation && process.env.DEEPSEEK_API_KEY) {
+    if (!aiEvaluation && !candidatsSansDeepseek() && process.env.DEEPSEEK_API_KEY) {
       try {
         const deepseekCompletion = await deepseek.chat.completions.create({
           model: "deepseek-chat",
@@ -302,6 +319,20 @@ Pour CHAQUE candidat listé ci-dessus, analyse rigoureusement la correspondance 
       aiEvaluation.evaluations.forEach((ev) => {
         if (ev.candidateId) evalMap.set(ev.candidateId, ev);
       });
+    }
+
+    // Option prudente : si Gemini n'a rien renvoyé, AUCUN résumé inventé (« profil pertinent… ») : le classement reste celui de la similarité, et le dit.
+    if (candidatsSansDeepseek() && evalMap.size === 0) {
+      for (const m of matchedCandidates) {
+        evalMap.set(m.user_id, {
+          matchScore: Math.round((m.similarity || 0.5) * 100),
+          verdict: "Analyse IA indisponible",
+          summary: "L'analyse automatique est momentanément indisponible : ce profil est classé d'après sa similarité avec l'offre, sans évaluation détaillée.",
+          strengths: [],
+          missingSkills: [],
+          interviewQuestions: [],
+        });
+      }
     }
 
     // 7. Assemblage des résultats finaux
@@ -346,6 +377,9 @@ Pour CHAQUE candidat listé ci-dessus, analyse rigoureusement la correspondance 
       },
       candidates: finalResults,
       totalCount: finalResults.length,
+      // Additif : vrai quand l'évaluation par IA n'a pas abouti (les résumés détaillés sont alors génériques ou absents).
+      aiDegraded: !aiEvaluation,
+      ...(!aiEvaluation && candidatsSansDeepseek() ? { message: MESSAGE_ANALYSE_INDISPONIBLE } : {}),
     });
   } catch (err) {
     console.error("[RAG Matching API Error]", err);

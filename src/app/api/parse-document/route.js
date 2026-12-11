@@ -4,6 +4,7 @@ import { extractTextFromFile, mapTextToProfileFields, extractCvWithGeminiVision 
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { checkAiQuota, AI_DAILY_QUOTA } from "@/lib/aiQuota";
 import { ParseDocumentJsonSchema, validateUploadedFile } from "@/lib/validation";
+import { candidatsSansDeepseek, appelerGeminiTexte, MESSAGE_ANALYSE_PARTIELLE } from "@/lib/iaCandidats";
 
 export const runtime = "nodejs"; // Évite les restrictions de durée Edge en production
 // L'OCR (Vision + repli Tesseract, jusqu'à ~33s dans le pire cas) doit avoir
@@ -253,8 +254,26 @@ export async function POST(req) {
     // du 2026-08-22 — texte pur, l'appel Gemini précédent ciblait un modèle
     // mort (gemini-2.5-flash, 404) et dégradait déjà silencieusement vers
     // DeepSeek à chaque appel ; autant y aller directement).
+    // Option prudente (IA_CANDIDATS_SANS_DEEPSEEK, src/lib/iaCandidats.js) : le texte du CV ne part NI chez DeepSeek (Chine) NI chez Groq. Gemini payant, puis
+    // repli regex local ; jamais de bascule vers un autre fournisseur.
+    if (candidatsSansDeepseek()) {
+      const brut = await appelerGeminiTexte({
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: `Voici le texte du document à analyser :\n\n${documentText}`,
+        json: true,
+        temperature: 0.1,
+      });
+      if (brut) {
+        try {
+          parsedData = extractAndParseJSON(brut);
+        } catch (erreurJson) {
+          console.error("[Gemini texte] JSON illisible :", erreurJson?.message);
+        }
+      }
+    }
+
     const dsKey = process.env.DEEPSEEK_API_KEY;
-    if (dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
+    if (!candidatsSansDeepseek() && dsKey && !dsKey.includes("[") && dsKey.trim() !== "") {
       try {
         console.log("Appel DeepSeek OpenAI Client (deepseek-chat)...");
         const dsResponse = await deepseek.chat.completions.create({
@@ -276,7 +295,7 @@ export async function POST(req) {
     }
 
     // Tentative 2 : Groq en repli
-    if (!parsedData) {
+    if (!parsedData && !candidatsSansDeepseek()) {
       const groqKey = process.env.GROQ_API_KEY;
       if (groqKey && !groqKey.includes("[") && groqKey.trim() !== "") {
         try {
@@ -333,6 +352,7 @@ export async function POST(req) {
       // Permet au client de dire que le résultat est partiel plutôt que de
       // le présenter comme une extraction complète.
       degraded: replisRegex,
+      ...(replisRegex && candidatsSansDeepseek() ? { message: MESSAGE_ANALYSE_PARTIELLE } : {}),
     });
   } catch (error) {
     console.error("[Parsing Route Error]", error);
