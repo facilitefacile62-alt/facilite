@@ -130,3 +130,14 @@ test("site : le compteur « personnes ont postulé » disparaît de l'offre d'un
   expect(i).toBeGreaterThan(-1);
   expect(src.slice(i, i + 700)).toContain("personne a postulé");
 });
+
+test("app : le compteur de candidats disparaît de la fiche et de la carte d'une offre de recruteur Gratuit (même règle que le site)", () => {
+  const fiche = lire("mobile/src/app/offre/[id].tsx");
+  const i = fiche.indexOf("{offre.candidaturesDansFacilite !== false && (");
+  expect(i).toBeGreaterThan(-1);
+  expect(fiche.slice(i, i + 400)).toContain("Candidats");
+  const carte = lire("mobile/src/components/CarteOffre.tsx");
+  const j = carte.indexOf("{offre.candidaturesDansFacilite !== false && (");
+  expect(j).toBeGreaterThan(-1);
+  expect(carte.slice(j, j + 600)).toContain("personne a postulé");
+});

@@ -175,10 +175,13 @@ export default function FicheOffreScreen() {
                 <Text className="text-[13px] font-black" style={{ color: TEXTE }}>{offre.posted}</Text>
                 <Text className="text-[11px] mt-0.5" style={{ color: TEXTE_DOUX }}>Publiée</Text>
               </View>
-              <View className="flex-1 rounded-2xl p-3 items-center" style={{ backgroundColor: BEIGE }}>
-                <Text className="text-[13px] font-black" style={{ color: '#047857' }}>{offre.applicantsCount}</Text>
-                <Text className="text-[11px] mt-0.5" style={{ color: TEXTE_DOUX }}>Candidats</Text>
-              </View>
+              {/* Offre d'un recruteur Gratuit : aucune candidature n'arrive dans Facilité, un compteur « 0 » n'aurait aucun sens (même règle que le site). */}
+              {offre.candidaturesDansFacilite !== false && (
+                <View className="flex-1 rounded-2xl p-3 items-center" style={{ backgroundColor: BEIGE }}>
+                  <Text className="text-[13px] font-black" style={{ color: '#047857' }}>{offre.applicantsCount}</Text>
+                  <Text className="text-[11px] mt-0.5" style={{ color: TEXTE_DOUX }}>Candidats</Text>
+                </View>
+              )}
             </View>
 
             {/* Visuel de l'offre : « Agrandir » en haut à droite, « ffacilite.com » en bas */}

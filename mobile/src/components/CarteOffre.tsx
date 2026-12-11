@@ -166,13 +166,15 @@ export default function CarteOffre({
       {/* 6. AFFICHE RÉELLE DE L'OFFRE */}
       <OfferMediaView media={offre.rawImage || offre.posterUri} largeurImage={960} dark={false} onPress={() => router.push(`/offre/${offre.id}`)} />
 
-      {/* 7. PIED : candidats */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12, paddingHorizontal: 2 }}>
-        <Ionicons name="people-outline" size={14} color="rgba(0,0,0,0.4)" />
-        <Text style={{ color: TEXTE_DOUX, fontSize: 12, fontWeight: '600' }}>
-          {offre.viewCount && offre.viewCount > 0 ? `${offre.viewCount} personnes intéressées` : '0 personne a postulé'}
-        </Text>
-      </View>
+      {/* 7. PIED : candidats — masqué pour un recruteur Gratuit (aucune candidature dans Facilité, même règle que le site). */}
+      {offre.candidaturesDansFacilite !== false && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12, paddingHorizontal: 2 }}>
+          <Ionicons name="people-outline" size={14} color="rgba(0,0,0,0.4)" />
+          <Text style={{ color: TEXTE_DOUX, fontSize: 12, fontWeight: '600' }}>
+            {offre.viewCount && offre.viewCount > 0 ? `${offre.viewCount} personnes intéressées` : '0 personne a postulé'}
+          </Text>
+        </View>
+      )}
 
       {/* 8. ACTIONS — maquette 01 : Aide (ex-« J'aime »), partager, puis le bouton bleu.
           Le signet n'y figure pas (il est sur la fiche offre, maquette 07). */}
