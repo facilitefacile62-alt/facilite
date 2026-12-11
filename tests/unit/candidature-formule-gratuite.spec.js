@@ -122,3 +122,11 @@ test("app : AUCUN prix, AUCUN paiement, AUCUN lien vers les formules dans ce que
     for (const interdit of ["Essentiel", "FCFA", "devenir-recruteur", "formule", "Passez à", "Orange Money"]) expect(visible, f + " : " + interdit).not.toContain(interdit);
   }
 });
+
+test("site : le compteur « personnes ont postulé » disparaît de l'offre d'un recruteur Gratuit (aucune candidature n'arrive dans Facilité)", () => {
+  const src = lire("src/components/SocialShareButtons.jsx");
+  expect(src).toContain("candidaturesFermeesDansFacilite");
+  const i = src.indexOf("{!candidaturesFermeesDansFacilite(offer) && (");
+  expect(i).toBeGreaterThan(-1);
+  expect(src.slice(i, i + 700)).toContain("personne a postulé");
+});

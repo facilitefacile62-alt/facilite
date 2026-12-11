@@ -5,7 +5,7 @@ import { audioAutorise } from "@/lib/listingTypes";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { resolveOfferAction, extractOfferContactMethods } from "@/lib/offerContact";
+import { resolveOfferAction, extractOfferContactMethods, candidaturesFermeesDansFacilite } from "@/lib/offerContact";
 import { isOfferExpired } from "@/lib/offerExpiration";
 import { nettoyerPourAffichage } from "@/lib/nettoyerTexteOffre";
 import { libelleContrat } from "@/lib/contratOffre";
@@ -396,7 +396,8 @@ export default function SocialShareButtons({
   if (variant === "feed") {
     return (
       <div className={`relative w-full ${className}`} ref={dropdownRef}>
-        {/* Nombre de personnes qui ont postulé */}
+        {/* Nombre de personnes qui ont postulé (masqué pour un recruteur en formule Gratuit : aucune candidature n'arrive dans Facilité) */}
+        {!candidaturesFermeesDansFacilite(offer) && (
         <div className="flex items-center text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium px-1 pb-2 pt-0.5 border-b border-gray-100 dark:border-gray-800 mb-2">
           <span className="inline-flex items-center gap-1.5">
             <i className="fa-solid fa-user-group text-blue-600 dark:text-blue-400 text-xs"></i>
@@ -408,6 +409,7 @@ export default function SocialShareButtons({
             </span>
           </span>
         </div>
+        )}
 
         {/* Ligne d'actions 3 boutons alignés au même endroit : [ 👍 J'aime ] [ 📤 Partager ] [ ↗ Postuler sur le site officiel ] [ 🔖 Bookmark ] */}
         <div className="flex items-center gap-1.5 sm:gap-2">
