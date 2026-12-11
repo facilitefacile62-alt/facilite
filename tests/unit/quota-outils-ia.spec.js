@@ -113,17 +113,22 @@ test.describe("les routes", () => {
     });
   }
 
-  test("scan-product : seuls les comptes connectés sont comptés (authentification facultative), après la validation de l'image et avant l'analyse", () => {
+  test("scan-product : connexion obligatoire, puis quota de 3 par jour compté après la validation de l'image et avant l'analyse", () => {
     const r = lire("src/app/api/marketplace/scan-product/route.js");
-    expect(r).toContain("let utilisateurId = null;");
-    expect(r).toContain("utilisateurId = user.id;");
+    // Plus d'authentification facultative : aucun « if (utilisateurId) », aucune lecture manuelle de l'en-tête.
+    expect(r).not.toContain("utilisateurId");
+    expect(r).not.toMatch(/startsWith\("Bearer "\)/);
+    const iAuth = r.indexOf("await requireUser(req)");
     const iImage = r.indexOf("Veuillez fournir une image de produit à analyser.");
-    const iQuota = r.indexOf("refuserSiQuotaOutilsIaAtteint(utilisateurId)");
+    const iQuota = r.indexOf("refuserSiQuotaOutilsIaAtteint(user.id)");
     const iAnalyse = r.indexOf("analyserAvecGeminiVision(base64Image, mimeType, indiceTexte)");
-    expect(iImage).toBeGreaterThan(-1);
+    expect(iAuth).toBeGreaterThan(-1);
+    expect(iImage).toBeGreaterThan(iAuth);
     expect(iQuota).toBeGreaterThan(iImage);
     expect(iAnalyse).toBeGreaterThan(iQuota);
-    expect(r).toMatch(/if \(utilisateurId\) \{\s*const quotaOutilsIa = await refuserSiQuotaOutilsIaAtteint\(utilisateurId\);/);
+    expect(r).toContain("if (authError) return authError;");
+    expect(r).toContain("if (quotaOutilsIa) return quotaOutilsIa;");
+    expect((r.match(/refuserSiQuotaOutilsIaAtteint\(/g) || []).length).toBe(1);
   });
 
   test("l'import et le scan de CV restent gratuits : aucune de ces routes n'a la limite de 3 par jour", () => {

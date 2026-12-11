@@ -222,17 +222,14 @@ export async function POST(req) {
     const enPause = await refuserSiIaEnPause(req);
     if (enPause) return enPause;
 
-    // Vérification d'authentification facultative ou souple
-    const authHeader = req.headers.get("authorization") || "";
-    let utilisateurId = null; // renseigné seulement pour un compte connecté : seul un compte peut être compté par le quota des outils IA
-    if (authHeader.startsWith("Bearer ")) {
-      const { user, error: authError } = await requireUser(req);
-      if (!authError && user?.id) {
-        const { allowed, error: rateError } = await checkRateLimit(user.id);
-        if (!allowed && rateError) return rateError;
-        utilisateurId = user.id;
-      }
-    }
+    // Connexion OBLIGATOIRE (décision du 11/12/2026) : chaque analyse d'image coûte un appel IA payant, et un visiteur sans compte ne peut pas être
+    // compté par le quota des outils IA (3 par jour et par compte). Sans jeton valide : 401, avant tout appel IA. Les trois écrans qui appellent cette
+    // route (fiche vendeur, barre de recherche, carte des boutiques) envoient le jeton ; les deux recherches par photo affichent « Connectez-vous… ».
+    const { user, error: authError } = await requireUser(req);
+    if (authError) return authError;
+
+    const { allowed, error: rateError } = await checkRateLimit(user.id);
+    if (!allowed) return rateError;
 
     let base64Image = null;
     let mimeType = "image/jpeg";
@@ -299,12 +296,10 @@ export async function POST(req) {
       );
     }
 
-    // Outil IA payant : 3 utilisations par jour et par compte (décision du 11/12/2026, src/lib/aiQuota.js), compté juste avant l'appel IA.
-    // Un appel SANS compte (authentification facultative sur cette route) ne peut pas être compté par compte : voir le rapport du 11/12/2026.
-    if (utilisateurId) {
-      const quotaOutilsIa = await refuserSiQuotaOutilsIaAtteint(utilisateurId);
-      if (quotaOutilsIa) return quotaOutilsIa;
-    }
+    // Outil IA payant : 3 utilisations par jour et par compte (décision du 11/12/2026, src/lib/aiQuota.js), compté juste avant l'appel IA
+    // (une requête sans image n'use pas l'un des trois essais).
+    const quotaOutilsIa = await refuserSiQuotaOutilsIaAtteint(user.id);
+    if (quotaOutilsIa) return quotaOutilsIa;
 
     // 1. Essai avec Gemini Vision
     let analyse = await analyserAvecGeminiVision(base64Image, mimeType, indiceTexte);

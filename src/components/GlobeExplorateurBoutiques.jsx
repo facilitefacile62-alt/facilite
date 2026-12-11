@@ -1,6 +1,8 @@
 "use client";
 
 import { useIaAutorisee, MESSAGE_IA_EN_PAUSE } from "@/lib/useIaAutorisee";
+import { useAuth } from "@/context/AuthContext";
+import { analyserPhotoRecherche, MESSAGE_CONNEXION_RECHERCHE_PHOTO } from "@/lib/recherchePhoto";
 import { sansAccent, contientTousLesMots } from "@/lib/texte";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import "leaflet/dist/leaflet.css";
@@ -408,6 +410,7 @@ export default function GlobeExplorateurBoutiques({
   // titre, et on garde le premier qui trouve au moins un produit sur la plateforme.
   const [messageScan, setMessageScan] = useState("");
   const iaAutorisee = useIaAutorisee();
+  const { session: sessionRecherchePhoto, loading: chargementSessionPhoto } = useAuth();
   const handleScanPhotoRecherche = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -415,14 +418,14 @@ export default function GlobeExplorateurBoutiques({
     setScanPhotoEnCours(true);
     setMessageScan("");
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-
-      const res = await fetch("/api/marketplace/scan-product", {
-        method: "POST",
-        body: formData,
-      });
-      const json = res.ok ? await res.json() : null;
+      // Connexion obligatoire (décision du 11/12/2026) : jeton lu au moment de l'envoi (rafraîchi par Supabase au besoin).
+      const { data: sessionData } = await supabase.auth.getSession();
+      const resultat = await analyserPhotoRecherche(file, sessionData?.session?.access_token);
+      if (resultat.statut !== "ok") {
+        setMessageScan(resultat.message);
+        return;
+      }
+      const json = resultat.json;
       const fiche = json?.data;
 
       // analyse_ia = false : l'IA n'a pas pu analyser la photo, le titre est un texte générique.
@@ -3166,6 +3169,13 @@ export default function GlobeExplorateurBoutiques({
               }`}
               title={iaAutorisee ? "Rechercher par photo (IA Scanner Vision)" : `Recherche par photo : ${MESSAGE_IA_EN_PAUSE.toLowerCase()}`}
               aria-disabled={!iaAutorisee}
+              onClick={(e) => {
+                // Visiteur : on le dit AVANT d'ouvrir le choix de photo (le message s'affiche dans la pilule du bas).
+                if (iaAutorisee && !chargementSessionPhoto && !sessionRecherchePhoto?.access_token) {
+                  e.preventDefault();
+                  setMessageScan(MESSAGE_CONNEXION_RECHERCHE_PHOTO);
+                }
+              }}
             >
               <input
                 ref={fileInputPhotoRef}

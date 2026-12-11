@@ -1,6 +1,7 @@
 "use client";
 
 import { useIaAutorisee, MESSAGE_IA_EN_PAUSE } from "@/lib/useIaAutorisee";
+import { analyserPhotoRecherche, MESSAGE_CONNEXION_RECHERCHE_PHOTO } from "@/lib/recherchePhoto";
 import { motPourFiltre } from "@/lib/texte";
 import { nettoyerPourAffichage } from "@/lib/nettoyerTexteOffre";
 import { libelleContrat } from "@/lib/contratOffre";
@@ -255,6 +256,15 @@ export default function Header() {
   const [headerScanPhotoEnCours, setHeaderScanPhotoEnCours] = useState(false);
   const iaAutorisee = useIaAutorisee();
   const headerFileInputPhotoRef = useRef(null);
+  // Message sous la barre de recherche (visiteur non connecté, limite de 3 par jour atteinte) ; disparaît seul.
+  const [messageRecherchePhoto, setMessageRecherchePhoto] = useState("");
+  const minuterieMessagePhotoRef = useRef(null);
+  const afficherMessageRecherchePhoto = (texte) => {
+    setMessageRecherchePhoto(texte);
+    clearTimeout(minuterieMessagePhotoRef.current);
+    minuterieMessagePhotoRef.current = setTimeout(() => setMessageRecherchePhoto(""), 7000);
+  };
+  useEffect(() => () => clearTimeout(minuterieMessagePhotoRef.current), []);
 
   // /marketplace* est l'essentiel du signal, mais /messagerie?contexte=
   // marketplace doit AUSSI garder l'habillage Marketplace : sans ça,
@@ -1167,17 +1177,17 @@ export default function Header() {
 
     setHeaderScanPhotoEnCours(true);
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-
-      const res = await fetch("/api/marketplace/scan-product", {
-        method: "POST",
-        body: formData,
-      });
+      // Connexion obligatoire (décision du 11/12/2026) : jeton lu au moment de l'envoi (rafraîchi par Supabase au besoin).
+      const { data: sessionData } = await supabase.auth.getSession();
+      const resultat = await analyserPhotoRecherche(file, sessionData?.session?.access_token);
+      if (resultat.statut !== "ok") {
+        afficherMessageRecherchePhoto(resultat.message);
+        return;
+      }
 
       // La route renvoie { success, analyse_ia, data: { titre, mots_cles } }. Sans analyse réelle (IA
       // indisponible), on ne cherche rien : un nom de fichier ou un titre générique ne trouve rien.
-      const json = res.ok ? await res.json() : null;
+      const json = resultat.json;
       const fiche = json?.data;
       if (json?.analyse_ia && fiche?.titre) {
         // Le titre commercial complet ne correspond à aucun produit : on cherche par un mot-clé.
@@ -1304,6 +1314,13 @@ export default function Header() {
                   }`}
                   title={iaAutorisee ? "Rechercher par photo (IA Scanner Vision)" : `Recherche par photo : ${MESSAGE_IA_EN_PAUSE.toLowerCase()}`}
                   aria-disabled={!iaAutorisee}
+                  onClick={(e) => {
+                    // Visiteur : on le dit AVANT d'ouvrir le choix de photo, plutôt qu'après une photo choisie pour rien.
+                    if (iaAutorisee && !authLoading && !userSession?.access_token) {
+                      e.preventDefault();
+                      afficherMessageRecherchePhoto(MESSAGE_CONNEXION_RECHERCHE_PHOTO);
+                    }
+                  }}
                 >
                   <input
                     ref={headerFileInputPhotoRef}
@@ -1335,6 +1352,23 @@ export default function Header() {
                   <i className="fa-solid fa-magnifying-glass text-[11px]"></i>
                   <span>Rechercher</span>
                 </button>
+
+                {messageRecherchePhoto && (
+                  <div
+                    role="status"
+                    className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-lg px-3 py-2 text-xs font-bold text-gray-800 dark:text-gray-100 flex flex-wrap items-center gap-x-2 gap-y-1"
+                  >
+                    <span>{messageRecherchePhoto}</span>
+                    {messageRecherchePhoto === MESSAGE_CONNEXION_RECHERCHE_PHOTO && (
+                      <Link
+                        href={pathname && pathname !== "/" && pathname !== "/login" ? `/login?redirect=${encodeURIComponent(pathname)}` : "/login"}
+                        className="text-emerald-700 dark:text-emerald-400 underline"
+                      >
+                        Se connecter
+                      </Link>
+                    )}
+                  </div>
+                )}
               </form>
             ) : (
               /* 🏢 BARRE FACILITÉ ORIGINALE : Propre, blanche/sombre, loupe & effacement rapide */
