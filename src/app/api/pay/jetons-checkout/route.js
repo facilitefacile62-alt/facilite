@@ -9,6 +9,7 @@ import { genererJetonCallback, genererQrCodePaiement, nomQrJetons, QR_VALIDITE_S
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 import { aLePrixTest, prixJetonFcfa } from "@/lib/prixTestOrange";
 import { z } from "zod";
+import { requeteVientDeLApp, MESSAGE_INDISPONIBLE_APP } from "@/lib/marqueurApp";
 
 // Achat de jetons Marketplace — remplace l'ancien abonnement générique
 // "2 000 FCFA/mois" (voir jetons_marketplace, migration
@@ -37,6 +38,12 @@ export const runtime = "nodejs";
  */
 export async function POST(req) {
   try {
+    // Décision du 11/12/2026 : aucun achat de jetons depuis l'application (ni iPhone ni Android). Le site, affiché dans la WebView de l'application, se
+    // reconnaît à son identité « FaciliteApp/… » ou à son cookie « app_embed=1 » (src/lib/marqueurApp.js) : la route refuse, quel que soit l'écran affiché.
+    if (requeteVientDeLApp(req)) {
+      return NextResponse.json({ error: MESSAGE_INDISPONIBLE_APP }, { status: 403 });
+    }
+
     const { user, error: authError } = await requireUser(req);
     if (authError) return authError;
 
@@ -190,6 +197,11 @@ export async function POST(req) {
  */
 export async function GET(req) {
   try {
+    // Même refus que pour l'achat (POST) : le suivi d'un paiement de jetons n'a pas de sens depuis l'application, qui ne peut pas en lancer.
+    if (requeteVientDeLApp(req)) {
+      return NextResponse.json({ error: MESSAGE_INDISPONIBLE_APP }, { status: 403 });
+    }
+
     const { user, error: authError } = await requireUser(req);
     if (authError) return authError;
 

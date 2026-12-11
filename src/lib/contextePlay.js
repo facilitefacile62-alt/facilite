@@ -43,19 +43,18 @@
 
 const CLE = "facilite:contexte-play";
 
+// Les deux fonctions de reconnaissance de l'application vivent dans src/lib/marqueurApp.js (sans « use client », donc utilisables aussi par les routes
+// serveur, qui refusent les achats venus de l'application). Elles sont ré-exportées ici : les composants et les tests existants n'ont rien à changer.
+import { agentUtilisateurEstApp, cookieEstApp } from "./marqueurApp.js";
+export { agentUtilisateurEstApp, cookieEstApp };
+
 // L'APPLICATION FACILITÉ ELLE-MÊME (Expo, iPhone ET Android), pas seulement la TWA : ses pages du site s'ouvrent dans une WebView dont l'identité
 // (user-agent) porte « FaciliteApp/ios » ou « FaciliteApp/android » (posée par mobile/src/lib/biensNumeriquesLogique.ts, `applicationNameForUserAgent`).
 // Avant le 11/12/2026 la détection ne voyait que la TWA (referrer « android-app:// ») : la WebView Expo n'en pose aucun, donc la fenêtre de paiement
 // de CV de /creer-cv, Premium et la formation s'y affichaient dès que leur écran était ouvert (interrupteur ouvert, ou compte administrateur).
-// Les deux fonctions ci-dessous sont PURES (testables sans navigateur).
-export function agentUtilisateurEstApp(agent) {
-  return /(?:^|\s)FaciliteApp\/(?:ios|android)\b/i.test(String(agent || ""));
-}
-// Second signal : le cookie durable « app_embed=1 » que le pont de session de l'application (src/app/auth/mobile-bridge) et src/proxy.js posent dans
-// sa WebView. Le navigateur d'une personne ne l'a jamais (jar de cookies propre à l'application).
-export function cookieEstApp(cookie) {
-  return /(?:^|;\s*)app_embed=1(?:;|$)/.test(String(cookie || ""));
-}
+// Les deux fonctions (agentUtilisateurEstApp, cookieEstApp) sont PURES (testables sans navigateur) : voir src/lib/marqueurApp.js. Second signal : le cookie
+// durable « app_embed=1 » que le pont de session de l'application (src/app/auth/mobile-bridge) et src/proxy.js posent dans sa WebView — le navigateur d'une
+// personne ne l'a jamais (jar de cookies propre à l'application).
 
 /**
  * @returns {boolean} vrai uniquement si l'on tourne dans une application : la TWA Android de Google Play, ou l'application Facilité (iPhone ET Android).

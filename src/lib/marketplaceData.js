@@ -1421,9 +1421,19 @@ export async function obtenirPremiumActif(storeId) {
  * est insuffisant.
  */
 export async function activerPremiumMarketplace(storeId) {
-  const { data, error } = await supabase.rpc("activer_premium_marketplace", { p_store_id: storeId });
-  if (error) throw new Error(error.message);
-  return data;
+  // Via la route serveur /api/premium/activer (et non plus supabase.rpc depuis le navigateur) : le serveur y voit la marque de l'application et refuse toute
+  // dépense de jetons venue de la WebView (décision du 11/12/2026). Le message d'erreur reste celui de la fonction SQL.
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) throw new Error("Connectez-vous pour activer Premium Locaux.");
+  const res = await fetch("/api/premium/activer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ storeId }),
+  });
+  const corps = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(corps?.error || "Impossible d'activer Premium Locaux.");
+  return corps.periode;
 }
 
 /**

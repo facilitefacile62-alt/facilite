@@ -82,7 +82,8 @@ export default function PremiumClient({ orangeActif = false }) {
   const [erreurActivation, setErreurActivation] = useState("");
 
   const chargerTout = useCallback(async () => {
-    if (!user?.id) {
+    // Dans l'application : on ne charge ni le solde ni le taux de jetons (rien ne doit en être lu, encore moins affiché ; décision du 11/12/2026).
+    if (!user?.id || dansAppPlay) {
       setChargement(false);
       return;
     }
@@ -107,7 +108,7 @@ export default function PremiumClient({ orangeActif = false }) {
     } finally {
       setChargement(false);
     }
-  }, [user]);
+  }, [user, dansAppPlay]);
 
   useEffect(() => {
     queueMicrotask(() => chargerTout());
@@ -292,9 +293,11 @@ export default function PremiumClient({ orangeActif = false }) {
           <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white">
             Premium Locaux
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-            Jetons rechargeables pour mettre votre boutique en avant sur la carte et la recherche.
-          </p>
+          {!dansAppPlay && (
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+              Jetons rechargeables pour mettre votre boutique en avant sur la carte et la recherche.
+            </p>
+          )}
         </div>
 
         <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs p-6 sm:p-8">

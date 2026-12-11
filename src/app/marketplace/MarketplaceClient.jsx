@@ -23,7 +23,8 @@ import { useFonctionAutorisee } from "@/lib/useFonctionAutorisee";
 import LogoBoutiqueEditeur from "@/components/LogoBoutiqueEditeur";
 import { sansAccent } from "@/lib/texte";
 import { useIaAutorisee, MESSAGE_IA_EN_PAUSE } from "@/lib/useIaAutorisee";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { estDansAppPlay } from "@/lib/contextePlay";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -4033,6 +4034,19 @@ function VueVendeur({
   // chargé (distinct de {actif:false}, qui est un résultat réel).
   const [premiumInfo, setPremiumInfo] = useState(null);
 
+  // Décision du 11/12/2026 : dans l'application (iPhone ET Android), le site ne montre AUCUN solde de jetons ni aucun lien d'achat. L'onglet « Premium Locaux »
+  // (solde + lien d'achat) disparaît donc entièrement, son chargement aussi. useSyncExternalStore (et non un effet) : pas d'image où le solde apparaîtrait
+  // avant d'être masqué. Même détection que PremiumClient et PricingModal.
+  const dansApp = useSyncExternalStore(
+    () => () => {},
+    () => estDansAppPlay(),
+    () => false
+  );
+  // Un lien `?tab=premium` ou un onglet mémorisé « premium » ne doit pas ramener l'onglet dans l'application : on revient sur « annonces ».
+  useEffect(() => {
+    if (dansApp && ongletVendeur === "premium") queueMicrotask(() => setOngletVendeur("annonces"));
+  }, [dansApp, ongletVendeur]);
+
   const recharger = useCallback(async () => {
     if (!userId) return;
     try {
@@ -4146,7 +4160,7 @@ function VueVendeur({
   // boutique change) — évite deux requêtes supplémentaires à chaque
   // publication d'article.
   useEffect(() => {
-    if (!choisie || ongletVendeur !== "premium") return;
+    if (!choisie || ongletVendeur !== "premium" || dansApp) return;
     let annule = false;
     Promise.all([obtenirSoldeJetons(choisie), obtenirPremiumActif(choisie)])
       .then(([solde, actif]) => {
@@ -4159,7 +4173,7 @@ function VueVendeur({
     return () => {
       annule = true;
     };
-  }, [choisie, ongletVendeur]);
+  }, [choisie, ongletVendeur, dansApp]);
 
   // Même raison que l'effet Premium ci-dessus : seulement quand l'onglet
   // Commandes est ouvert, pas à chaque rechargement de boutique.
@@ -4570,7 +4584,8 @@ function VueVendeur({
                     <span className="flex-1">Faire profit</span>
                   </button>
 
-                  {/* 3. Premium Marketplace */}
+                  {/* 3. Premium Marketplace — absent dans l'application (solde de jetons + achat : voir `dansApp` plus haut). */}
+                  {!dansApp && (
                   <button
                     type="button"
                     onClick={() => setOngletVendeur("premium")}
@@ -4583,6 +4598,7 @@ function VueVendeur({
                     <span className="text-base">👑</span>
                     <span className="flex-1">Premium Locaux</span>
                   </button>
+                  )}
 
                   {/* 4. Abonnés */}
                   <button
@@ -5118,7 +5134,7 @@ function VueVendeur({
             {/* VUE Premium Marketplace : résumé + lien vers /premium, qui
                 porte le vrai flux (solde, achat, activation) — pas
                 dupliqué ici pour garder une seule source de vérité. */}
-            {ongletVendeur === "premium" && (
+            {ongletVendeur === "premium" && !dansApp && (
               <div className="space-y-4">
                 <div
                   className={`rounded-2xl p-4 border ${
