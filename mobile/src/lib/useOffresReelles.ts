@@ -70,6 +70,8 @@ export type OffreReelle = {
   externalLink?: string;
   applicationUrl?: string;
   applicationEmail?: string;
+  /** false = le recruteur est en formule Gratuit : aucune candidature dans Facilité (colonne ajoutée aux lectures avec la migration). */
+  candidaturesDansFacilite?: boolean;
   deadline?: string;
   listingType?: string;
   sector?: string;
@@ -156,6 +158,7 @@ export function useOffresReelles(limite = 30, etat: EtatOffres = 'disponibles') 
           externalLink: o.external_link || undefined,
           applicationUrl: o.application_url || undefined,
           applicationEmail: o.application_email || undefined,
+          candidaturesDansFacilite: o.candidatures_dans_facilite === false ? false : undefined,
           deadline: o.deadline || undefined,
           listingType: o.listing_type || 'offre_emploi',
           // job_offers n'a PAS de colonnes sector / category / positions_count (erreur 42703 constatée

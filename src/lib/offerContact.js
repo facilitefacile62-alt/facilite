@@ -176,7 +176,7 @@ export function extractOfferContactMethods(offer = {}) {
  * 3. WhatsApp UNIQUEMENT si l'offre le demande explicitement
  * 4. Candidature interne Facilité standard
  */
-export function resolveOfferAction(offer = {}, options = {}) {
+function resolveOfferActionBase(offer = {}, options = {}) {
   const { customLabel } = options;
 
   const extLink = offer?.external_link || offer?.externalLink || offer?.apply_url || offer?.source_url || offer?.url;
@@ -342,3 +342,55 @@ export function resolveOfferAction(offer = {}, options = {}) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// FORMULE GRATUITE DU RECRUTEUR (décision du 11/12/2026) : le recruteur Gratuit publie sans payer mais ne reçoit PAS les candidatures dans Facilité.
+// Le serveur pose alors candidatures_dans_facilite = false sur l'offre ; le candidat n'a plus que le contact externe (e-mail, WhatsApp ou lien).
+// Champ ABSENT (offre importée, ancienne lecture, serveur pas encore à jour) = comportement inchangé : seule la valeur false ferme les candidatures.
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+/** Vrai si l'offre n'accepte AUCUNE candidature dans Facilité (recruteur en formule Gratuit). */
+export function candidaturesFermeesDansFacilite(offer) {
+  return offer?.candidatures_dans_facilite === false;
+}
+
+export const LIBELLE_CONTACT_NON_RENSEIGNE = "Contact non renseigné";
+export const MESSAGE_RECRUTEUR_GRATUIT = "Ce recruteur reçoit les candidatures directement : écrivez-lui par le contact ci-dessous.";
+
+// Les deux actions qui ouvraient le formulaire de Facilité (« internal » et « email », url nulle) deviennent un contact externe ; les autres (site officiel,
+// WhatsApp) ne passaient déjà pas par Facilité et restent telles quelles.
+function versContactExterneSeul(action, offer, options = {}) {
+  if (action.type !== "internal" && action.type !== "email") return action;
+  const { customLabel } = options;
+  if (action.type === "email" && action.mailtoUrl) {
+    return { ...action, url: action.mailtoUrl, label: customLabel || "Écrire par e-mail", iconClass: "fa-solid fa-envelope" };
+  }
+  const phone = detectWhatsAppNumber(offer);
+  if (phone) {
+    return {
+      type: "whatsapp", isWhatsApp: true, isEmail: false, url: buildWhatsAppLink(phone, offer), phoneNumber: phone,
+      label: customLabel || "Écrire sur WhatsApp", buttonColorClass: "bg-[#25D366] hover:bg-[#20bd5a] text-white", iconClass: "fa-brands fa-whatsapp",
+    };
+  }
+  const courriel = [offer?.application_email, offer?.contact_email, offer?.recruiter_email, offer?.recruiterEmail].find((e) => typeof e === "string" && e.includes("@"));
+  if (courriel) {
+    const titre = offer?.title || offer?.titleFR || "Offre d'emploi";
+    const mailto = "mailto:" + courriel.trim() + "?subject=" + encodeURIComponent("Candidature - " + titre);
+    return {
+      type: "email", isWhatsApp: false, isEmail: true, email: courriel.trim(), mailtoUrl: mailto, url: mailto, phoneNumber: null,
+      label: customLabel || "Écrire par e-mail", buttonColorClass: "bg-blue-600 hover:bg-blue-700 text-white", iconClass: "fa-solid fa-envelope",
+    };
+  }
+  return {
+    type: "aucun", isWhatsApp: false, isEmail: false, url: null, phoneNumber: null, indisponible: true,
+    label: LIBELLE_CONTACT_NON_RENSEIGNE, buttonColorClass: "bg-gray-300 text-gray-600", iconClass: "fa-solid fa-circle-info",
+  };
+}
+
+/**
+ * Que fait le bouton « Postuler » d'une offre ? (voir resolveOfferActionBase) — avec la règle de la formule Gratuit : si l'offre est fermée aux candidatures
+ * dans Facilité, jamais de formulaire de Facilité : seulement le contact externe, ou « Contact non renseigné » (type « aucun », indisponible: true).
+ */
+export function resolveOfferAction(offer = {}, options = {}) {
+  const action = resolveOfferActionBase(offer, options);
+  return candidaturesFermeesDansFacilite(offer) ? versContactExterneSeul(action, offer, options) : action;
+}

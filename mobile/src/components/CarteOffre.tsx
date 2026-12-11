@@ -60,11 +60,13 @@ export default function CarteOffre({
     externalLink: offre.externalLink,
     applicationUrl: offre.applicationUrl,
     applicationEmail: offre.applicationEmail,
+    candidaturesDansFacilite: offre.candidaturesDansFacilite,
     contactEmail: offre.contactEmail,
     contactWhatsapp: offre.contactWhatsapp,
   });
 
   const ouvrirPostuler = () => {
+    if (action.type === 'aucun') return; // aucun contact renseigné : rien à ouvrir
     if (action.type === 'facilite') setFeuilleOuverte(true);
     else Linking.openURL(action.url).catch(() => router.push(`/offre/${offre.id}`));
   };
@@ -219,15 +221,15 @@ export default function CarteOffre({
 
         <Pressable
           onPress={ouvrirPostuler}
-          disabled={expiree || postulee}
-          accessibilityState={{ disabled: expiree || postulee }}
+          disabled={expiree || postulee || action.type === 'aucun'}
+          accessibilityState={{ disabled: expiree || postulee || action.type === 'aucun' }}
           style={{
             flex: 1,
             height: 44,
             borderRadius: 22,
             // Expirée : même gabarit, grisé, comme sur le site (le bouton
             // « Postuler » y est remplacé par un état fermé).
-            backgroundColor: expiree ? '#D4D0C4' : postulee ? '#D5F5E6' : action.type === 'whatsapp' ? '#25D366' : BLEU,
+            backgroundColor: expiree || action.type === 'aucun' ? '#D4D0C4' : postulee ? '#D5F5E6' : action.type === 'whatsapp' ? '#25D366' : BLEU,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
@@ -235,7 +237,7 @@ export default function CarteOffre({
             paddingHorizontal: 8,
           }}>
           <Ionicons
-            name={expiree ? 'lock-closed' : postulee ? 'checkmark-circle' : action.type === 'whatsapp' ? 'logo-whatsapp' : action.type === 'externe' ? 'open-outline' : 'paper-plane'}
+            name={expiree ? 'lock-closed' : postulee ? 'checkmark-circle' : action.type === 'whatsapp' ? 'logo-whatsapp' : action.type === 'externe' ? 'open-outline' : action.type === 'courriel' ? 'mail' : action.type === 'aucun' ? 'information-circle' : 'paper-plane'}
             size={16}
             color={expiree ? 'rgba(0,0,0,0.45)' : postulee ? '#047857' : '#FFFFFF'}
           />

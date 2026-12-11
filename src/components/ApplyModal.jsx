@@ -8,6 +8,8 @@ import { computeApplicationMatch } from "@/lib/matchScore";
 import { subscribeFeatureFlagsTree, isFeatureAllowed, DEFAULT_FEATURE_TREE } from "@/lib/featureFlags";
 import { enregistrerIntentionCandidature } from "@/lib/candidatureIntentions";
 import { competencesReelles } from "@/lib/valeursExemple";
+import { candidaturesFermeesDansFacilite } from "@/lib/offerContact";
+import ContactExterneSeul from "@/components/ContactExterneSeul";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -190,6 +192,18 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
   }, [isOpen, job, selectedLang]);
 
   if (!isOpen || !job) return null;
+
+  // Recruteur en formule Gratuit : cette offre ne reçoit aucune candidature dans Facilité. Pas de formulaire, seulement son contact externe.
+  if (candidaturesFermeesDansFacilite(job)) {
+    return (
+      <div className="fixed inset-0 z-[800] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true" onClick={onClose}>
+        <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-gray-900 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <ContactExterneSeul offer={job} />
+          <button type="button" onClick={onClose} className="mt-4 w-full py-3 rounded-2xl border border-gray-300 text-sm font-extrabold text-gray-700">Fermer</button>
+        </div>
+      </div>
+    );
+  }
 
   const returnUrl = typeof window !== "undefined"
     ? (window.location.pathname.startsWith("/offres/") ? `${window.location.pathname}?apply=1` : `/offres/${job.id}?apply=1`)

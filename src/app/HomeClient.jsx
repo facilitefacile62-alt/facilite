@@ -17,7 +17,7 @@ import { safeJsonLdString } from "@/lib/jsonLd";
 import SocialShareButtons from "@/components/SocialShareButtons";
 import OfferImageWatermark from "@/components/OfferImageWatermark";
 import OfferMediaGallery from "@/components/OfferMediaGallery";
-import { resolveOfferAction } from "@/lib/offerContact";
+import { resolveOfferAction, candidaturesFermeesDansFacilite } from "@/lib/offerContact";
 import { subscribeFeatureFlagsTree, isFeatureAllowed, DEFAULT_FEATURE_TREE } from "@/lib/featureFlags";
 import { openFaciliteWhatsApp, getFaciliteWhatsAppUrl } from "@/lib/whatsappHelp";
 import { isOfferExpired } from "@/lib/offerExpiration";
@@ -599,6 +599,11 @@ export default function Home({ initialOffers = [], mode = "accueil" }) {
 
   const handleApplyClick = (job) => {
     const action = resolveOfferAction(job);
+    if (candidaturesFermeesDansFacilite(job) && action.url) {
+      // formule Gratuit du recruteur : jamais le formulaire de Facilité, seulement son contact externe
+      window.open(action.url, action.type === "email" ? "_self" : "_blank", "noopener,noreferrer");
+      return;
+    }
     if (action.isWhatsApp && action.url) {
       window.open(action.url, "_blank", "noopener,noreferrer");
       return;
