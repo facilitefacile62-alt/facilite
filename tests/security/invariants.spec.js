@@ -375,7 +375,15 @@ test.describe("Invariants de sécurité", () => {
     //     personnelle n'y transite. Plafond 5 Mo, image/jpeg, image/png et
     //     image/webp. Décision écrite le 2026-10-13, migration
     //     20261013130000_stories.sql.
-    const JUSTIFIED_PUBLIC_BUCKETS = new Set(["job-offers", "marketplace-photos", "marketplace-videos", "aide-videos", "stories-media"]);
+    //   - "modeles-documents" : affiches des modèles de CV et de lettres de
+    //     motivation proposés dans l'application — du contenu marketing par
+    //     nature. Déposées par un ADMINISTRATEUR seulement (URL signée générée
+    //     par /api/admin/modeles-documents après contrôle admin, aucune policy
+    //     sur storage.objects). Condition : une affiche ne montre ni personne
+    //     réelle ni vrai CV ; celle présente le 30/11/2026 a été vérifiée par
+    //     l'administrateur. Plafond 5 Mo, image/jpeg, image/png et image/webp.
+    //     Migration 20261029100000_modeles_documents.sql.
+    const JUSTIFIED_PUBLIC_BUCKETS = new Set(["job-offers", "marketplace-photos", "marketplace-videos", "aide-videos", "stories-media", "modeles-documents"]);
 
     const rows = await runIntrospectionSql(`SELECT id, public FROM storage.buckets ORDER BY id;`);
     const violations = rows.filter((r) => r.public === true && !JUSTIFIED_PUBLIC_BUCKETS.has(r.id));
