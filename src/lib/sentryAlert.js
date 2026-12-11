@@ -53,6 +53,34 @@ export function isCriticalSentryEvent(event) {
   return event.tags?.critical === "true" || event.tags?.critical === true;
 }
 
+// Hôtes qui désignent un poste de développement : boucle locale, noms .localhost / .local, réseaux privés (192.168.x.x, 10.x.x.x, 172.16-31.x.x).
+const HOTE_LOCAL =
+  /^(localhost|\[?::1\]?|0\.0\.0\.0|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|.+\.localhost|.+\.local)$/i;
+
+function nomHote(valeur) {
+  const texte = String(valeur || "").trim();
+  if (!texte) return "";
+  try {
+    return new URL(texte.includes("://") ? texte : `http://${texte}`).hostname;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Vrai quand l'erreur vient d'un serveur local (`next dev` ou `next start` sur un poste) et non du site en ligne : une alerte e-mail
+ * « critique » n'a alors aucun sens, l'administrateur n'a rien à faire (l'événement part quand même vers Sentry).
+ * Deux signaux : le mode de développement, ou l'hôte de la requête (adresse de la page, à défaut l'en-tête Host) qui est un hôte de poste de travail.
+ * Sans aucun des deux signaux (ex. message sans requête), on garde l'alerte : mieux vaut un e-mail de trop qu'une panne en ligne passée sous silence.
+ */
+export function estServeurLocal(event, env = process.env) {
+  if (env?.NODE_ENV === "development") return true;
+  const hotes = [event?.request?.url, event?.request?.headers?.host, event?.request?.headers?.Host]
+    .map(nomHote)
+    .filter(Boolean);
+  return hotes.some((hote) => HOTE_LOCAL.test(hote));
+}
+
 function summarizeEvent(event) {
   const route = event?.request?.url || "route inconnue";
   const method = event?.request?.method || "";
@@ -75,6 +103,10 @@ function summarizeEvent(event) {
  * l'event, même si ce mail échoue).
  */
 export async function sendCriticalAlertEmail(event) {
+  if (estServeurLocal(event)) {
+    console.warn("[sentryAlert] Erreur venue d'un serveur local : alerte e-mail non envoyée.");
+    return;
+  }
   const resendApiKey = process.env.RESEND_API_KEY;
   if (!resendApiKey || resendApiKey === "re_dummy_key") {
     console.warn("[sentryAlert] RESEND_API_KEY absente, alerte non envoyée.");
