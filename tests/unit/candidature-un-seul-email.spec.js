@@ -10,9 +10,11 @@ const path = require("path");
 const racine = path.join(__dirname, "../..");
 const lire = (p) => fs.readFileSync(path.join(racine, p), "utf8").replace(/\r\n/g, "\n");
 
-test("la route /api/postuler n'appelle Resend qu'une seule fois (le recruteur)", () => {
+test("la route /api/postuler n'envoie qu'UN SEUL e-mail (le recruteur), via envoyerEmailAvecReprise (une reprise immédiate au plus, sur le même message)", () => {
   const r = lire("src/app/api/postuler/route.js");
-  expect((r.match(/resend\.emails\.send\(/g) || []).length).toBe(1);
+  // L'envoi passe par src/lib/envoiCandidature.js (suivi et reprise) : la route n'appelle plus resend.emails.send directement.
+  expect((r.match(/envoyerEmailAvecReprise\(resend,/g) || []).length).toBe(1);
+  expect((r.match(/resend\.emails\.send\(/g) || []).length).toBe(0);
   expect(r).toContain("to: finalRecruiterEmail,");
   expect(r).toContain("attachments: allAttachments,");
   expect(r).not.toContain("candidateSender");

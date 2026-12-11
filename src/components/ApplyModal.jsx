@@ -29,6 +29,8 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [success, setSuccess] = useState(false);
+  // 'envoye' | 'en_cours' | 'echec' : réponse de /api/postuler (bug « emailDelivered:false », 11/12/2026). Si l'e-mail au recruteur n'est pas parti, jamais « succès ».
+  const [envoiStatut, setEnvoiStatut] = useState("envoye");
 
   // Avertissement de correspondance (point 6) — calculé au clic sur
   // "Postuler", jamais bloquant. offerDetails/candidateProfile ne sont
@@ -348,9 +350,13 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
         throw err;
       }
 
+      const statutEnvoi = result.envoi === "en_cours" || result.envoi === "echec" ? result.envoi : "envoye";
+      setEnvoiStatut(statutEnvoi);
       setSuccess(true);
       if (triggerToast) {
-        triggerToast("Candidature envoyée avec succès !", "fa-paper-plane");
+        if (statutEnvoi === "envoye") triggerToast("Candidature envoyée avec succès !", "fa-paper-plane");
+        else if (statutEnvoi === "en_cours") triggerToast("Candidature enregistrée — envoi au recruteur en cours", "fa-clock");
+        else triggerToast("Candidature enregistrée — l'envoi au recruteur n'a pas abouti", "fa-triangle-exclamation");
       }
     } catch (err) {
       console.error("Erreur postuler:", err);
@@ -412,16 +418,28 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
           </div>
         ) : success ? (
           <div className="text-center py-6 sm:py-8 space-y-5 sm:space-y-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-500 rounded-full flex items-center justify-center border-2 border-emerald-100 dark:border-emerald-800 shadow-md mx-auto animate-bounce">
-              <i className="fa-solid fa-circle-check text-4xl sm:text-5xl"></i>
-            </div>
+            {envoiStatut === "envoye" ? (
+              <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-500 rounded-full flex items-center justify-center border-2 border-emerald-100 dark:border-emerald-800 shadow-md mx-auto animate-bounce">
+                <i className="fa-solid fa-circle-check text-4xl sm:text-5xl"></i>
+              </div>
+            ) : (
+              <div className="w-16 h-16 sm:w-20 sm:h-20 bg-amber-50 dark:bg-amber-950/60 text-amber-500 rounded-full flex items-center justify-center border-2 border-amber-100 dark:border-amber-800 shadow-md mx-auto">
+                <i className={`fa-solid ${envoiStatut === "en_cours" ? "fa-clock" : "fa-triangle-exclamation"} text-4xl sm:text-5xl`}></i>
+              </div>
+            )}
             <div className="space-y-2 px-1">
-              <h4 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">Candidature Envoyée !</h4>
+              <h4 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">{envoiStatut === "envoye" ? "Candidature Envoyée !" : "Candidature enregistrée"}</h4>
               <p className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-300 max-w-sm mx-auto leading-relaxed">
-                Votre candidature pour <span className="text-gray-900 dark:text-white font-extrabold">{subject || (selectedLang === "FR" ? job.titleFR : job.titleEN)}</span> chez <span className="text-gray-900 dark:text-white font-extrabold">{job.company}</span> a bien été envoyée avec toutes vos pièces jointes.
+                Votre candidature pour <span className="text-gray-900 dark:text-white font-extrabold">{subject || (selectedLang === "FR" ? job.titleFR : job.titleEN)}</span> chez <span className="text-gray-900 dark:text-white font-extrabold">{job.company}</span>{" "}
+                {envoiStatut === "envoye"
+                  ? "a bien été envoyée avec toutes vos pièces jointes."
+                  : envoiStatut === "en_cours"
+                  ? "est enregistrée. L'envoi au recruteur est en cours : nous réessayons automatiquement et nous vous prévenons dans Facilité."
+                  : "est enregistrée, mais l'envoi au recruteur n'a pas pu aboutir pour le moment. Elle reste dans vos candidatures."}
               </p>
               <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium pt-2">
-                Vous la retrouvez à tout moment dans <Link href="/candidat/candidatures" className="font-bold text-gray-700 dark:text-gray-200 underline">Mes candidatures</Link>, et une notification vous a été ajoutée dans Facilité.
+                {envoiStatut === "envoye" ? "Vous la retrouvez" : "Vous la retrouvez aussi"} à tout moment dans <Link href="/candidat/candidatures" className="font-bold text-gray-700 dark:text-gray-200 underline">Mes candidatures</Link>
+                {envoiStatut === "envoye" ? ", et une notification vous a été ajoutée dans Facilité." : "."}
               </p>
             </div>
             <div className="pt-2">

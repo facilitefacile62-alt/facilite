@@ -75,6 +75,8 @@ function ExtracteurContent() {
 
   const [isSending, setIsSending] = useState(false);
   const [sendSuccess, setSendSuccess] = useState(false);
+  // null = envoyé ; 'en_cours' | 'echec' = enregistrée mais l'e-mail au recruteur n'est pas parti (réponse de /api/postuler).
+  const [sendEnCours, setSendEnCours] = useState(null);
   const [sendErrorMessage, setSendErrorMessage] = useState(null);
   const [toast, setToast] = useState({ show: false, message: "" });
 
@@ -551,8 +553,15 @@ function ExtracteurContent() {
       const data = await res.json();
 
       if (res.ok && data.success) {
+        // /api/postuler : si l'e-mail au recruteur n'est pas parti, jamais « succès » (voir src/lib/envoiCandidature.js).
+        const envoiIncomplet = posterOffer && (data.envoi === "en_cours" || data.envoi === "echec");
         setSendSuccess(true);
-        triggerToast("Votre candidature a été préparée avec succès !");
+        setSendEnCours(envoiIncomplet ? data.envoi : null);
+        triggerToast(
+          envoiIncomplet
+            ? "Candidature enregistrée — l'envoi au recruteur n'est pas encore parti"
+            : "Votre candidature a été préparée avec succès !"
+        );
       } else {
         setSendErrorMessage(toReadableErrorMessage(data.error, "Impossible d'envoyer la candidature pour le moment."));
       }
@@ -978,9 +987,13 @@ function ExtracteurContent() {
               {sendSuccess ? (
                 <div className="p-5 bg-emerald-600 text-white rounded-2xl text-center space-y-1.5 shadow-md animate-bounce">
                   <div className="text-2xl">🎉</div>
-                  <h3 className="text-sm font-black">Candidature transmise avec succès !</h3>
+                  <h3 className="text-sm font-black">{sendEnCours ? "Candidature enregistrée" : "Candidature transmise avec succès !"}</h3>
                   <p className="text-xs text-emerald-100 font-medium">
-                    {posterOffer
+                    {sendEnCours
+                      ? sendEnCours === "en_cours"
+                        ? `Votre candidature pour ${posterOffer.title} est enregistrée. L'envoi au recruteur est en cours : nous réessayons automatiquement.`
+                        : `Votre candidature pour ${posterOffer.title} est enregistrée, mais l'envoi au recruteur n'a pas pu aboutir pour le moment.`
+                      : posterOffer
                       ? `Votre candidature a été envoyée pour le poste de ${posterOffer.title}.`
                       : `Votre CV et votre demande ont été envoyés à ${extractedEmail}.`}
                   </p>

@@ -99,6 +99,9 @@ export async function choisirFichierCv(): Promise<FichierLocal | null> {
   return { uri: f.uri, nom: f.name || 'cv.pdf', type: f.mimeType || 'application/pdf' };
 }
 
+/** 'envoye' : e-mail au recruteur parti ; 'en_cours' : enregistrée, envoi retenté automatiquement ; 'echec' : enregistrée, envoi impossible pour le moment. */
+export type StatutEnvoiCandidature = 'envoye' | 'en_cours' | 'echec';
+
 export async function envoyerCandidature(champs: {
   offre: OffrePourCandidature;
   nomComplet: string;
@@ -108,7 +111,7 @@ export async function envoyerCandidature(champs: {
   message: string;
   cvExistantsIds: string[];
   nouveauxFichiers: FichierLocal[];
-}): Promise<void> {
+}): Promise<StatutEnvoiCandidature> {
   const { data } = await supabase.auth.getSession();
   const jeton = data.session?.access_token;
   if (!jeton) throw new Error('Votre session a expiré. Veuillez vous reconnecter.');
@@ -150,4 +153,6 @@ export async function envoyerCandidature(champs: {
         : err || "Une erreur est survenue lors de l'envoi.";
     throw new Error(String(message));
   }
+  // Si l'e-mail au recruteur n'est pas parti, le serveur le dit : jamais « succès » dans ce cas (voir src/lib/envoiCandidature.js).
+  return resultat.envoi === 'en_cours' || resultat.envoi === 'echec' ? resultat.envoi : 'envoye';
 }

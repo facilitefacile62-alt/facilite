@@ -25,6 +25,7 @@ import {
   type ContexteCandidature,
   type FichierLocal,
   type OffrePourCandidature,
+  type StatutEnvoiCandidature,
 } from '@/lib/candidature';
 
 // « Candidature Rapide » (maquette 08, sans le champ « Nom complet ») puis « Candidature Envoyée ! »
@@ -89,6 +90,7 @@ function FeuilleCandidature({ visible, offre, onFermer, onEnvoyee }: Props) {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const [envoyee, setEnvoyee] = useState(false);
+  const [statutEnvoi, setStatutEnvoi] = useState<StatutEnvoiCandidature>('envoye');
 
   // À chaque ouverture : on recharge le profil et les CV, et on contrôle les
   // deux règles qui rendent le formulaire inutile (déjà postulé, e-mail non
@@ -165,7 +167,7 @@ function FeuilleCandidature({ visible, offre, onFermer, onEnvoyee }: Props) {
     setEnvoi(true);
     setErreur('');
     try {
-      await envoyerCandidature({
+      const statut = await envoyerCandidature({
         offre,
         nomComplet,
         email,
@@ -175,6 +177,7 @@ function FeuilleCandidature({ visible, offre, onFermer, onEnvoyee }: Props) {
         cvExistantsIds: cvCoches,
         nouveauxFichiers: fichiers,
       });
+      setStatutEnvoi(statut);
       setEnvoyee(true);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Une erreur est survenue lors de l'envoi.");
@@ -203,19 +206,23 @@ function FeuilleCandidature({ visible, offre, onFermer, onEnvoyee }: Props) {
               style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: '#D5F5E6', marginTop: 2 }}>
               <View
                 className="items-center justify-center"
-                style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: VERT }}>
-                <Ionicons name="checkmark" size={42} color="#fff" />
+                style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: statutEnvoi === 'envoye' ? VERT : '#F59E0B' }}>
+                <Ionicons name={statutEnvoi === 'envoye' ? 'checkmark' : 'time-outline'} size={42} color="#fff" />
               </View>
             </View>
-            <Text className="text-[23px] font-black text-[#1A1A1A] mt-4">Candidature Envoyée !</Text>
+            <Text className="text-[23px] font-black text-[#1A1A1A] mt-4">{statutEnvoi === 'envoye' ? 'Candidature Envoyée !' : 'Candidature enregistrée'}</Text>
             <Text className="text-[14px] text-center mt-3 leading-[21px]" style={{ color: 'rgba(0,0,0,0.6)' }}>
               Votre candidature pour <Text className="font-extrabold text-[#1A1A1A]">{offre.titre}</Text> chez{' '}
-              <Text className="font-extrabold text-[#1A1A1A]">{offre.entreprise}</Text> a bien été envoyée avec toutes vos
-              pièces jointes.
+              <Text className="font-extrabold text-[#1A1A1A]">{offre.entreprise}</Text>{' '}
+              {statutEnvoi === 'envoye'
+                ? 'a bien été envoyée avec toutes vos pièces jointes.'
+                : statutEnvoi === 'en_cours'
+                  ? "est enregistrée. L'envoi au recruteur est en cours : nous réessayons automatiquement et nous vous prévenons dans Facilité."
+                  : "est enregistrée, mais l'envoi au recruteur n'a pas pu aboutir pour le moment. Elle reste dans vos candidatures."}
             </Text>
             <Text className="text-[12.5px] text-center mt-3" style={{ color: 'rgba(0,0,0,0.45)' }}>
-              Vous la retrouvez dans <Text className="font-extrabold text-[#1A1A1A]">Mes candidatures</Text>, et une
-              notification vous a été ajoutée dans Facilité.
+              Vous la retrouvez dans <Text className="font-extrabold text-[#1A1A1A]">Mes candidatures</Text>
+              {statutEnvoi === 'envoye' ? ', et une notification vous a été ajoutée dans Facilité.' : '.'}
             </Text>
             <Pressable
               onPress={fermerConfirmation}

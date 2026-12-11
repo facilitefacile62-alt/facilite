@@ -7,6 +7,8 @@ import { validateUploadedFile } from "@/lib/validation";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { extractAndEmbedResume } from "@/lib/resumeEmbedding";
 import { competencesReelles } from "@/lib/valeursExemple";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { ATTENTE_PREMIER_ENVOI_MS, envoiPourCandidat, envoyerEmailAvecReprise, etatApresEchec } from "@/lib/envoiCandidature";
 
 export const runtime = "nodejs";
 // Même contrainte que /api/process-resume : l'extraction d'un CV importé
@@ -518,7 +520,25 @@ export async function POST(req) {
     // double. L'envoi d'e-mail reste tenté (log de l'erreur) mais devient
     // "best effort" : la réponse reflète l'état réel (la candidature), pas
     // la disponibilité du service d'e-mail.
-    let emailDelivered = true;
+    //
+    // MAIS (11/12/2026, bug « emailDelivered:false » ignoré par le site et l'application) : si l'e-mail au recruteur n'est pas parti, le candidat ne doit
+    // JAMAIS voir « succès ». Le résultat est donc suivi dans candidatures.envoi_recruteur (migration 20261211130000) : « envoye », ou « a_reessayer »
+    // (la tâche planifiée /api/cron/relance-envois-candidature recommence, jusqu'à 4 essais) puis « echec_definitif » (le candidat et l'administrateur
+    // sont prévenus par notification). La réponse porte `envoi` : 'envoye' | 'en_cours' | 'echec'. Le suivi est écrit par le SERVEUR seulement (client
+    // d'administration, filtré par l'identifiant de la candidature ET celui de son propriétaire) ; un candidat ne peut pas l'écrire lui-même.
+    const suiviAdmin = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY ? getSupabaseAdmin() : null;
+    const noterEnvoi = async (champs) => {
+      if (!suiviAdmin) return false;
+      const { error: suiviError } = await suiviAdmin.from("candidatures").update(champs).eq("id", candidature.id).eq("user_id", user.id);
+      if (suiviError) console.error("[Candidature] Suivi de l'envoi impossible :", suiviError.message);
+      return !suiviError;
+    };
+    const suiviActif = await noterEnvoi({
+      envoi_recruteur: "en_attente",
+      envoi_tentatives: 0,
+      envoi_pieces: allCvUrls.map((chemin, i) => ({ chemin, nom: allCvNames[i] || null })),
+      envoi_prochaine_tentative: new Date(Date.now() + ATTENTE_PREMIER_ENVOI_MS).toISOString(),
+    });
 
     // Téléphone et ville du candidat (son propre profil), pour sa signature : facultatifs, jamais bloquants.
     let telephoneCandidat = "";
@@ -543,21 +563,31 @@ export async function POST(req) {
       expediteur: recruiterSender,
     });
 
-    if (allAttachments.length > 0) {
-      const { error } = await resend.emails.send({
-        // E-mail présenté comme un message écrit par le candidat (objet, nom, corps, signature sans mention de la plateforme ; « Répondre » écrit au candidat).
-        ...emailRecruteur,
-        to: finalRecruiterEmail,
-        attachments: allAttachments,
+    // E-mail présenté comme un message écrit par le candidat (objet, nom, corps, signature sans mention de la plateforme ; « Répondre » écrit au candidat).
+    const envoiRecruteur = await envoyerEmailAvecReprise(resend, {
+      ...emailRecruteur,
+      to: finalRecruiterEmail,
+      attachments: allAttachments,
+    });
+
+    let envoi = "envoye";
+    if (envoiRecruteur.ok) {
+      await noterEnvoi({ envoi_recruteur: "envoye", envoi_tentatives: 1, envoi_derniere_erreur: null, envoi_prochaine_tentative: null });
+    } else {
+      console.error("[Resend] Échec e-mail recruteur (candidature déjà enregistrée) :", handleResendError(envoiRecruteur.erreur));
+      const etat = etatApresEchec({ tentativesFaites: 1, erreur: envoiRecruteur.erreur });
+      const note = await noterEnvoi({
+        envoi_recruteur: etat.statut,
+        envoi_tentatives: 1,
+        envoi_derniere_erreur: etat.code,
+        envoi_prochaine_tentative: etat.prochaine,
       });
-
-      if (error) {
-        console.error("[Resend] Échec e-mail recruteur (candidature déjà enregistrée) :", handleResendError(error));
-        emailDelivered = false;
-      }
+      // Sans suivi (clé d'administration absente, migration pas encore appliquée), rien ne réessaiera : on ne promet donc pas « en cours ».
+      envoi = suiviActif && note ? envoiPourCandidat(etat.statut) : "echec";
     }
+    const emailDelivered = envoi === "envoye";
 
-    return NextResponse.json({ success: true, candidature, emailDelivered });
+    return NextResponse.json({ success: true, candidature, emailDelivered, envoi });
   } catch (error) {
     console.error("[Quick Apply API Error]", error);
     return NextResponse.json(

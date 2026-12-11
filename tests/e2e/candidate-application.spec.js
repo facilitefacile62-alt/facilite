@@ -97,6 +97,8 @@ test.describe("Parcours candidat : vitrine recruteur -> candidature", () => {
     // Envoyée !") — corrigé le 2026-08-08, le test attendait un texte
     // obsolète ("Candidature transmise !") alors que l'API répondait déjà
     // 200 avec succès (vérifié par capture réseau directe).
-    await expect(page.getByText("Candidature Envoyée !")).toBeVisible({ timeout: 30_000 });
+    // 11/12/2026 : si l'e-mail au recruteur n'est pas parti (clé Resend absente ou factice en test), l'écran dit « Candidature enregistrée » au lieu de
+    // « succès » — dans les deux cas la candidature est bien créée.
+    await expect(page.getByText(/Candidature Envoyée !|Candidature enregistrée/)).toBeVisible({ timeout: 30_000 });
   });
 });

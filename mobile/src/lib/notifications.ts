@@ -17,6 +17,7 @@ export type TypeNotification =
   | 'mentions'
   | 'candidature'
   | 'candidature_envoyee'
+  | 'candidature_echec'
   | 'reponse'
   | 'badge'
   | 'message'
@@ -48,6 +49,7 @@ export const COULEUR_TYPE: Record<TypeNotification, string> = {
   mentions: '#8B5CF6',
   candidature: '#8B5CF6',
   candidature_envoyee: '#10B981',
+  candidature_echec: '#F59E0B',
   reponse: '#10B981',
   badge: '#F59E0B',
   message: '#10B981',
