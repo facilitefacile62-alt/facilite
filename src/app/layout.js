@@ -1,6 +1,6 @@
 import { Inter } from "next/font/google";
 import Script from "next/script";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/context/AuthContext";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 import ImagesRepliSupabase from "@/components/ImagesRepliSupabase";
+import { mesureAudienceAutorisee } from "@/lib/mesureAudience";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -216,6 +217,12 @@ export default async function RootLayout({ children }) {
     const cookieStore = await cookies();
     dansAppMobile = cookieStore.get("app_embed")?.value === "1";
   } catch {}
+  // Clarity et Plausible : jamais dans l'application (voir lib/mesureAudience).
+  let avecMesure = !dansAppMobile;
+  try {
+    const enTetes = await headers();
+    avecMesure = mesureAudienceAutorisee({ cookieAppEmbed: dansAppMobile ? "1" : "", userAgent: enTetes.get("user-agent") });
+  } catch {}
 
   return (
     <html lang="fr" className={`${inter.variable} scroll-smooth`} suppressHydrationWarning>
@@ -242,7 +249,7 @@ export default async function RootLayout({ children }) {
         </div>
         <ServiceWorkerRegistration />
         <ImagesRepliSupabase />
-        {process.env.NODE_ENV === "production" && (
+        {process.env.NODE_ENV === "production" && avecMesure && (
           <>
             <Script id="clarity-script" strategy="lazyOnload">
               {`
