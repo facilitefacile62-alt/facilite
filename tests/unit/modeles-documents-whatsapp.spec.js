@@ -11,7 +11,7 @@ const lire = (p) => fs.readFileSync(path.join(__dirname, "../..", p), "utf8").re
 test.describe("Modèles de documents (WhatsApp) à la place de l'achat de CV", () => {
   test("le profil montre « Modèles de documents » seulement quand les paiements sont fermés ; « Achat de CV » seulement quand ils sont ouverts", () => {
     const p = lire("mobile/src/app/(tabs)/profil.tsx");
-    expect(p).toContain("...(!achatsNumeriquesAutorises ? [{ id: 'modeles-documents' as const, label: 'Modèles de documents'");
+    expect(p).toContain("...(!achatsNumeriquesAutorises && modelesDocumentsOuverts ? [{ id: 'modeles-documents' as const, label: 'Modèles de documents'");
     expect(p).toContain("...(achatsNumeriquesAutorises ? [{ id: 'achat-cv' as const, label: 'Achat de CV'");
     expect(p).toContain("onglet === 'modeles-documents' && !achatsNumeriquesAutorises ? (");
     expect(p).toContain("onglet === 'achat-cv' && achatsNumeriquesAutorises ? (");

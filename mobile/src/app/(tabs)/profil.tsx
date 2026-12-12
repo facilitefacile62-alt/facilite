@@ -22,7 +22,7 @@ import {
   urlDocument,
   type DocumentProfil,
 } from '@/lib/documents';
-import { useFonctionnalites } from '@/lib/featureFlags';
+import { useFonctionnalite, useFonctionnalites } from '@/lib/featureFlags';
 import { marquerLivraisonsLues } from '@/lib/notifications';
 import { OUTILS } from '@/lib/outils';
 import { invaliderCompteurs } from '@/lib/useCompteursNonLus';
@@ -53,6 +53,8 @@ export default function ProfilScreen() {
   const userId = user?.id;
 
   const achatsNumeriquesAutorises = usePaiementsAutorises();
+  // Absent de la version boutiques (voir retrait-boutique.js).
+  const modelesDocumentsOuverts = useFonctionnalite('app_modeles_documents');
   const autorise = useFonctionnalites();
   const fonctionnalitesOuvertes = autorise(['nav_plus_fonctionnalites', 'feat_app_fonctionnalites']);
   const outilsVisibles = OUTILS.filter((o) => autorise(o.interrupteur));
@@ -236,7 +238,7 @@ export default function ProfilScreen() {
               ...(fonctionnalitesOuvertes ? [{ id: 'fonctionnalites' as const, label: 'Fonctionnalités', icone: 'flash-outline' as const }] : []),
               ...(achatsNumeriquesAutorises ? [{ id: 'achat-cv' as const, label: 'Achat de CV', icone: 'bag-handle-outline' as const }] : []),
               // Paiements fermés : « Modèles de documents » prend la place de « Achat de CV » (pas de prix ; un modèle choisi ouvre WhatsApp vers Facilité).
-              ...(!achatsNumeriquesAutorises ? [{ id: 'modeles-documents' as const, label: 'Modèles de documents', icone: 'document-text-outline' as const }] : []),
+              ...(!achatsNumeriquesAutorises && modelesDocumentsOuverts ? [{ id: 'modeles-documents' as const, label: 'Modèles de documents', icone: 'document-text-outline' as const }] : []),
             ];
             const nb = liste.length;
             const marge = nb > 2 ? 8 : 16;

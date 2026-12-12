@@ -51,8 +51,30 @@ export const PAR_DEFAUT: Record<string, Interrupteur> = {
 
 export type Role = 'admin' | 'recruiter' | 'user' | 'visitor';
 
-/** Vrai si la fonctionnalité est ouverte pour ce rôle (l'administrateur a toujours accès à tout). */
+// VERSION BOUTIQUES (Google Play et App Store) : les fonctions du tableau « Cachées » n'y sont pas. C'est décidé au BUILD (EXPO_PUBLIC_VERSION_BOUTIQUE=1,
+// voir eas.json), jamais par le serveur : aucun interrupteur ne peut les rouvrir, même pour un administrateur. Les écrans eux-mêmes sont retirés du paquet
+// par retrait-boutique.js.
+export const versionBoutique = (): boolean => process.env.EXPO_PUBLIC_VERSION_BOUTIQUE === '1';
+export const RETIRES_BOUTIQUE: readonly string[] = [
+  'nav_extracteur', 'feat_app_extracteur',
+  'nav_plus_fonctionnalites', 'feat_app_fonctionnalites',
+  'feat_app_creer_cv', 'feat_app_modeles_cv',
+  // « Modèles de documents » : retirés tant que leur gratuité n'est pas confirmée (12/12/2026).
+  'app_modeles_documents',
+  'nav_plus_boite_idees', 'feat_app_boite_idees',
+  'feat_diagnostic_cv', 'feat_app_diagnostic_cv',
+  'feat_scanner_document',
+  'feat_app_inscription', 'feat_app_mot_de_passe_oublie', 'feat_app_connexion_sans_mot_de_passe', 'feat_connexion_telephone',
+  'feat_paiements_application', 'nav_plus_formation',
+  'nav_marketplace_livreur', 'feat_marketplace_commandes', 'nav_marketplace_voyages',
+  'feat_marketplace_ia', 'feat_voice_assistant',
+  // Écran retiré, ou page du site qu'aucun bouton visible n'ouvre (voir ecransMasquesLogique.ts).
+  'app_hors_boutique',
+];
+
+/** Vrai si la fonctionnalité est ouverte pour ce rôle (l'administrateur a toujours accès à tout, sauf à ce que la version boutiques retire). */
 export function fonctionnaliteAutorisee(id: string, role: Role, instantane: Record<string, Interrupteur>): boolean {
+  if (versionBoutique() && RETIRES_BOUTIQUE.includes(id)) return false;
   if (role === 'admin') return true;
   const f = instantane[id];
   if (!f) return true;
