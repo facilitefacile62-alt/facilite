@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import AvisSuppressionPrevue from "@/components/AvisSuppressionPrevue";
 import GlobalModals from "@/components/GlobalModals";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/context/AuthContext";
@@ -231,6 +232,7 @@ export default async function RootLayout({ children }) {
             <AuthProvider>
               {/* Ancre des bandeaux d'information (voir PhoneVerificationBanner) : dans le flux, au-dessus de l'en-tête. */}
               <div id="bandeau-global"></div>
+              {!dansAppMobile && <AvisSuppressionPrevue />}
               {!dansAppMobile && <Header />}
               {children}
               {!dansAppMobile && <Footer />}

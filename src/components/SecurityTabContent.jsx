@@ -186,7 +186,7 @@ export default function SecurityTabContent({ userSession, intentCandidature = fa
   // voir reactivate_own_account_if_self_suspended() et middleware.js).
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
 
-  // Suppression du compte (30 jours, annulable en se reconnectant — voir
+  // Suppression du compte (30 jours, annulable par le bouton « Annuler la suppression » — voir
   // request_own_account_deletion()/cancel_own_account_deletion() et
   // /api/auth/confirm-after-login). Confirmation forte : mot de passe si le
   // compte en a un, sinon code envoyé au téléphone/e-mail déjà confirmé.
@@ -429,7 +429,7 @@ export default function SecurityTabContent({ userSession, intentCandidature = fa
     if (!scheduledAt) throw new Error("Impossible de programmer la suppression.");
     setProfileDeletedAt(scheduledAt);
     setShowDeleteModal(false);
-    setMessage(`Suppression programmée pour le ${formatBirthDateDisplay(scheduledAt.slice(0, 10))}. Reconnecte-toi avant cette date pour annuler.`);
+    setMessage(`Suppression programmée pour le ${formatBirthDateDisplay(scheduledAt.slice(0, 10))}. Tu peux annuler avant cette date avec « Annuler la suppression ».`);
   };
 
   const handleConfirmDeleteWithPassword = async (e) => {
@@ -862,7 +862,7 @@ export default function SecurityTabContent({ userSession, intentCandidature = fa
         ) : (
           <>
             <p className="text-xs text-gray-500 mb-4">
-              Irréversible après 30 jours — annulable pendant ce délai en te reconnectant.
+              Irréversible après 30 jours — annulable avant avec le bouton « Annuler la suppression ».
             </p>
             <button
               type="button"

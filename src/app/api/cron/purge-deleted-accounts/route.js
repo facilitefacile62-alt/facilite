@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
+import { Resend } from "resend";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { modeEffacement } from "@/lib/suppressionCompte/fichiers";
+import { SUJET_COMPTE_SUPPRIME, gabaritCompteSupprime, purgerComptesDus } from "@/lib/suppressionCompte/purge";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 /**
  * Purge quotidienne (Vercel Cron, voir vercel.json) des comptes dont la
- * suppression a été demandée il y a 30 jours ou plus (profiles.deleted_at,
- * Section 3b "Supprimer le compte" du profil) et jamais annulée depuis
- * (annulation automatique à la reconnexion, voir /api/auth/confirm-after-login).
+ * suppression a été demandée il y a 30 jours ou plus (profiles.deleted_at)
+ * et jamais annulée depuis. L'annulation ne se fait plus que par le bouton
+ * « Annuler la suppression » : se reconnecter n'annule plus rien.
+ *
+ * Ordre : les fichiers de la personne, puis son compte, puis un e-mail
+ * (src/lib/suppressionCompte/). L'effacement des fichiers est piloté par la
+ * variable EFFACEMENT_FICHIERS_COMPTE (pas un secret) : « actif » pour tous
+ * les comptes, « test » pour les comptes de test, sinon simulation (rien
+ * n'est effacé, le nombre de fichiers est seulement noté au journal).
  *
  * auth.admin.deleteUser() suffit pour la plupart des tables : resumes,
  * candidatures, messages, conversations, assistant_messages,
@@ -21,10 +31,9 @@ export const runtime = "nodejs";
  * job_offers fait exception (migration 20260809030000, revient sur le
  * CASCADE initial) : les candidatures reçues sur ces offres appartiennent à
  * de vrais candidats, les supprimer casserait leur historique. Dépubliées
- * explicitement ci-dessous (archived_at + is_active=false, la même
- * convention que archive_own_job_offer()) AVANT deleteUser() — le FK
- * ON DELETE SET NULL n'est qu'un filet de sécurité si cette étape était un
- * jour sautée, pas le mécanisme normal.
+ * explicitement (archived_at + is_active=false, la même convention que
+ * archive_own_job_offer()) AVANT deleteUser() — le FK ON DELETE SET NULL
+ * n'est qu'un filet de sécurité.
  */
 export async function GET(req) {
   const cronSecret = process.env.CRON_SECRET;
@@ -46,52 +55,20 @@ export async function GET(req) {
     return NextResponse.json({ error: configError.message }, { status: 502 });
   }
 
-  const { data: dueAccounts, error } = await admin
-    .from("profiles")
-    .select("id")
-    .not("deleted_at", "is", null)
-    .lte("deleted_at", new Date().toISOString());
+  const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+  const expediteur = process.env.RESEND_FROM_CANDIDATE || "Facilite <noreply@ffacilite.com>";
+  const envoyerEmail = resend
+    ? async (destinataire) => {
+        const { error } = await resend.emails.send({ from: expediteur, to: destinataire, subject: SUJET_COMPTE_SUPPRIME, html: gabaritCompteSupprime() });
+        if (error) throw new Error(error.message);
+      }
+    : null;
 
-  if (error) {
-    console.error("[Cron Purge Comptes] Échec lecture des comptes à purger :", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  try {
+    const bilan = await purgerComptesDus({ admin, mode: modeEffacement(process.env.EFFACEMENT_FICHIERS_COMPTE), envoyerEmail });
+    return NextResponse.json(bilan);
+  } catch (erreur) {
+    console.error("[Cron Purge Comptes] Purge interrompue :", erreur.message);
+    return NextResponse.json({ error: "Purge interrompue." }, { status: 500 });
   }
-
-  let purged = 0;
-  let errors = 0;
-
-  for (const account of dueAccounts || []) {
-    const { error: archiveError } = await admin
-      .from("job_offers")
-      .update({ is_active: false, archived_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("recruiter_id", account.id)
-      .is("archived_at", null);
-    if (archiveError) {
-      console.error(`[Cron Purge Comptes] Échec dépublication des offres (${account.id}) :`, archiveError.message);
-      errors += 1;
-      continue;
-    }
-
-    // Journalisé AVANT la suppression : security_logs.target_user_id est
-    // ON DELETE SET NULL, la ligne survit mais perd la référence une fois le
-    // compte réellement supprimé — cohérent avec le reste des logs qui
-    // référencent un compte depuis disparu.
-    await admin.rpc("log_security_event", {
-      p_event_type: "account_purged",
-      p_severity: "warning",
-      p_actor_id: null,
-      p_target_user_id: account.id,
-      p_details: {},
-    });
-
-    const { error: deleteError } = await admin.auth.admin.deleteUser(account.id);
-    if (deleteError) {
-      console.error(`[Cron Purge Comptes] Échec suppression (${account.id}) :`, deleteError.message);
-      errors += 1;
-      continue;
-    }
-    purged += 1;
-  }
-
-  return NextResponse.json({ purged, errors, total: (dueAccounts || []).length });
 }

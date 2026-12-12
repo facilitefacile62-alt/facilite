@@ -39,33 +39,9 @@ export async function POST(req) {
       }
     }
 
-    // Se reconnecter annule une suppression de compte en attente (Section
-    // 3b "Supprimer le compte" du profil) — best-effort, ne bloque jamais
-    // la connexion.
-    let deletionCancelled = false;
-    try {
-      const { data: cancelled, error: cancelError } = await admin
-        .from("profiles")
-        .update({ deleted_at: null })
-        .eq("id", user.id)
-        .not("deleted_at", "is", null)
-        .select("id");
-      if (cancelError) throw cancelError;
-      if (cancelled && cancelled.length > 0) {
-        deletionCancelled = true;
-        await admin.rpc("log_security_event", {
-          p_event_type: "account_deletion_cancelled",
-          p_severity: "info",
-          p_actor_id: user.id,
-          p_target_user_id: null,
-          p_details: {},
-        });
-      }
-    } catch (err) {
-      console.warn("[Auth] Échec annulation suppression en attente (non bloquant) :", err.message);
-    }
-
-    return NextResponse.json({ confirmed: Object.keys(updates), deletionCancelled });
+    // Se reconnecter n'annule PAS une suppression de compte en attente : seul
+    // le bouton « Annuler la suppression » le fait (voir AvisSuppressionPrevue).
+    return NextResponse.json({ confirmed: Object.keys(updates) });
   } catch (err) {
     console.error("[Auth] Erreur interne confirm-after-login :", err);
     return NextResponse.json({ error: "Erreur interne du serveur." }, { status: 500 });
