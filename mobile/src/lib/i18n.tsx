@@ -10,6 +10,10 @@ import { ecrireLangue, lireLangue, type CodeLangue } from '@/lib/preferencesConn
 type Dictionnaire = Record<string, string>;
 
 const EN: Dictionnaire = {
+  "Bloquer cette personne ?": "Block this person?",
+  "Vous ne pourrez plus vous écrire.": "You will no longer be able to write to each other.",
+  "Bloquer": "Block",
+  "Action impossible pour le moment.": "Action not possible right now.",
   "Demande enregistrée": "Request saved",
   "Ton compte sera supprimé le": "Your account will be deleted on",
   "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "To cancel before that date, sign in again and choose “Cancel deletion”.",
@@ -137,6 +141,10 @@ const EN: Dictionnaire = {
 };
 
 const ES: Dictionnaire = {
+  "Bloquer cette personne ?": "¿Bloquear a esta persona?",
+  "Vous ne pourrez plus vous écrire.": "Ya no podréis escribiros.",
+  "Bloquer": "Bloquear",
+  "Action impossible pour le moment.": "Acción imposible por ahora.",
   "Demande enregistrée": "Solicitud registrada",
   "Ton compte sera supprimé le": "Tu cuenta se eliminará el",
   "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "Para cancelar antes de esa fecha, vuelve a iniciar sesión y elige «Cancelar la eliminación».",
@@ -264,6 +272,10 @@ const ES: Dictionnaire = {
 };
 
 const PT: Dictionnaire = {
+  "Bloquer cette personne ?": "Bloquear esta pessoa?",
+  "Vous ne pourrez plus vous écrire.": "Deixarão de poder escrever um ao outro.",
+  "Bloquer": "Bloquear",
+  "Action impossible pour le moment.": "Ação impossível de momento.",
   "Demande enregistrée": "Pedido registado",
   "Ton compte sera supprimé le": "A tua conta será eliminada em",
   "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "Para cancelar antes dessa data, inicia sessão novamente e escolhe «Cancelar a eliminação».",
@@ -391,6 +403,10 @@ const PT: Dictionnaire = {
 };
 
 const AR: Dictionnaire = {
+  "Bloquer cette personne ?": "حظر هذا الشخص؟",
+  "Vous ne pourrez plus vous écrire.": "لن تتمكنا من مراسلة بعضكما.",
+  "Bloquer": "حظر",
+  "Action impossible pour le moment.": "تعذّر تنفيذ الإجراء الآن.",
   "Demande enregistrée": "تم تسجيل الطلب",
   "Ton compte sera supprimé le": "سيُحذف حسابك في",
   "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "للإلغاء قبل هذا التاريخ، سجّل الدخول من جديد ثم اختر «إلغاء الحذف».",

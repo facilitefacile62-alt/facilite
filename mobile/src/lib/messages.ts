@@ -1,3 +1,5 @@
+import { Alert } from 'react-native';
+
 import { supabase } from '@/lib/supabase';
 
 // Port mobile de src/lib/messages.js (web) — mêmes fonctions, même schéma
@@ -55,6 +57,11 @@ function formatMessageRow(row: {
     fileName: row.file_name || null,
     fileSize: row.file_size || null,
   };
+}
+
+/** La base refuse un message entre deux personnes dont l'une a bloqué l'autre : on le dit. */
+function signalerRefus(error: { message?: string } | null) {
+  if (error?.message?.includes('MESSAGE_BLOQUE')) Alert.alert('Message non envoyé', 'Tu ne peux pas écrire à cette personne.');
 }
 
 /** Fil de messages d'UNE conversation précise (pas le fil fusionné du web). */
@@ -119,6 +126,7 @@ export async function sendMessage({
 
   if (error || !data) {
     console.error("Erreur d'envoi du message:", error?.message);
+    signalerRefus(error);
     return null;
   }
 
@@ -170,6 +178,7 @@ export async function sendAttachmentMessage({
 
   if (error || !data) {
     console.error("Erreur d'envoi de la pièce jointe:", error?.message);
+    signalerRefus(error);
     return null;
   }
 

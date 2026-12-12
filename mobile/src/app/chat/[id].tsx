@@ -44,6 +44,7 @@ import { normaliserWhatsapp, obtenirArticle, referenceArticle, type ArticleMarke
 import { supabase } from '@/lib/supabase';
 import { envoyerPieceJointeChat, urlPieceJointeSignee, type TypePieceJointe } from '@/lib/chatAttachments';
 import { useChatThread } from '@/lib/useChatThread';
+import { useBlocage } from '@/lib/blocage';
 import type { ChatMessage } from '@/lib/messages';
 
 // Discussion façon WhatsApp : en-tête simple, fil qui s'ouvre sur le DERNIER message, zone de saisie arrondie et
@@ -115,6 +116,8 @@ export default function ChatDetailScreen() {
   // depuis la liste : aucun article à mettre en favori).
   const [telephoneVendeur, setTelephoneVendeur] = useState<string | null>(null);
   const autreId = autreParticipant?.id;
+  // « Bloquer » : jamais proposé contre l'équipe Facilité.
+  const blocage = useBlocage(autreParticipant && !autreParticipant.estAdmin ? autreParticipant.id : undefined);
   useEffect(() => {
     if (!marketplace || !autreId) return;
     let annule = false;
@@ -447,6 +450,15 @@ export default function ChatDetailScreen() {
                 </Pressable>
               </>
             ) : null}
+            {marketplace && blocage.bloque !== null ? (
+              <Pressable
+                onPress={blocage.basculer}
+                accessibilityLabel={blocage.bloque ? 'Débloquer cette personne' : 'Bloquer cette personne'}
+                hitSlop={8}
+                style={{ width: 32, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="ban-outline" size={20} color={blocage.bloque ? '#DC2626' : '#1A1A1A'} />
+              </Pressable>
+            ) : null}
             {marketplace && idArticle ? (
               <Pressable
                 onPress={basculerFavori}
@@ -645,6 +657,16 @@ export default function ChatDetailScreen() {
                   style={{ paddingHorizontal: 18, paddingVertical: 14 }}>
                   <Text style={{ fontSize: 14, fontWeight: '700', color: '#1A1A1A' }}>Réponses de l&apos;IA</Text>
                 </Pressable>
+                {blocage.bloque !== null ? (
+                  <Pressable
+                    onPress={() => {
+                      setMenuOuvert(false);
+                      blocage.basculer();
+                    }}
+                    style={{ paddingHorizontal: 18, paddingVertical: 14 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#DC2626' }}>{blocage.bloque ? 'Débloquer cette personne' : 'Bloquer cette personne'}</Text>
+                  </Pressable>
+                ) : null}
                 <Pressable
                   onPress={() => {
                     setMenuOuvert(false);
@@ -724,6 +746,17 @@ export default function ChatDetailScreen() {
             </View>
           ) : null}
 
+          {blocage.bloque ? (
+            <View style={{ padding: 14, gap: 10, alignItems: 'center', backgroundColor: '#FFFFFF' }}>
+              <Text style={{ fontSize: 13.5, color: '#374151', textAlign: 'center' }}>Vous avez bloqué cette personne.</Text>
+              <Pressable
+                onPress={blocage.basculer}
+                accessibilityRole="button"
+                style={{ minHeight: 44, paddingHorizontal: 22, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(0,0,0,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#1A1A1A' }}>Débloquer</Text>
+              </Pressable>
+            </View>
+          ) : (
           <ZoneSaisie
             brouillon={brouillon}
             setBrouillon={setBrouillon}
@@ -746,6 +779,7 @@ export default function ChatDetailScreen() {
             onEnvoyerFichier={envoyerFichierChoisi}
             userId={user?.id}
           />
+          )}
         </ConteneurClavier>
       </SafeAreaView>
     </View>
