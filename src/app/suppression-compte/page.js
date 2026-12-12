@@ -12,6 +12,10 @@ import Link from "next/link";
  * aucun appel réseau. Une page de suppression qui exigerait d'être connecté
  * pour être lue manquerait précisément son objet.
  *
+ * 12/12/2026 : le texte dit ce que le code fait AUJOURD'HUI (aucun fichier effacé, annulation automatique au retour sur le site,
+ * aucun effacement automatique des traces de paiement ni des journaux). Ne rien y promettre qui ne soit pas codé.
+ * À réécrire quand la nouvelle suppression sera livrée.
+ *
  * Ajoutée à PUBLIC_ROUTES dans src/proxy.js, au même titre que les autres
  * pages légales : sans cela le proxy redirigerait un visiteur anonyme vers
  * /login et Google constaterait une URL inaccessible.
@@ -19,30 +23,44 @@ import Link from "next/link";
 export const metadata = {
   title: "Supprimer mon compte — Facilité",
   description:
-    "Comment demander la suppression de votre compte Facilité et de toutes vos données : procédure dans l'application, demande par e-mail, délais et données conservées.",
+    "Comment demander la suppression de votre compte Facilité : procédure sur le site, demande par e-mail, délai, ce qui est effacé et ce qui ne l'est pas.",
   alternates: { canonical: "https://ffacilite.com/suppression-compte" },
 };
 
 const DONNEES_SUPPRIMEES = [
   "Votre compte et vos identifiants de connexion",
-  "Votre profil : nom, photo, coordonnées, biographie, formations, expériences, compétences",
-  "Vos CV et lettres de motivation, créés dans l'éditeur comme importés",
-  "Vos candidatures et les messages échangés",
+  "Votre profil : nom, coordonnées, biographie, formations, expériences, compétences",
+  "Les CV et lettres de motivation enregistrés dans votre compte (les fichiers que vous avez envoyés restent : voir plus bas)",
+  "Vos candidatures",
+  "Vos conversations et vos messages : ils disparaissent aussi chez la personne avec qui vous parliez",
+  "Votre boutique et vos annonces",
+  "Vos offres d'emploi publiées sont retirées du site (une copie archivée reste, détachée de votre compte)",
   "Vos préférences et paramètres d'affichage",
 ];
 
-const DONNEES_CONSERVEES = [
+const DONNEES_NON_EFFACEES = [
   {
-    quoi: "Factures et traces de paiement",
-    duree: "10 ans",
-    pourquoi:
-      "Obligation comptable et fiscale. Ces pièces sont dissociées de votre profil : elles ne permettent plus de vous identifier dans l'application.",
+    quoi: "Les fichiers que vous avez envoyés",
+    texte:
+      "CV, photos, pièces d'identité, pièces jointes des messages, photos et vidéos de boutique : aucun n'est effacé automatiquement au moment de la suppression. Les photos et vidéos d'annonces restent accessibles à qui a leur adresse. Écrivez-nous pour demander leur effacement.",
+  },
+  {
+    quoi: "Traces de paiement",
+    texte:
+      "Certaines commandes, transactions et factures sont conservées, détachées de votre compte ; d'autres sont effacées avec lui. Une facture ou un message reçu du prestataire de paiement peut contenir votre nom, votre e-mail ou votre numéro. Leur effacement n'est pas automatique.",
   },
   {
     quoi: "Journaux de sécurité",
-    duree: "12 mois",
-    pourquoi:
-      "Détection de fraude et d'accès non autorisés. Ils ne contiennent ni CV, ni message, ni contenu de profil.",
+    texte:
+      "Ils sont conservés, détachés de votre compte. Les adresses IP y sont effacées après 30 jours ; le reste n'a pas d'effacement automatique. Ils ne contiennent ni vos CV ni vos messages.",
+  },
+  {
+    quoi: "Banque de CV",
+    texte: "Si notre équipe a ajouté votre CV à sa banque de CV, il n'est pas effacé avec votre compte. Écrivez-nous pour le faire retirer.",
+  },
+  {
+    quoi: "E-mails déjà envoyés",
+    texte: "Une candidature envoyée par e-mail reste chez le recruteur : nous ne pouvons pas l'effacer.",
   },
 ];
 
@@ -57,21 +75,22 @@ export default function SuppressionComptePage() {
           Supprimer votre compte et vos données
         </h1>
         <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed mb-8 max-w-2xl">
-          Vous pouvez demander à tout moment la suppression de votre compte Facilité et des données qui s&apos;y
-          rattachent. Aucune justification ne vous sera demandée. Cette page est accessible sans compte et sans
+          Vous pouvez demander à tout moment la suppression de votre compte Facilité. Aucune justification ne vous sera
+          demandée. Ci-dessous : ce qui est effacé aujourd&apos;hui, et ce qui ne l&apos;est pas. Cette page est accessible sans compte et sans
           installer l&apos;application.
         </p>
 
         <section className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200/80 dark:border-gray-800 p-6 sm:p-8 mb-5">
-          <h2 className="text-lg font-extrabold mb-1">Depuis l&apos;application</h2>
+          <h2 className="text-lg font-extrabold mb-1">Depuis le site ffacilite.com</h2>
           <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-4">
-            Le moyen le plus rapide — la demande est enregistrée immédiatement.
+            Dans l&apos;application, le bouton « Supprimer mon compte » ouvre cette page : la demande se fait sur le site.
           </p>
           <ol className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
             {[
-              "Connectez-vous à votre compte sur ffacilite.com ou dans l'application Facilité.",
+              "Connectez-vous à votre compte sur ffacilite.com, dans un navigateur.",
               "Ouvrez votre profil, puis l'onglet « Sécurité & Connexion ».",
-              "Choisissez « Supprimer mon compte » et confirmez.",
+              "Choisissez « Supprimer mon compte » et confirmez avec votre mot de passe ou avec le code reçu.",
+              "Déconnectez-vous, et ne vous reconnectez pas pendant 30 jours.",
             ].map((etape, i) => (
               <li key={i} className="flex gap-3">
                 <span className="shrink-0 w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-[#10E688] text-xs font-black flex items-center justify-center">
@@ -107,7 +126,7 @@ export default function SuppressionComptePage() {
         </section>
 
         <section className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200/80 dark:border-gray-800 p-6 sm:p-8 mb-5">
-          <h2 className="text-lg font-extrabold mb-4">Ce qui est supprimé</h2>
+          <h2 className="text-lg font-extrabold mb-4">Ce qui est supprimé au bout des 30 jours</h2>
           <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
             {DONNEES_SUPPRIMEES.map((d) => (
               <li key={d} className="flex gap-2.5 leading-relaxed">
@@ -120,28 +139,31 @@ export default function SuppressionComptePage() {
           </ul>
 
           <div className="mt-6 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 p-4 sm:p-5">
-            <h3 className="text-sm font-extrabold text-amber-900 dark:text-amber-200 mb-1">Délai de 30 jours</h3>
+            <h3 className="text-sm font-extrabold text-amber-900 dark:text-amber-200 mb-1">
+              Délai de 30 jours : la demande peut s&apos;annuler toute seule
+            </h3>
             <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
-              Votre compte est désactivé immédiatement : il devient invisible des recruteurs et vous ne pouvez plus
-              vous y connecter. L&apos;effacement définitif intervient <strong>30 jours plus tard</strong>. Ce délai
-              existe pour vous permettre de revenir sur une suppression demandée par erreur — écrivez-nous avant son
-              terme. Passé ce délai, la suppression est irréversible et nous ne pouvons rien restaurer.
+              L&apos;effacement a lieu <strong>30 jours après votre demande</strong>, par une tâche automatique quotidienne.{" "}
+              <strong>
+                Si vous vous reconnectez, ou revenez sur ffacilite.com avec ce compte encore connecté, la demande est
+                annulée automatiquement.
+              </strong>{" "}
+              Pendant ces 30 jours, votre profil n&apos;apparaît plus dans la recherche de candidats ni dans les profils
+              publics ; votre boutique, vos annonces et vos offres publiées restent visibles.
             </p>
           </div>
         </section>
 
         <section className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200/80 dark:border-gray-800 p-6 sm:p-8 mb-5">
-          <h2 className="text-lg font-extrabold mb-1">Ce que nous devons conserver</h2>
+          <h2 className="text-lg font-extrabold mb-1">Ce qui n&apos;est pas effacé aujourd&apos;hui</h2>
           <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mb-4">
-            La loi nous impose de garder ces éléments, même après suppression.
+            Voici ce qui reste après la suppression du compte.
           </p>
           <div className="space-y-4">
-            {DONNEES_CONSERVEES.map((d) => (
+            {DONNEES_NON_EFFACEES.map((d) => (
               <div key={d.quoi} className="border-l-2 border-gray-200 dark:border-gray-700 pl-4">
-                <p className="text-sm font-extrabold">
-                  {d.quoi} <span className="font-bold text-gray-400">— {d.duree}</span>
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mt-0.5">{d.pourquoi}</p>
+                <p className="text-sm font-extrabold">{d.quoi}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed mt-0.5">{d.texte}</p>
               </div>
             ))}
           </div>
@@ -168,7 +190,7 @@ export default function SuppressionComptePage() {
           </p>
         </section>
 
-        <p className="text-[11px] text-gray-400 mt-8">Dernière mise à jour : 29 août 2026.</p>
+        <p className="text-[11px] text-gray-400 mt-8">Dernière mise à jour : 18 décembre 2026.</p>
       </main>
     </div>
   );
