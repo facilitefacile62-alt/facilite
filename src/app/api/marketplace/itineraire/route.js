@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
-import { corpsItineraire, extraireTrajets } from "@/lib/itineraireAlternatives";
+import { corpsItineraire, extraireTrajets, urlItineraire } from "@/lib/itineraireAlternatives";
 
 export const runtime = "nodejs";
 
@@ -8,7 +8,6 @@ export const runtime = "nodejs";
 // est transmise au fournisseur (OpenRouteService) uniquement pour ce calcul : elle
 // n'est ni conservée par Facilité, ni journalisée ici (voir la politique de
 // confidentialité, section 8).
-const ORS_URL = "https://api.openrouteservice.org/v2/directions";
 const PROFILS = { pieton: "foot-walking", voiture: "driving-car" };
 
 // Zone du Sénégal : refuse les coordonnées hors pays, pour limiter les appels abusifs.
@@ -50,7 +49,7 @@ export async function POST(req) {
     // refuse la demande avec alternatives (trajet trop long, par exemple), on redemande le trajet seul.
     const veutAlternatives = corps?.alternatives === true;
     const demander = (avecAlternatives) =>
-      fetch(`${ORS_URL}/${PROFILS[profil]}/geojson`, {
+      fetch(urlItineraire(PROFILS[profil]), {
         method: "POST",
         headers: {
           Authorization: cle,

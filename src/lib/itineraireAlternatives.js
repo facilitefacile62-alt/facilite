@@ -1,6 +1,12 @@
 // Trajets alternatifs (« raccourcis ») pour l'itinéraire, comme Google Maps : le trajet principal et jusqu'à deux autres, avec la différence de durée.
 // Logique pure (aucun réseau) : la route /api/marketplace/itineraire s'en sert pour construire la demande à OpenRouteService et lire sa réponse.
 
+// L'ancienne adresse (api.openrouteservice.org) a été fermée par le fournisseur : elle répond « 410 ». La clé d'accès ne change pas d'en-tête.
+export const URL_SERVICE_ITINERAIRE = "https://api.heigit.org/openrouteservice/v2/directions";
+
+/** Adresse complète de la demande pour un mode de déplacement d'OpenRouteService (« driving-car », « foot-walking »). */
+export const urlItineraire = (mode) => `${URL_SERVICE_ITINERAIRE}/${mode}/geojson`;
+
 /** Corps de la demande à OpenRouteService. Les alternatives sont facultatives : demandées seulement si l'appelant les veut. */
 export function corpsItineraire(depart, arrivee, avecAlternatives) {
   const corps = {
