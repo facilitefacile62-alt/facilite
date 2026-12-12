@@ -13,6 +13,7 @@ import { ratioAffichage } from '@/lib/formatImage';
 import { enfantsDe, racinesDe, trouver, useCategories } from '@/lib/categories';
 import { prixLisible } from '@/lib/marketplace';
 import { envoyerPhotoArticle, envoyerVideoArticle, publierArticle } from '@/lib/vendeur';
+import { useAccordConditions } from '@/lib/accordConditions';
 
 // Publier un article — maquettes 18 (« Comment voulez-vous vendre ? »),
 // 19 (formulaire « Scanner avec l'IA ») et 20 (Étape 2 : Détails).
@@ -74,6 +75,7 @@ export default function PublierArticleScreen() {
   const { storeId } = useLocalSearchParams<{ storeId: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const exigerConditions = useAccordConditions();
 
   const [ecran, setEcran] = useState<Ecran>('methode');
   // Arbre des catégories (en base) : `chemin` = identifiants choisis, de la catégorie au type ; `choixFait` = l'écran
@@ -185,6 +187,7 @@ export default function PublierArticleScreen() {
     }
     if (!verifierTitre() || !verifierPrix()) return;
     const prixNombre = Number(prix.replace(/[^\d]/g, ''));
+    if (!(await exigerConditions())) return;
 
     setPublication(true);
     try {

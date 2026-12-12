@@ -6,12 +6,14 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View 
 import SelecteurDepartement from '@/components/SelecteurDepartement';
 import { modifierBoutique } from '@/lib/vendeur';
 import EnteteMarketplace from '@/components/EnteteMarketplace';
+import { useAccordConditions } from '@/lib/accordConditions';
 
 const VERT_PROFOND = '#0d3b34';
 
 export default function ModifierBoutiqueScreen() {
   const params = useLocalSearchParams<{ storeId: string; nom: string; quartier: string; ville: string; whatsapp: string }>();
   const router = useRouter();
+  const exigerConditions = useAccordConditions();
 
   const [nom, setNom] = useState(params.nom || '');
   const [ville, setVille] = useState<string | null>(params.ville || null);
@@ -25,6 +27,7 @@ export default function ModifierBoutiqueScreen() {
       Alert.alert('Nom manquant', 'Donnez un nom à votre boutique.');
       return;
     }
+    if (!(await exigerConditions())) return;
     setEnregistrement(true);
     try {
       await modifierBoutique(params.storeId, { nom, ville, quartier, telephoneWhatsapp: whatsapp });

@@ -12,6 +12,7 @@ import { creerBoutique, enregistrerIdentiteVendeur } from '@/lib/vendeur';
 import { useLocalisation } from '@/lib/useLocalisation';
 import type { Position } from '@/lib/marketplace';
 import { useEcranCompact } from '@/lib/ecranCompact';
+import { useAccordConditions } from '@/lib/accordConditions';
 
 // Onboarding — Infos vendeur (maquette « Onboarding — Infos vendeur ») :
 // identité et boutique réunies en un seul écran, à la différence du parcours
@@ -20,6 +21,7 @@ export default function OnboardingInfosVendeurScreen() {
   const router = useRouter();
   const compact = useEcranCompact();
   const { user, profile } = useAuth();
+  const exigerConditions = useAccordConditions();
   const { activer } = useLocalisation();
   const connu = (profile?.full_name as string | undefined) ?? '';
 
@@ -51,6 +53,7 @@ export default function OnboardingInfosVendeurScreen() {
       Alert.alert('Position requise', 'Touchez « Relever ma position actuelle » : la position de la boutique est nécessaire pour la créer.');
       return;
     }
+    if (!(await exigerConditions())) return;
     setEnregistrement(true);
     try {
       await enregistrerIdentiteVendeur(user.id, { prenom, nom, telephone: whatsapp, email: '' });

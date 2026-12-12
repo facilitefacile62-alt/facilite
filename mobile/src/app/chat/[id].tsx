@@ -46,6 +46,7 @@ import { envoyerPieceJointeChat, urlPieceJointeSignee, type TypePieceJointe } fr
 import { useChatThread } from '@/lib/useChatThread';
 import { useBlocage } from '@/lib/blocage';
 import type { ChatMessage } from '@/lib/messages';
+import { useAccordConditions } from '@/lib/accordConditions';
 
 // Discussion façon WhatsApp : en-tête simple, fil qui s'ouvre sur le DERNIER message, zone de saisie arrondie et
 // bouton d'envoi rond TOUJOURS visible en bas, poussé par le clavier — plus les pièces jointes (photo, galerie,
@@ -103,6 +104,7 @@ export default function ChatDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const exigerConditions = useAccordConditions();
   const { messages, autreParticipant, envoyer, envoyerPieceJointe, envoiEnCours } = useChatThread(
     id,
     user?.id,
@@ -296,7 +298,9 @@ export default function ChatDetailScreen() {
 
   async function handleEnvoyer() {
     if (!peutEnvoyer) return;
+    if (!(await exigerConditions())) return;
     // Réponse à un message : le texte envoyé commence par « ↪ « extrait » » (reconnu à l'affichage et rendu en citation).
+    const saisie = brouillon;
     const texte = reponseA ? `↪ « ${extraitPourReponse(reponseA)} »\n${brouillon}` : brouillon;
     setBrouillon('');
     setReponseA(null);
@@ -304,11 +308,12 @@ export default function ChatDetailScreen() {
       setReferenceEnvoyee(true);
       await envoyer(referenceArticle(articleContexte));
     }
-    await envoyer(texte);
+    if (!(await envoyer(texte))) setBrouillon((actuel) => actuel || saisie);
   }
 
   async function envoyerFichierChoisi(uri: string, fileName: string, mimeType: string, taille?: number, attachmentType?: TypePieceJointe) {
     if (!user?.id) return;
+    if (!(await exigerConditions())) return;
     setEnvoiFichierEnCours(true);
     try {
       const piece = await envoyerPieceJointeChat({ uri, userId: user.id, fileName, mimeType, taille, attachmentType });

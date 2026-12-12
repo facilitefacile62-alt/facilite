@@ -13,6 +13,7 @@ import { CATEGORIES_MARKETPLACE, libelleCategorie, prixLisible, urlPhoto } from 
 import { envoyerPhotoArticle, envoyerVideoArticle, modifierArticle, retirerArticle } from '@/lib/vendeur';
 import EnteteMarketplace from '@/components/EnteteMarketplace';
 import SelecteurListe from '@/components/SelecteurListe';
+import { useAccordConditions } from '@/lib/accordConditions';
 
 // Modifier l'article (maquette « Vendeur — Publier un article », mode
 // édition) : mêmes champs que la publication, pré-remplis, avec un aperçu
@@ -47,6 +48,7 @@ export default function ModifierArticleScreen() {
   }>();
   const router = useRouter();
   const { user } = useAuth();
+  const exigerConditions = useAccordConditions();
 
   const photosInitiales: string[] = (() => {
     try {
@@ -122,6 +124,7 @@ export default function ModifierArticleScreen() {
       Alert.alert('Prix invalide', 'Indiquez un prix en FCFA supérieur à 0.');
       return;
     }
+    if (!(await exigerConditions())) return;
 
     setEnregistrement(true);
     try {

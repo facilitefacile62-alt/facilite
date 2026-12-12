@@ -14,6 +14,7 @@ import RemplissageRapide, { type InfosScannees } from '@/components/RemplissageR
 import SelecteurDateNaissance, { dateValide } from '@/components/SelecteurDateNaissance';
 import { departementLePlusProche } from '@/lib/departements';
 import { VILLES } from '@/lib/offresParVille';
+import { useAccordConditions } from '@/lib/accordConditions';
 import {
   chargerMesBoutiques,
   choisirEtEnvoyerPhotoBoutique,
@@ -56,6 +57,7 @@ export default function ModifierBoutiqueScreen() {
 export function ModifierBoutique({ integre = false }: { integre?: boolean }) {
   const router = useRouter();
   const { user, profile, refreshProfile } = useAuth();
+  const exigerConditions = useAccordConditions();
   const userId = user?.id;
 
   const connu = decouperNom(profile?.full_name as string | undefined);
@@ -99,6 +101,7 @@ export function ModifierBoutique({ integre = false }: { integre?: boolean }) {
   // Logo (rond) et photo de couverture (bannière) : enregistrés tout de suite, visibles par les visiteurs de la boutique.
   async function changerImage(type: 'logo' | 'couverture') {
     if (!boutique || !userId || envoiLogo || envoiCouverture) return;
+    if (!(await exigerConditions())) return;
     const setEnvoi = type === 'logo' ? setEnvoiLogo : setEnvoiCouverture;
     setEnvoi(true);
     try {
@@ -174,6 +177,7 @@ export function ModifierBoutique({ integre = false }: { integre?: boolean }) {
         return;
       }
     }
+    if (boutique && !(await exigerConditions())) return;
     setEnregistrement(true);
     try {
       await enregistrerChampsProfil(userId, {

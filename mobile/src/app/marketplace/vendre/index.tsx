@@ -17,6 +17,7 @@ import SelecteurDepartement from '@/components/SelecteurDepartement';
 import { useAuth } from '@/context/AuthContext';
 import type { Position } from '@/lib/marketplace';
 import { useLocalisation } from '@/lib/useLocalisation';
+import { useAccordConditions } from '@/lib/accordConditions';
 import { chargerMesBoutiques, creerBoutique, enregistrerIdentiteVendeur } from '@/lib/vendeur';
 
 // « Ma boutique » / « Devenir Vendeur ».
@@ -64,6 +65,7 @@ function FormulaireCreationBoutique({
   setEtape: (e: 'identite' | 'boutique') => void;
 }) {
   const { user, profile } = useAuth();
+  const exigerConditions = useAccordConditions();
   const { activer } = useLocalisation();
   const connu = decouperNom(profile?.full_name as string | undefined);
   const [prenom, setPrenom] = useState(connu.prenom);
@@ -110,6 +112,7 @@ function FormulaireCreationBoutique({
       Alert.alert('Nom manquant', 'Donnez un nom à votre boutique.');
       return;
     }
+    if (!(await exigerConditions())) return;
     setEnregistrement(true);
     try {
       await creerBoutique(userId, { nom, ville, quartier: null, telephoneWhatsapp: whatsapp, position });

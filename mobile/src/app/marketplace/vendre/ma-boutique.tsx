@@ -15,6 +15,7 @@ import { usePaiementsAutorises } from '@/lib/biensNumeriques';
 import { CATEGORIES_ETABLISSEMENT, METIERS_SERVICE, libelleCategorieEtablissement } from '@/lib/boutiqueCategories';
 import { NOM_JOUR, chargerHoraires, estAujourdhui, type HoraireJour } from '@/lib/horaires';
 import { prixLisible, urlPhoto } from '@/lib/marketplace';
+import { useAccordConditions } from '@/lib/accordConditions';
 import {
   chargerMesArticles,
   chargerMesBoutiques,
@@ -56,6 +57,7 @@ export default function MaBoutiqueScreen() {
   const livreurOuvert = useFonctionnalite('nav_marketplace_livreur');
   const achatsNumeriquesAutorises = usePaiementsAutorises();
   const { user } = useAuth();
+  const exigerConditions = useAccordConditions();
   const userId = user?.id;
   const [boutique, setBoutique] = useState<MaBoutique | null | undefined>(undefined); // undefined = chargement
   const [articles, setArticles] = useState<MonArticle[]>([]);
@@ -124,6 +126,7 @@ export default function MaBoutiqueScreen() {
 
   async function enregistrerRubrique(champs: { metier?: string; descriptionPrestation?: string; categorieEtablissement?: string; typeBoutique: 'service' | 'etablissement' }) {
     if (!boutique) return;
+    if (!(await exigerConditions())) return;
     setEnregistrement(true);
     try {
       await modifierBoutique(boutique.id, {
@@ -146,6 +149,7 @@ export default function MaBoutiqueScreen() {
   // Logo de la boutique : photo choisie dans la galerie, recadrée en carré, envoyée dans le bucket des photos.
   async function changerLogo() {
     if (!boutique || !userId || envoiLogo) return;
+    if (!(await exigerConditions())) return;
     const permission = await permissionGalerie();
     if (!permission.granted) {
       Alert.alert('Autorisation requise', 'Facilité a besoin d’accéder à vos photos pour choisir le logo de la boutique.');
@@ -168,6 +172,7 @@ export default function MaBoutiqueScreen() {
 
   async function changerCouverture() {
     if (!boutique || !userId || envoiCouverture) return;
+    if (!(await exigerConditions())) return;
     setEnvoiCouverture(true);
     try {
       const chemin = await choisirEtEnvoyerPhotoBoutique(userId, [16, 7]);

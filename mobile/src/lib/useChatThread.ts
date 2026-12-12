@@ -70,6 +70,7 @@ export function useChatThread(
           setMessages((prev) => (prev ? [...prev, nouveau] : [nouveau]));
           await touchConversation(conversationId, contenu);
         }
+        return !!nouveau;
       } finally {
         setEnvoiEnCours(false);
       }
