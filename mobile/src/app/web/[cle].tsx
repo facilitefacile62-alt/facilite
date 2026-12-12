@@ -1,16 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Linking, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView, { type WebViewNavigation } from 'react-native-webview';
-import type { ShouldStartLoadRequest, WebViewSource } from 'react-native-webview/lib/WebViewTypes';
+import type { ShouldStartLoadRequest, WebViewMessageEvent, WebViewSource } from 'react-native-webview/lib/WebViewTypes';
 
 import BoutonAideOutil from '@/components/BoutonAideOutil';
 import IndisponibleNeutre from '@/components/IndisponibleNeutre';
+import { useAuth } from '@/context/AuthContext';
 import { agentUtilisateurApp, useNavigationWebBloquee, usePageWebBloquee } from '@/lib/biensNumeriques';
+import { useT } from '@/lib/i18n';
 import { OUTILS } from '@/lib/outils';
 import { supabase } from '@/lib/supabase';
+import { dateCourte, lirePrevueLe } from '@/lib/suppressionCompte';
 import { SITE_URL, WEB_ECRANS, type CleEcranWeb } from '@/lib/webEcrans';
 
 // Écran générique pour les pages web-only lourdes embarquées en WebView
@@ -41,6 +44,8 @@ function avecMarqueurEmbarque(url: string): string {
 export default function EcranWeb() {
   const { cle, template, id, outil, aide, lat, lng, vue } = useLocalSearchParams<{ cle: string; template?: string; id?: string; outil?: string; aide?: string; lat?: string; lng?: string; vue?: string }>();
   const router = useRouter();
+  const { signOut } = useAuth();
+  const t = useT();
   const webviewRef = useRef<WebView>(null);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(false);
@@ -111,6 +116,20 @@ export default function EcranWeb() {
   const onNavigationStateChange = useCallback((nav: WebViewNavigation) => {
     setPeutReculer(nav.canGoBack);
   }, []);
+
+  // Demande de suppression faite sur la page du site : on le redit, puis on déconnecte aussi l'application.
+  const surMessageSuppression = useCallback(
+    (e: WebViewMessageEvent) => {
+      const prevueLe = e.nativeEvent.url.startsWith(SITE_URL) ? lirePrevueLe(e.nativeEvent.data) : null;
+      if (!prevueLe) return;
+      Alert.alert(
+        t('Demande enregistrée'),
+        `${t('Ton compte sera supprimé le')} ${dateCourte(prevueLe)}. ${t('Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».')}`,
+      );
+      void signOut();
+    },
+    [signOut, t],
+  );
 
   // Pages dont le seul but est un paiement de bien numérique (Premium, formation) : jamais ouvertes sur iOS (règle Apple 3.1.1).
   if (pageBloquee) return <IndisponibleNeutre />;
@@ -204,6 +223,7 @@ export default function EcranWeb() {
               applicationNameForUserAgent={agentUtilisateurApp}
               onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
               onNavigationStateChange={onNavigationStateChange}
+              onMessage={cle === 'suppression-compte' ? surMessageSuppression : undefined}
               onLoadStart={() => setChargement(true)}
               onLoadEnd={() => setChargement(false)}
               // Le voile de chargement ne doit jamais cacher une page déjà affichée : les pages du site chargent des

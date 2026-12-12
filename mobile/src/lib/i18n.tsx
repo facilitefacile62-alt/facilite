@@ -10,6 +10,14 @@ import { ecrireLangue, lireLangue, type CodeLangue } from '@/lib/preferencesConn
 type Dictionnaire = Record<string, string>;
 
 const EN: Dictionnaire = {
+  "Demande enregistrée": "Request saved",
+  "Ton compte sera supprimé le": "Your account will be deleted on",
+  "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "To cancel before that date, sign in again and choose “Cancel deletion”.",
+  "Suppression prévue": "Deletion scheduled",
+  "Garder la suppression": "Keep the deletion",
+  "Annuler la suppression": "Cancel deletion",
+  "Annulation impossible pour le moment. Réessaie plus tard.": "Cancelling is not possible right now. Please try again later.",
+  "Suppression annulée. Ton compte reste actif.": "Deletion cancelled. Your account stays active.",
   'Retour': 'Back',
   'Modifier infos': 'Edit info',
   'À propos': 'About',
@@ -129,6 +137,14 @@ const EN: Dictionnaire = {
 };
 
 const ES: Dictionnaire = {
+  "Demande enregistrée": "Solicitud registrada",
+  "Ton compte sera supprimé le": "Tu cuenta se eliminará el",
+  "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "Para cancelar antes de esa fecha, vuelve a iniciar sesión y elige «Cancelar la eliminación».",
+  "Suppression prévue": "Eliminación programada",
+  "Garder la suppression": "Mantener la eliminación",
+  "Annuler la suppression": "Cancelar la eliminación",
+  "Annulation impossible pour le moment. Réessaie plus tard.": "No se puede cancelar en este momento. Inténtalo más tarde.",
+  "Suppression annulée. Ton compte reste actif.": "Eliminación cancelada. Tu cuenta sigue activa.",
   'Retour': 'Volver',
   'Modifier infos': 'Editar datos',
   'À propos': 'Acerca de',
@@ -248,6 +264,14 @@ const ES: Dictionnaire = {
 };
 
 const PT: Dictionnaire = {
+  "Demande enregistrée": "Pedido registado",
+  "Ton compte sera supprimé le": "A tua conta será eliminada em",
+  "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "Para cancelar antes dessa data, inicia sessão novamente e escolhe «Cancelar a eliminação».",
+  "Suppression prévue": "Eliminação agendada",
+  "Garder la suppression": "Manter a eliminação",
+  "Annuler la suppression": "Cancelar a eliminação",
+  "Annulation impossible pour le moment. Réessaie plus tard.": "Não é possível cancelar agora. Tenta mais tarde.",
+  "Suppression annulée. Ton compte reste actif.": "Eliminação cancelada. A tua conta continua ativa.",
   'Retour': 'Voltar',
   'Modifier infos': 'Editar dados',
   'À propos': 'Sobre',
@@ -367,6 +391,14 @@ const PT: Dictionnaire = {
 };
 
 const AR: Dictionnaire = {
+  "Demande enregistrée": "تم تسجيل الطلب",
+  "Ton compte sera supprimé le": "سيُحذف حسابك في",
+  "Pour annuler avant cette date, reconnecte-toi puis choisis « Annuler la suppression ».": "للإلغاء قبل هذا التاريخ، سجّل الدخول من جديد ثم اختر «إلغاء الحذف».",
+  "Suppression prévue": "الحذف مبرمج",
+  "Garder la suppression": "الإبقاء على الحذف",
+  "Annuler la suppression": "إلغاء الحذف",
+  "Annulation impossible pour le moment. Réessaie plus tard.": "تعذّر الإلغاء الآن. حاول لاحقًا.",
+  "Suppression annulée. Ton compte reste actif.": "أُلغي الحذف. حسابك ما زال فعّالًا.",
   'Retour': 'رجوع',
   'Modifier infos': 'تعديل المعلومات',
   'À propos': 'نبذة',

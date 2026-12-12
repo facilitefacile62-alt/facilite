@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import AvisSuppressionPrevue from '@/components/AvisSuppressionPrevue';
 import ConteneurClavier, { useClavierOuvert } from '@/components/ConteneurClavier';
 import FaciliteBottomBar from '@/components/FaciliteBottomBar';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -158,6 +159,7 @@ function ContenuRacine() {
   return (
     <ThemeProvider value={sombre ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
+      <AvisSuppressionPrevue />
       <ThemeFrontiere>
         <AuthGate>
           <View style={{ flex: 1 }}>
