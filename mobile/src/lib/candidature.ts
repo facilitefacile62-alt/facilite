@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 
 import { supabase } from '@/lib/supabase';
 import { SITE_URL } from '@/lib/webEcrans';
+import { ajouterFichier } from './fichierFormData';
 
 // Candidature rapide (maquettes 08 « Candidature Rapide » et 09
 // « Candidature Envoyée »). Port natif de src/components/ApplyModal.jsx :
@@ -124,15 +125,12 @@ export async function envoyerCandidature(champs: {
   if (champs.emailRecruteur.trim()) formData.append('recruiterEmail', champs.emailRecruteur.trim());
 
   champs.cvExistantsIds.forEach((id) => formData.append('existingCvIds', id));
-  champs.nouveauxFichiers.forEach((f) => {
-    // Forme propre à React Native pour un fichier local (pas la Blob web).
-    formData.append('cvFiles', { uri: f.uri, name: f.nom, type: f.type } as unknown as Blob);
-  });
+  // Les fichiers partent en Blob : le fetch d'Expo SDK 57 refuse la forme { uri, name, type }.
+  for (const f of champs.nouveauxFichiers) await ajouterFichier(formData, 'cvFiles', f);
   // Compatibilité avec les anciens champs au singulier lus par la route.
   if (champs.cvExistantsIds.length > 0) formData.append('existingCvId', champs.cvExistantsIds[0]);
   if (champs.nouveauxFichiers.length > 0) {
-    const f = champs.nouveauxFichiers[0];
-    formData.append('cvFile', { uri: f.uri, name: f.nom, type: f.type } as unknown as Blob);
+    await ajouterFichier(formData, 'cvFile', champs.nouveauxFichiers[0]);
   }
 
   const reponse = await fetch(`${SITE_URL}/api/postuler`, {

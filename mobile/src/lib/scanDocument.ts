@@ -1,9 +1,9 @@
-import { Platform } from 'react-native';
 import { mapperChampsExtraits, type DonneesExtraites } from '@/lib/scanLogique';
 
 // Les types et la lecture des champs extraits (réutilisés pour les CV déjà enregistrés sur Facilité) vivent dans scanLogique.ts.
 export type { DonneesExtraites, ExperienceExtraite, FormationExtraite, LangueExtraite } from '@/lib/scanLogique';
 import { supabase } from '@/lib/supabase';
+import { ajouterFichier } from './fichierFormData';
 
 // Client mobile pour les deux endpoints réels déjà utilisés par
 // src/app/profil/page.js (handleImportAndParseCv) côté web — aucune route
@@ -37,16 +37,8 @@ async function enteteAuth(): Promise<Record<string, string> | undefined> {
 
 async function construireFormData(uri: string, nomFichier: string, type: string): Promise<FormData> {
   const formData = new FormData();
-  if (Platform.OS === 'web') {
-    // Navigateur (aperçu web) : la forme { uri, name, type } n'y existe pas,
-    // il faut un vrai Blob.
-    const blob = await (await fetch(uri)).blob();
-    formData.append('file', blob, nomFichier);
-    return formData;
-  }
-  // Forme spécifique à React Native (pas la Blob web standard) — acceptée
-  // par le FormData polyfill RN pour un fichier local via son URI.
-  formData.append('file', { uri, name: nomFichier, type } as unknown as Blob);
+  // Blob (web et natif) : le fetch d'Expo SDK 57 refuse la forme { uri, name, type }.
+  await ajouterFichier(formData, 'file', { uri, nom: nomFichier, type });
   return formData;
 }
 
