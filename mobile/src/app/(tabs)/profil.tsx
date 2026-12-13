@@ -207,25 +207,25 @@ export default function ProfilScreen() {
                 </View>
               </Pressable>
 
+              {/* Nom sur toute la largeur, « Modifier infos » dessous (comme « Ma boutique ») : à côté, le bouton coupait le nom sur les petits téléphones. */}
               <View className="flex-1 min-w-0">
                 <View className="flex-row items-center gap-1.5">
                   <Ionicons name="storefront" size={15} color="#B45309" />
-                  <Text className="text-[16px] font-black text-[#1A1A1A] flex-1" numberOfLines={1}>
+                  <Text className="text-[16px] font-black text-[#1A1A1A] flex-1" numberOfLines={2}>
                     {nomAffiche}
                   </Text>
                 </View>
                 <Text className="text-[12px] text-black/50 mt-1" numberOfLines={2}>
                   {sousTitre}
                 </Text>
+                <Pressable
+                  onPress={() => router.push('/mon-profil/a-propos')}
+                  className="self-start flex-row items-center gap-1.5 bg-white rounded-xl px-3 py-2.5 mt-2"
+                  style={{ borderWidth: 1, borderColor: BORDURE }}>
+                  <Ionicons name="pencil" size={13} color="#1A1A1A" />
+                  <Text className="text-[12px] font-bold text-[#1A1A1A]">{t('Modifier infos')}</Text>
+                </Pressable>
               </View>
-
-              <Pressable
-                onPress={() => router.push('/mon-profil/a-propos')}
-                className="flex-row items-center gap-1.5 bg-white rounded-xl px-3 py-2.5"
-                style={{ borderWidth: 1, borderColor: BORDURE }}>
-                <Ionicons name="pencil" size={13} color="#1A1A1A" />
-                <Text className="text-[12px] font-bold text-[#1A1A1A]">{t('Modifier infos')}</Text>
-              </Pressable>
             </View>
           </View>
 
