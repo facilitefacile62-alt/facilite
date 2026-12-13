@@ -1,4 +1,5 @@
 import { useFonctionnalite } from '@/lib/featureFlags';
+import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -412,7 +413,8 @@ export default function MaBoutiqueScreen() {
               { id: 'service' as const, label: 'Service', icone: 'construct-outline' as const },
               // « Établissement » est masqué pour le moment (18/10/2026) : le code de la rubrique est conservé.
             ]
-          ).map((o) => {
+          ).filter((o) => o.id === 'article' || !versionBoutique()).map((o) => {
+            // Version boutiques (13/12/2026) : pas d'onglet « Service », « Article » prend sa place à côté de l'interrupteur de visibilité.
             const actif = onglet === o.id;
             return (
               <Pressable

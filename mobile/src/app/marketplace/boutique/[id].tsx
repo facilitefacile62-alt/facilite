@@ -10,13 +10,14 @@ import MarketplaceHeader from '@/components/MarketplaceHeader';
 import { useAuth } from '@/context/AuthContext';
 import { dataUriAvatarBoutique } from '@/lib/avatarBoutique';
 import { libelleCategorieEtablissement } from '@/lib/boutiqueCategories';
+import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { NOM_JOUR, chargerHoraires, estAujourdhui, type HoraireJour } from '@/lib/horaires';
 import { chargerArticles, prixLisible, urlPhoto, type ArticleMarketplace } from '@/lib/marketplace';
 import { chargerBoutiquePublique, type BoutiquePublique } from '@/lib/vendeur';
 
 // Page d'une boutique vue par un visiteur — même en-tête que « Ma boutique » du vendeur (13/12/2026) :
 // couverture basse avec le nom, le lieu et le nombre d'articles posés dessus, « Contacter » en icône au-dessus
-// de la photo ronde, puis les onglets Article · Service · Établissement. Lecture seule : aucune modification.
+// de la photo ronde, puis les onglets Article · Service · Établissement (version boutiques : « Article » seul, sur toute la largeur). Lecture seule : aucune modification.
 // Le propriétaire qui ouvre sa propre boutique est renvoyé vers « Ma boutique » (avec ses commandes de gestion).
 //
 // Les données sont les vraies. Non affichés, faute de donnée : le compteur « 4 K ami(e)s » des maquettes
@@ -204,7 +205,7 @@ export default function BoutiquePubliqueScreen() {
           </View>
         </EnteteCouverture>
 
-        {/* Onglets Article / Service / Établissement — même style que Documents / Fonctionnalités */}
+        {/* Onglets Article / Service / Établissement — même style que Documents / Fonctionnalités. Version boutiques (13/12/2026) : « Article » seul, sur toute la largeur. */}
         <View className="flex-row gap-2 px-4 mt-3">
           {(
             [
@@ -212,7 +213,7 @@ export default function BoutiquePubliqueScreen() {
               { id: 'service' as const, label: 'Service', icone: 'construct-outline' as const },
               { id: 'etablissement' as const, label: 'Établissement', icone: 'storefront-outline' as const },
             ]
-          ).map((o) => {
+          ).filter((o) => o.id === 'article' || !versionBoutique()).map((o) => {
             const actif = onglet === o.id;
             return (
               <Pressable
