@@ -59,11 +59,11 @@ function formatMessageRow(row: {
   };
 }
 
-/** La base refuse un message (personne bloquée, contenu interdit) : on le dit. */
+/** La base refuse un message (personne bloquée, contenu interdit, compte suspendu) : on le dit. */
 function signalerRefus(error: { message?: string; details?: string } | null) {
   if (error?.message?.includes('MESSAGE_BLOQUE')) Alert.alert('Message non envoyé', 'Vous ne pouvez pas écrire à cette personne.');
-  // Filtre de contenus : la phrase vient de la base (migration 20261212130000).
-  else if (error?.details === 'CONTENU_REFUSE') Alert.alert('Message non envoyé', error.message);
+  // La phrase vient de la base (migrations 20261212130000 et 20261213110000).
+  else if (error?.details === 'CONTENU_REFUSE' || error?.details === 'COMPTE_SUSPENDU') Alert.alert('Message non envoyé', error.message);
 }
 
 /** Fil de messages d'UNE conversation précise (pas le fil fusionné du web). */
