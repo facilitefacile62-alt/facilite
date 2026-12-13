@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 
 /**
- * Un balayage de gauche à droite ne doit pas faire revenir en arrière sur la carte « Autour de moi » de Locaux ni dans la formation de lecture (demande du 05/12/2026).
+ * Un balayage de gauche à droite ne doit pas faire revenir en arrière sur la carte « Autour de moi » de Locaux (demande du 05/12/2026). La formation de lecture, qui l'utilise aussi, n'est pas dans cette version.
  * Règle pure : mobile/src/lib/sansBalayageRetourLogique.ts ; branchement : mobile/src/lib/sansBalayageRetour.ts.
  */
 const logique = () => import("../../mobile/src/lib/sansBalayageRetourLogique.ts");
@@ -41,9 +41,8 @@ test.describe("pas de retour par balayage", () => {
     expect(h).toContain("return () => lierGesteRetour(navigation, true);");
   });
 
-  test("la carte de Locaux et la formation de lecture l'utilisent ; la carte de Facilité (onglet, sans retour possible) n'en a pas besoin", () => {
+  test("la carte de Locaux l'utilise ; la carte de Facilité (onglet, sans retour possible) n'en a pas besoin", () => {
     expect(lire("mobile/src/app/marketplace/autour.tsx")).toContain("useSansBalayageRetour();");
-    expect(lire("mobile/src/formation-lecture/FormationLecture.tsx")).toContain("useSansBalayageRetour();");
     expect(lire("mobile/src/app/(tabs)/autour.tsx")).not.toContain("useSansBalayageRetour");
   });
 });
