@@ -223,7 +223,7 @@ export default function BoutiquePubliqueScreen() {
                 accessibilityState={{ selected: actif }}
                 className="flex-auto flex-row items-center justify-center gap-1.5 rounded-xl px-2"
                 style={{ height: 44, backgroundColor: CARTE, borderWidth: actif ? 1.5 : 1, borderColor: actif ? '#1A1A1A' : BORDURE }}>
-                {etroit ? null : <Ionicons name={o.icone} size={14} color="#1A1A1A" />}
+                {etroit && !versionBoutique() ? null : <Ionicons name={o.icone} size={14} color="#1A1A1A" />}
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className={`text-[13px] ${actif ? 'font-black' : 'font-semibold'} text-[#1A1A1A] shrink`}>
                   {o.label}
                 </Text>
