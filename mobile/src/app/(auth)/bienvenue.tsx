@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogoCle, VERT_BANDEAU, CREME } from '@/components/EcranConnexion';
@@ -23,6 +23,8 @@ const BANDEAU_IMAGE: number | null = null;
 export default function BienvenueScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Écran bas : bandeau et logo plus petits, pour que tout tienne sans se recouvrir.
+  const bas = useWindowDimensions().height < 620;
   const [langue, setLangue] = useState<CodeLangue>('fr');
 
   useEffect(() => {
@@ -38,14 +40,14 @@ export default function BienvenueScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: VERT_BANDEAU }}>
-      <View className="items-center justify-center" style={{ paddingTop: insets.top, height: insets.top + 330 - 28 }}>
+      <View className="items-center justify-center" style={{ paddingTop: insets.top, height: insets.top + (bas ? 240 : 330) - 28 }}>
         {BANDEAU_IMAGE ? (
           <Image alt="" source={BANDEAU_IMAGE} contentFit="cover" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
         ) : null}
         <Text className="text-[24px] font-bold text-center text-white" style={{ marginBottom: 22 }}>
           Bienvenue sur ffacilite
         </Text>
-        <LogoCle taille={150} />
+        <LogoCle taille={bas ? 104 : 150} />
       </View>
 
       <View className="flex-1 px-7" style={{ backgroundColor: CREME, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 30 }}>
@@ -67,9 +69,11 @@ export default function BienvenueScreen() {
           <Ionicons name="chevron-down" size={16} color="#111" />
         </Pressable>
 
+        <View className="flex-1" style={{ minHeight: 14 }} />
+
         <Text
-          className="text-center absolute left-7 right-7"
-          style={{ bottom: Math.max(insets.bottom, 12) + 28, color: 'rgba(0,0,0,0.6)', fontSize: 14, lineHeight: 21 }}>
+          className="text-center"
+          style={{ marginBottom: Math.max(insets.bottom, 12) + (bas ? 6 : 28), color: 'rgba(0,0,0,0.6)', fontSize: 14, lineHeight: 21 }}>
           Consultez notre{' '}
           <Text onPress={() => ouvrir('/politique-de-confidentialite')} style={{ color: '#059669', fontWeight: '800' }}>
             Politique de confidentialité
