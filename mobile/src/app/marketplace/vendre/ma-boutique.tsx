@@ -33,10 +33,10 @@ import {
 
 // « Ma boutique » du vendeur. Depuis le 18/10/2026 elle a EXACTEMENT l'aspect de l'onglet Profil
 // de Facilité (src/app/(tabs)/profil.tsx), à la demande du propriétaire : même bloc d'en-tête (photo
-// ronde avec son « + », nom, lieu, « Modifier infos »), mêmes onglets à bordure, même bouton
-// « + Ajouter … » et mêmes cartes à vignette et petites actions. Le contenu reste celui des maquettes
-// « Boutique » (Article, Service, Établissement, interrupteur « Rendre … visible »). « Devenir
-// livreur » est dans SERVICE.
+// ronde avec son « + », nom, lieu, « Modifier infos »), mêmes onglets à bordure et mêmes cartes à
+// vignette et petites actions. Le contenu reste celui des maquettes « Boutique » (Article, Service,
+// Établissement, interrupteur « Rendre … visible »). « Devenir livreur » est dans SERVICE. On publie
+// un article par le bouton « Publier » de la barre du bas (le bouton « Ajouter un article » est retiré).
 //
 // Les données sont les vraies (boutique, articles, horaires du vendeur). Le logo est une vraie photo
 // choisie par le vendeur (colonne logo_photo, fonction definir_logo_ma_boutique). Le compteur
@@ -415,8 +415,9 @@ export default function MaBoutiqueScreen() {
           </View>
         ) : null}
 
-        {/* Onglets Article / Service / Établissement — même style que Documents / Fonctionnalités */}
-        <View className="flex-row gap-2.5 px-4 mt-3">
+        {/* Onglets Article / Service (même style que Documents / Fonctionnalités), puis la visibilité de la boutique en 3e bouton, de la même taille
+            (13/12/2026). « Ajouter un article » est retiré d'ici : le bouton « Publier » de la barre du bas fait la même chose. */}
+        <View className="flex-row gap-2 px-4 mt-3">
           {(
             [
               { id: 'article' as const, label: 'Article', icone: 'pricetag-outline' as const },
@@ -431,8 +432,8 @@ export default function MaBoutiqueScreen() {
                 onPress={() => setOnglet(o.id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: actif }}
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-3"
-                style={{ backgroundColor: CARTE, borderWidth: actif ? 1.5 : 1, borderColor: actif ? '#1A1A1A' : BORDURE }}>
+                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl"
+                style={{ height: 44, backgroundColor: CARTE, borderWidth: actif ? 1.5 : 1, borderColor: actif ? '#1A1A1A' : BORDURE }}>
                 <Ionicons name={o.icone} size={14} color="#1A1A1A" />
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className={`text-[13px] ${actif ? 'font-black' : 'font-semibold'} text-[#1A1A1A] shrink`}>
                   {o.label}
@@ -440,23 +441,27 @@ export default function MaBoutiqueScreen() {
               </Pressable>
             );
           })}
+          {/* Petit interrupteur dessiné : celui du système est plus haut que les boutons et diffère entre iPhone et Android. */}
+          <Pressable
+            onPress={() => basculerVisibilite(!boutique.actif)}
+            disabled={basculeEnCours}
+            accessibilityRole="switch"
+            accessibilityLabel="Rendre mes articles visibles"
+            accessibilityState={{ checked: boutique.actif, disabled: basculeEnCours }}
+            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl"
+            style={{ height: 44, backgroundColor: CARTE, borderWidth: 1, borderColor: BORDURE, opacity: basculeEnCours ? 0.6 : 1 }}>
+            <View style={{ width: 30, height: 18, borderRadius: 9, padding: 2, backgroundColor: boutique.actif ? VERT : '#D1D5DB', alignItems: boutique.actif ? 'flex-end' : 'flex-start' }}>
+              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: '#fff' }} />
+            </View>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className="text-[13px] font-semibold text-[#1A1A1A] shrink">
+              {boutique.actif ? 'Visible' : 'Masqué'}
+            </Text>
+          </Pressable>
         </View>
 
         <View className="px-4 mt-3 gap-3">
           {onglet === 'article' ? (
             <>
-              {/* Interrupteur de visibilité et « Ajouter un article » partagent la même ligne (gain de place). */}
-              <View className="flex-row gap-2.5">
-                <View style={{ flex: 1 }}>{interrupteur('Rendre mes articles visibles')}</View>
-                <Pressable
-                  onPress={() => router.push('/marketplace/vendre/publier' as Href)}
-                  className="rounded-2xl px-2 items-center justify-center flex-row gap-1.5"
-                  style={{ flex: 1, backgroundColor: CARTE, borderWidth: 1, borderColor: BORDURE }}>
-                  <Ionicons name="add" size={16} color={BLEU} />
-                  <Text className="text-[13.5px] font-bold" style={{ color: BLEU }}>Ajouter un article</Text>
-                </Pressable>
-              </View>
-
               {articles.length === 0 ? (
                 <View className="py-10 px-6 items-center">
                   <Ionicons name="pricetags-outline" size={32} color="rgba(0,0,0,0.25)" />
