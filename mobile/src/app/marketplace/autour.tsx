@@ -3,11 +3,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useNavigation, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BLOC_CARTE } from '@/lib/dimensionsBlocCarte';
+import { BLOC_CARTE, largeurElementCarte } from '@/lib/dimensionsBlocCarte';
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
 import { useSansBalayageRetour } from '@/lib/sansBalayageRetour';
 
@@ -53,6 +53,8 @@ export default function AutourDeMoiScreen() {
   // Hauteurs mesurées : la colonne de boutons ne doit jamais passer sur le bloc du bas (voir miseEnPageCommandesCarte).
   const [hauteurEcran, setHauteurEcran] = useState(0);
   const [hauteurBloc, setHauteurBloc] = useState(0);
+  const element = largeurElementCarte(useWindowDimensions().width);
+  const pasElement = element.largeur + BLOC_CARTE.element.ecart; // les flèches avancent d'une page entière : aucun élément coupé
   const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
   // Un balayage de gauche à droite fait glisser la carte : il ne doit jamais faire revenir en arrière.
   useSansBalayageRetour();
@@ -783,7 +785,7 @@ export default function AutourDeMoiScreen() {
         pointerEvents={epure ? 'none' : 'auto'}
         accessibilityElementsHidden={epure}
         importantForAccessibility={epure ? 'no-hide-descendants' : 'auto'}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs, display: guidage ? 'none' : 'flex', opacity: epure ? 0 : 1 }}>
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: BLOC_CARTE.panneau.marge, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs, display: guidage ? 'none' : 'flex', opacity: epure ? 0 : 1 }}>
         {/* Trajet « M'y rendre » : distance et durée réelles (ligne droite signalée comme approximative) */}
         {trajet ? (
           <View className="self-center flex-row items-center gap-2 rounded-full bg-white" style={{ paddingLeft: 14, paddingRight: 6, paddingVertical: 6 }}>
@@ -839,7 +841,7 @@ export default function AutourDeMoiScreen() {
               onPress={() => {
                 const boutiquesActif = onglet === 'boutiques';
                 const decalage = boutiquesActif ? decalageBoutiques : decalageArticles;
-                const cible = Math.max(0, decalage.current + f.sens * 240);
+                const cible = Math.max(0, decalage.current + f.sens * element.visibles * pasElement);
                 (boutiquesActif ? listeBoutiques : listeArticles).current?.scrollToOffset({ offset: cible, animated: true });
               }}
               accessibilityLabel={f.nom}
@@ -851,9 +853,9 @@ export default function AutourDeMoiScreen() {
           ))}
           {onglet === 'boutiques' ? (
             boutiques === null ? (
-              <View className="py-6"><ActivityIndicator color={VERT} /></View>
+              <View className="justify-center" style={{ height: BLOC_CARTE.pastille.diametreActif }}><ActivityIndicator color={VERT} /></View>
             ) : visibles.length === 0 ? (
-              <Text className="text-center text-[12.5px] py-6" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucune boutique ne correspond.</Text>
+              <View className="justify-center" style={{ height: BLOC_CARTE.pastille.diametreActif }}><Text className="text-center text-[12.5px]" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucune boutique ne correspond.</Text></View>
             ) : (
               <FlatList
                 ref={listeBoutiques}
@@ -864,12 +866,14 @@ export default function AutourDeMoiScreen() {
                 keyExtractor={(b) => b.id}
                 showsHorizontalScrollIndicator={false}
                 style={{ marginHorizontal: BLOC_CARTE.fleche.taille + 10 }}
-                contentContainerStyle={{ paddingHorizontal: 4, gap: 12 }}
+                contentContainerStyle={{ paddingHorizontal: BLOC_CARTE.element.marge, gap: BLOC_CARTE.element.ecart }}
+                snapToInterval={pasElement}
+                decelerationRate="fast"
                 renderItem={({ item }) => {
                   const actif = selection === item.id;
                   const distance = distanceLisible(item.distanceKm);
                   return (
-                    <Pressable onPress={() => toucherBoutique(item.id)} className="items-center" style={{ width: BLOC_CARTE.pastille.largeur }}>
+                    <Pressable onPress={() => toucherBoutique(item.id)} hitSlop={BLOC_CARTE.element.zoneTactile} className="flex-row items-center" style={{ width: element.largeur, height: BLOC_CARTE.pastille.diametreActif }}>
                       <View
                         className="items-center justify-center rounded-full overflow-hidden"
                         style={{ width: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, height: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, backgroundColor: '#111827', borderWidth: actif ? BLOC_CARTE.pastille.bordureActive : BLOC_CARTE.pastille.bordure, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
@@ -881,19 +885,19 @@ export default function AutourDeMoiScreen() {
                           <Text style={{ fontSize: BLOC_CARTE.pastille.nombre }}>{avatars.get(item.id)?.emoji ?? '🏪'}</Text>
                         )}
                       </View>
-                      <Text className="font-bold text-white text-center" style={{ fontSize: BLOC_CARTE.pastille.ville, marginTop: BLOC_CARTE.pastille.ecartTexte }} numberOfLines={1}>{item.nom}</Text>
-                      <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>
-                        {distance ?? item.quartier ?? item.ville ?? ''}
-                      </Text>
+                      <View className="flex-1" style={{ marginLeft: BLOC_CARTE.pastille.ecartTexte }}>
+                        <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.pastille.ville }} numberOfLines={1}>{item.nom}</Text>
+                        <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{distance ?? item.quartier ?? item.ville ?? ''}</Text>
+                      </View>
                     </Pressable>
                   );
                 }}
               />
             )
           ) : articles === null ? (
-            <View className="py-6"><ActivityIndicator color={VERT} /></View>
+            <View className="justify-center" style={{ height: BLOC_CARTE.pastille.diametreActif }}><ActivityIndicator color={VERT} /></View>
           ) : articles.length === 0 ? (
-            <Text className="text-center text-[12.5px] py-6" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucun article à proximité.</Text>
+            <View className="justify-center" style={{ height: BLOC_CARTE.pastille.diametreActif }}><Text className="text-center text-[12.5px]" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucun article à proximité.</Text></View>
           ) : (
             <FlatList
               ref={listeArticles}
@@ -904,18 +908,22 @@ export default function AutourDeMoiScreen() {
               keyExtractor={(a) => a.id}
               showsHorizontalScrollIndicator={false}
               style={{ marginHorizontal: BLOC_CARTE.fleche.taille + 10 }}
-                contentContainerStyle={{ paddingHorizontal: 4, gap: 12 }}
+                contentContainerStyle={{ paddingHorizontal: BLOC_CARTE.element.marge, gap: BLOC_CARTE.element.ecart }}
+              snapToInterval={pasElement}
+              decelerationRate="fast"
               renderItem={({ item }: { item: ArticleMarketplace }) => (
-                <Pressable onPress={() => router.push(`/marketplace/${item.id}` as Href)} style={{ width: BLOC_CARTE.offre.largeur }}>
-                  <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage, backgroundColor: '#E4DED2' }}>
+                <Pressable onPress={() => router.push(`/marketplace/${item.id}` as Href)} hitSlop={BLOC_CARTE.element.zoneTactile} className="flex-row items-center" style={{ width: element.largeur, height: BLOC_CARTE.offre.cote }}>
+                  <View className="rounded-[10px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.cote, height: BLOC_CARTE.offre.cote, backgroundColor: '#E4DED2' }}>
                     {item.photos[0] ? (
-                      <Image source={{ uri: item.photos[0] }} alt={item.titre} style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage }} contentFit="cover" />
+                      <Image source={{ uri: item.photos[0] }} alt={item.titre} style={{ width: BLOC_CARTE.offre.cote, height: BLOC_CARTE.offre.cote }} contentFit="cover" />
                     ) : (
-                      <Ionicons name="image-outline" size={20} color="rgba(0,0,0,0.3)" />
+                      <Ionicons name="image-outline" size={18} color="rgba(0,0,0,0.3)" />
                     )}
                   </View>
-                  <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre, marginTop: BLOC_CARTE.offre.ecartTexte }} numberOfLines={1}>{item.titre}</Text>
-                  <Text className="font-black" style={{ fontSize: BLOC_CARTE.offre.entreprise, color: '#FBBF24' }}>{prixLisible(item.prixXof)} FCFA</Text>
+                  <View className="flex-1" style={{ marginLeft: BLOC_CARTE.pastille.ecartTexte }}>
+                    <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre }} numberOfLines={1}>{item.titre}</Text>
+                    <Text className="font-black" style={{ fontSize: BLOC_CARTE.offre.entreprise, color: '#FBBF24' }} numberOfLines={1}>{prixLisible(item.prixXof)} FCFA</Text>
+                  </View>
                 </Pressable>
               )}
             />

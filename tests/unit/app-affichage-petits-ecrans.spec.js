@@ -207,10 +207,14 @@ test("point 9 — Extracteur et Candidature spontanée : le bandeau vert ne gard
 
 test("point 10 — carte « Autour de moi » (Facilité) : le bloc du bas est réduit d'environ un quart (avant : 212 px de haut, 158 px mesurés après), zones tactiles gardées à 44 px", () => {
   const { BLOC_CARTE } = charger("mobile/src/lib/dimensionsBlocCarte.ts");
-  // hauteur MESURÉE dans l'aperçu aux 14 tailles : 34 + 46 + 100 + écarts = 212 px avant ; 27 + 36 + 75 + écarts = 158 px après
-  const apres = 27 + 36 + 75 + 2 * BLOC_CARTE.ecartEntreBlocs + BLOC_CARTE.margeBas;
-  expect(apres).toBeLessThanOrEqual(160);
-  expect(apres).toBeLessThan(212 * 0.78);
+  // 212 px avant le 14/11 ; depuis le 13/12, la barre fait la hauteur du cercle (« l'épaisseur doit être égale à celle du cercle ») : 27 + 36 + 46 + écarts
+  const barre = BLOC_CARTE.pastille.diametreActif + 2 * BLOC_CARTE.panneau.paddingVertical;
+  expect(barre - BLOC_CARTE.pastille.diametreActif).toBeLessThanOrEqual(6);
+  expect(BLOC_CARTE.panneau.hauteurMin).toBe(barre);
+  expect(BLOC_CARTE.offre.cote).toBeLessThanOrEqual(BLOC_CARTE.pastille.diametreActif);
+  expect(27 + 36 + barre + 2 * BLOC_CARTE.ecartEntreBlocs + BLOC_CARTE.margeBas).toBeLessThanOrEqual(130);
+  expect(BLOC_CARTE.fleche.haut * 2 + BLOC_CARTE.fleche.taille).toBe(barre);
+  expect(BLOC_CARTE.pastille.diametre + 2 * BLOC_CARTE.element.zoneTactile + BLOC_CARTE.pastille.diametreActif - BLOC_CARTE.pastille.diametre).toBeGreaterThanOrEqual(44);
   // la bascule et les flèches restent faciles à toucher grâce à la zone tactile élargie
   expect(BLOC_CARTE.bascule.hauteur + 2 * BLOC_CARTE.bascule.zoneTactile).toBeGreaterThanOrEqual(44);
   expect(BLOC_CARTE.fleche.taille + 2 * BLOC_CARTE.fleche.zoneTactile).toBeGreaterThanOrEqual(44);
@@ -220,15 +224,28 @@ test("point 10 — carte « Autour de moi » (Facilité) : le bloc du bas est r�
   expect(BLOC_CARTE.pastille.ville).toBeGreaterThanOrEqual(10);
   expect(BLOC_CARTE.pastille.texte).toBeGreaterThanOrEqual(9);
   const s = lire("mobile/src/app/(tabs)/autour.tsx");
-  expect(s).toContain("import { BLOC_CARTE } from '@/lib/dimensionsBlocCarte';");
+  expect(s).toContain("import { BLOC_CARTE, largeurElementCarte } from '@/lib/dimensionsBlocCarte';");
   for (const brut of ["minHeight: 100", "height: 38, paddingHorizontal: 22", "width: 124", "width: 66", "width: actif ? 52 : 46", "paddingBottom: 12, gap: 10"]) expect(s).not.toContain(brut);
-  for (const lu of ["BLOC_CARTE.margeBas", "BLOC_CARTE.bascule.hauteur", "BLOC_CARTE.panneau.hauteurMin", "BLOC_CARTE.pastille.diametreActif", "BLOC_CARTE.offre.largeur", "BLOC_CARTE.fleche.taille"]) expect(s).toContain(lu);
+  for (const lu of ["BLOC_CARTE.margeBas", "BLOC_CARTE.bascule.hauteur", "BLOC_CARTE.panneau.hauteurMin", "BLOC_CARTE.pastille.diametreActif", "BLOC_CARTE.offre.cote", "largeurElementCarte(", "BLOC_CARTE.fleche.taille"]) expect(s).toContain(lu);
   // la colonne de boutons lit la hauteur mesurée du bloc : elle profite seule de la place libérée
   expect(s).toContain("onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)}");
   // la carte de Locaux a le même bloc réduit (demande du 13/12/2026 : « la taille ici est énorme »)
   const l = lire("mobile/src/app/marketplace/autour.tsx");
   for (const brut of ["minHeight: 100", "height: 38, paddingHorizontal: 22", "width: 66", "width: actif ? 52 : 46", "paddingBottom: 12, gap: 10"]) expect(l).not.toContain(brut);
-  for (const lu of ["BLOC_CARTE.margeBas", "BLOC_CARTE.bascule.hauteur", "BLOC_CARTE.panneau.hauteurMin", "BLOC_CARTE.pastille.diametreActif", "BLOC_CARTE.offre.largeur", "BLOC_CARTE.fleche.taille"]) expect(l).toContain(lu);
+  for (const lu of ["BLOC_CARTE.margeBas", "BLOC_CARTE.bascule.hauteur", "BLOC_CARTE.panneau.hauteurMin", "BLOC_CARTE.pastille.diametreActif", "BLOC_CARTE.offre.cote", "largeurElementCarte(", "BLOC_CARTE.fleche.taille"]) expect(l).toContain(lu);
+  // nom et lieu À CÔTÉ du cercle, sur les deux cartes : plus de texte centré dessous
+  for (const ecran of [s, l]) { expect(ecran).not.toContain('text-white text-center" style={{ fontSize: BLOC_CARTE.pastille.ville'); expect(ecran).toContain('className="flex-row items-center" style={{ width: element.largeur'); }
+});
+
+test("point 10 bis — barre du bas des cartes : sur tous les téléphones, les éléments tiennent ENTIERS entre les deux flèches", () => {
+  const { BLOC_CARTE, largeurElementCarte } = charger("mobile/src/lib/dimensionsBlocCarte.ts");
+  for (const ecran of [320, 344, 360, 375, 390, 393, 402, 412, 414, 428, 430, 440]) {
+    const { largeur, visibles } = largeurElementCarte(ecran);
+    const place = ecran - 2 * BLOC_CARTE.panneau.marge - 2 * (BLOC_CARTE.fleche.taille + 10) - 2 * BLOC_CARTE.element.marge;
+    expect(visibles * largeur + (visibles - 1) * BLOC_CARTE.element.ecart).toBeLessThanOrEqual(place);
+    expect(visibles).toBe(ecran < 344 ? 1 : 2);
+    expect(largeur).toBeGreaterThanOrEqual(BLOC_CARTE.element.largeurMin);
+  }
 });
 
 test("point 11 — Menu (Facilité et Locaux) : « Réglages » et « Mise à jour » côte à côte à toutes les largeurs (avant : à 320 px la 2e tuile passait à la ligne, 48 % + 48 % + 12 px > 288 px)", () => {

@@ -131,8 +131,7 @@ test("l'écran « Autour de moi » : les deux carrousels du bas (offres, entrepr
   expect((a.match(/<CarrouselCartes\b/g) || []).length).toBe(2);
   expect(a).toContain("ref={paquetOffres}");
   expect(a).toContain("ref={paquetPastilles}");
-  expect(a).toContain("largeurCarte={BLOC_CARTE.offre.largeur}");
-  expect(a).toContain("largeurCarte={BLOC_CARTE.pastille.largeur}");
+  expect((a.match(/largeurCarte=\{element\.largeur\}/g) || []).length).toBe(2);
   expect(a).toContain("if (f.sens === 1) paquet?.suivant();");
   expect(a).toContain("else paquet?.precedent();");
   expect(a).not.toContain("FlatList");

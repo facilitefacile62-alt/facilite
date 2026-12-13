@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BLOC_CARTE } from '@/lib/dimensionsBlocCarte';
+import { BLOC_CARTE, largeurElementCarte } from '@/lib/dimensionsBlocCarte';
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
 
 import CarteLeaflet, { type CommandesCarte, type MarqueurCarte, type PopupBoutique } from '@/components/CarteLeaflet';
@@ -73,6 +73,7 @@ export default function AutourFaciliteScreen() {
   const [hauteurBloc, setHauteurBloc] = useState(0);
   // Petite largeur : libellés courts, pour que les deux boutons de filtre tiennent côte à côte (« Candidatures spontanées » était coupé à droite).
   const { width: largeurEcran } = useWindowDimensions();
+  const element = largeurElementCarte(largeurEcran);
   const libellesCourts = largeurEcran < 392;
   const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
   const { position, activer } = useLocalisation();
@@ -434,7 +435,7 @@ export default function AutourFaciliteScreen() {
         pointerEvents={epure ? 'none' : 'auto'}
         accessibilityElementsHidden={epure}
         importantForAccessibility={epure ? 'no-hide-descendants' : 'auto'}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs, opacity: epure ? 0 : 1 }}>
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: BLOC_CARTE.panneau.marge, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs, opacity: epure ? 0 : 1 }}>
         <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: courantSp || vue === 'spontanees' ? 'rgba(124,58,237,0.96)' : 'rgba(24,119,242,0.96)', paddingHorizontal: BLOC_CARTE.bandeau.paddingHorizontal, paddingVertical: BLOC_CARTE.bandeau.paddingVertical, maxWidth: '100%' }}>
           <Ionicons name={vue === 'spontanees' ? 'mail' : 'briefcase'} size={BLOC_CARTE.bandeau.icone} color="#fff" />
           <Text className="font-extrabold text-white" style={{ fontSize: BLOC_CARTE.bandeau.texte }} numberOfLines={1}>
@@ -499,27 +500,30 @@ export default function AutourFaciliteScreen() {
           {/* Entre les deux flèches : elles ne recouvrent plus les cartes. */}
           <View style={{ marginHorizontal: BLOC_CARTE.fleche.taille + 10, overflow: 'hidden' }}>
             {(vue === 'offres' ? groupes.length === 0 && sansVilleFiltrees.length === 0 : groupesSpontanes.length + LIEUX.length === 0) ? (
-              <Text className="text-center text-[12.5px] py-8" style={{ color: 'rgba(255,255,255,0.6)' }}>
+              <View className="justify-center" style={{ height: BLOC_CARTE.pastille.diametreActif }}><Text className="text-center text-[12.5px]" numberOfLines={2} style={{ color: 'rgba(255,255,255,0.6)' }}>
                 {resultat === null ? 'Chargement…' : vue === 'offres' ? (recherche.trim() ? `Aucune offre pour « ${recherche.trim()} ».` : 'Aucune offre à afficher.') : 'Aucun dépôt à afficher.'}
-              </Text>
+              </Text></View>
             ) : vue === 'offres' && onglet === 'offres' ? (
               <CarrouselCartes
                 ref={paquetOffres}
                 donnees={[...groupes.flatMap((g) => g.offres.map((o) => ({ ...o, ville: g.ville }))), ...sansVilleFiltrees.map((o) => ({ ...o, ville: 'Sénégal' }))]}
                 cle={(o) => o.id}
-                marge={4}
-              largeurCarte={BLOC_CARTE.offre.largeur}
+                marge={BLOC_CARTE.element.marge}
+              ecart={BLOC_CARTE.element.ecart}
+                largeurCarte={element.largeur}
                 rendu={(item) => (
-                  <Pressable onPress={() => router.push(`/offre/${item.id}` as Href)} style={{ width: BLOC_CARTE.offre.largeur }}>
-                    <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage, backgroundColor: '#E4DED2' }}>
+                  <Pressable onPress={() => router.push(`/offre/${item.id}` as Href)} hitSlop={BLOC_CARTE.element.zoneTactile} className="flex-row items-center" style={{ width: element.largeur, height: BLOC_CARTE.offre.cote }}>
+                    <View className="rounded-[10px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.cote, height: BLOC_CARTE.offre.cote, backgroundColor: '#E4DED2' }}>
                       {item.affiche && !item.affiche.startsWith('data:') ? (
-                        <ImageVariante uri={item.affiche} largeur={480} alt={item.titre} style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage }} contentFit="cover" />
+                        <ImageVariante uri={item.affiche} largeur={480} alt={item.titre} style={{ width: BLOC_CARTE.offre.cote, height: BLOC_CARTE.offre.cote }} contentFit="cover" />
                       ) : (
-                        <Ionicons name="briefcase-outline" size={22} color="rgba(0,0,0,0.3)" />
+                        <Ionicons name="briefcase-outline" size={18} color="rgba(0,0,0,0.3)" />
                       )}
                     </View>
-                    <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre, marginTop: BLOC_CARTE.offre.ecartTexte }} numberOfLines={1}>{item.titre}</Text>
-                    <Text style={{ fontSize: BLOC_CARTE.offre.entreprise, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.entreprise} · {item.ville}</Text>
+                    <View className="flex-1" style={{ marginLeft: BLOC_CARTE.pastille.ecartTexte }}>
+                      <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre }} numberOfLines={1}>{item.titre}</Text>
+                      <Text style={{ fontSize: BLOC_CARTE.offre.entreprise, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.entreprise} · {item.ville}</Text>
+                    </View>
                   </Pressable>
                 )}
               />
@@ -528,19 +532,22 @@ export default function AutourFaciliteScreen() {
                 ref={paquetPastilles}
                 donnees={vue === 'offres' ? entreprisesListe : [...LIEUX.map((e) => ({ cle: `lieu:${e.slug}`, ville: e.company, n: '🏬', couleur: VIOLET, texte: 'Emplacement exact' })), ...groupesSpontanes.map((g) => ({ cle: `sp:${g.ville}`, ville: g.ville, n: g.entreprises.length, couleur: VIOLET, texte: libelleSpontanees(g.entreprises.length) }))]}
                 cle={(g) => `${g.cle}|${g.ville}`}
-                marge={4}
-              largeurCarte={BLOC_CARTE.pastille.largeur}
+                marge={BLOC_CARTE.element.marge}
+              ecart={BLOC_CARTE.element.ecart}
+                largeurCarte={element.largeur}
                 rendu={(item) => {
                   const actif = selection === item.cle;
                   return (
-                    <Pressable onPress={() => choisirVille(item.cle)} className="items-center" style={{ width: BLOC_CARTE.pastille.largeur }}>
+                    <Pressable onPress={() => choisirVille(item.cle)} hitSlop={BLOC_CARTE.element.zoneTactile} className="flex-row items-center" style={{ width: element.largeur, height: BLOC_CARTE.pastille.diametreActif }}>
                       <View
                         className="items-center justify-center rounded-full"
                         style={{ width: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, height: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, backgroundColor: item.couleur, borderWidth: actif ? BLOC_CARTE.pastille.bordureActive : BLOC_CARTE.pastille.bordure, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
                         <Text className="font-black text-white" style={{ fontSize: BLOC_CARTE.pastille.nombre }}>{item.n}</Text>
                       </View>
-                      <Text className="font-bold text-white text-center" style={{ fontSize: BLOC_CARTE.pastille.ville, marginTop: BLOC_CARTE.pastille.ecartTexte }} numberOfLines={1}>{item.ville}</Text>
-                      <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.texte}</Text>
+                      <View className="flex-1" style={{ marginLeft: BLOC_CARTE.pastille.ecartTexte }}>
+                        <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.pastille.ville }} numberOfLines={1}>{item.ville}</Text>
+                        <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.texte}</Text>
+                      </View>
                     </Pressable>
                   );
                 }}
