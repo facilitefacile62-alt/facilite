@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // En-tête des parcours en étapes du Marketplace (maquettes 18, 19 et 20) :
@@ -21,6 +21,9 @@ export default function EnteteEtapes({
   onRetour: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  // Petit écran : pastilles et retour plus petits, pour que le titre tienne sur une ligne.
+  const etroit = useWindowDimensions().width < 360;
+  const pastille = etroit ? 26 : 32;
   return (
     <View style={{ backgroundColor: '#e3dbcc', paddingTop: insets.top }}>
       <View className="flex-row items-center gap-3 px-4 py-3">
@@ -28,16 +31,16 @@ export default function EnteteEtapes({
           onPress={onRetour}
           accessibilityLabel="Retour"
           className="items-center justify-center"
-          style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: '#d3cab9' }}>
+          style={{ width: etroit ? 40 : 46, height: etroit ? 40 : 46, borderRadius: 14, backgroundColor: '#d3cab9' }}>
           <Ionicons name="arrow-back" size={21} color="#1A1A1A" />
         </Pressable>
         <View className="flex-1">
           <Text className="text-[12.5px]" style={{ color: 'rgba(0,0,0,0.55)' }}>
             Étape {etape} / {total}
           </Text>
-          <Text className="text-[18px] font-black text-[#1A1A1A]">{titre}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className="text-[18px] font-black text-[#1A1A1A]">{titre}</Text>
         </View>
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center" style={{ gap: etroit ? 4 : 8 }}>
           {Array.from({ length: total }, (_, i) => {
             const n = i + 1;
             const passee = n < etape;
@@ -47,9 +50,9 @@ export default function EnteteEtapes({
                 key={n}
                 className="items-center justify-center"
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
+                  width: pastille,
+                  height: pastille,
+                  borderRadius: pastille / 2,
                   backgroundColor: passee ? VERT : courante ? '#FFFFFF' : '#d3cab9',
                   borderWidth: courante ? 2 : 0,
                   borderColor: VERT,
