@@ -496,52 +496,57 @@ export default function AutourFaciliteScreen() {
               <Ionicons name={f.icone} size={BLOC_CARTE.fleche.icone} color="#1A1A1A" />
             </Pressable>
           ))}
-          {(vue === 'offres' ? groupes.length === 0 && sansVilleFiltrees.length === 0 : groupesSpontanes.length + LIEUX.length === 0) ? (
-            <Text className="text-center text-[12.5px] py-8" style={{ color: 'rgba(255,255,255,0.6)' }}>
-              {resultat === null ? 'Chargement…' : vue === 'offres' ? (recherche.trim() ? `Aucune offre pour « ${recherche.trim()} ».` : 'Aucune offre à afficher.') : 'Aucun dépôt à afficher.'}
-            </Text>
-          ) : vue === 'offres' && onglet === 'offres' ? (
-            <CarrouselCartes
-              ref={paquetOffres}
-              donnees={[...groupes.flatMap((g) => g.offres.map((o) => ({ ...o, ville: g.ville }))), ...sansVilleFiltrees.map((o) => ({ ...o, ville: 'Sénégal' }))]}
-              cle={(o) => o.id}
+          {/* Entre les deux flèches : elles ne recouvrent plus les cartes. */}
+          <View style={{ marginHorizontal: BLOC_CARTE.fleche.taille + 10, overflow: 'hidden' }}>
+            {(vue === 'offres' ? groupes.length === 0 && sansVilleFiltrees.length === 0 : groupesSpontanes.length + LIEUX.length === 0) ? (
+              <Text className="text-center text-[12.5px] py-8" style={{ color: 'rgba(255,255,255,0.6)' }}>
+                {resultat === null ? 'Chargement…' : vue === 'offres' ? (recherche.trim() ? `Aucune offre pour « ${recherche.trim()} ».` : 'Aucune offre à afficher.') : 'Aucun dépôt à afficher.'}
+              </Text>
+            ) : vue === 'offres' && onglet === 'offres' ? (
+              <CarrouselCartes
+                ref={paquetOffres}
+                donnees={[...groupes.flatMap((g) => g.offres.map((o) => ({ ...o, ville: g.ville }))), ...sansVilleFiltrees.map((o) => ({ ...o, ville: 'Sénégal' }))]}
+                cle={(o) => o.id}
+                marge={4}
               largeurCarte={BLOC_CARTE.offre.largeur}
-              rendu={(item) => (
-                <Pressable onPress={() => router.push(`/offre/${item.id}` as Href)} style={{ width: BLOC_CARTE.offre.largeur }}>
-                  <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage, backgroundColor: '#E4DED2' }}>
-                    {item.affiche && !item.affiche.startsWith('data:') ? (
-                      <ImageVariante uri={item.affiche} largeur={480} alt={item.titre} style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage }} contentFit="cover" />
-                    ) : (
-                      <Ionicons name="briefcase-outline" size={22} color="rgba(0,0,0,0.3)" />
-                    )}
-                  </View>
-                  <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre, marginTop: BLOC_CARTE.offre.ecartTexte }} numberOfLines={1}>{item.titre}</Text>
-                  <Text style={{ fontSize: BLOC_CARTE.offre.entreprise, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.entreprise} · {item.ville}</Text>
-                </Pressable>
-              )}
-            />
-          ) : (
-            <CarrouselCartes
-              ref={paquetPastilles}
-              donnees={vue === 'offres' ? entreprisesListe : [...LIEUX.map((e) => ({ cle: `lieu:${e.slug}`, ville: e.company, n: '🏬', couleur: VIOLET, texte: 'Emplacement exact' })), ...groupesSpontanes.map((g) => ({ cle: `sp:${g.ville}`, ville: g.ville, n: g.entreprises.length, couleur: VIOLET, texte: libelleSpontanees(g.entreprises.length) }))]}
-              cle={(g) => `${g.cle}|${g.ville}`}
-              largeurCarte={BLOC_CARTE.pastille.largeur}
-              rendu={(item) => {
-                const actif = selection === item.cle;
-                return (
-                  <Pressable onPress={() => choisirVille(item.cle)} className="items-center" style={{ width: BLOC_CARTE.pastille.largeur }}>
-                    <View
-                      className="items-center justify-center rounded-full"
-                      style={{ width: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, height: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, backgroundColor: item.couleur, borderWidth: actif ? BLOC_CARTE.pastille.bordureActive : BLOC_CARTE.pastille.bordure, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
-                      <Text className="font-black text-white" style={{ fontSize: BLOC_CARTE.pastille.nombre }}>{item.n}</Text>
+                rendu={(item) => (
+                  <Pressable onPress={() => router.push(`/offre/${item.id}` as Href)} style={{ width: BLOC_CARTE.offre.largeur }}>
+                    <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage, backgroundColor: '#E4DED2' }}>
+                      {item.affiche && !item.affiche.startsWith('data:') ? (
+                        <ImageVariante uri={item.affiche} largeur={480} alt={item.titre} style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage }} contentFit="cover" />
+                      ) : (
+                        <Ionicons name="briefcase-outline" size={22} color="rgba(0,0,0,0.3)" />
+                      )}
                     </View>
-                    <Text className="font-bold text-white text-center" style={{ fontSize: BLOC_CARTE.pastille.ville, marginTop: BLOC_CARTE.pastille.ecartTexte }} numberOfLines={1}>{item.ville}</Text>
-                    <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.texte}</Text>
+                    <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre, marginTop: BLOC_CARTE.offre.ecartTexte }} numberOfLines={1}>{item.titre}</Text>
+                    <Text style={{ fontSize: BLOC_CARTE.offre.entreprise, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.entreprise} · {item.ville}</Text>
                   </Pressable>
-                );
-              }}
-            />
-          )}
+                )}
+              />
+            ) : (
+              <CarrouselCartes
+                ref={paquetPastilles}
+                donnees={vue === 'offres' ? entreprisesListe : [...LIEUX.map((e) => ({ cle: `lieu:${e.slug}`, ville: e.company, n: '🏬', couleur: VIOLET, texte: 'Emplacement exact' })), ...groupesSpontanes.map((g) => ({ cle: `sp:${g.ville}`, ville: g.ville, n: g.entreprises.length, couleur: VIOLET, texte: libelleSpontanees(g.entreprises.length) }))]}
+                cle={(g) => `${g.cle}|${g.ville}`}
+                marge={4}
+              largeurCarte={BLOC_CARTE.pastille.largeur}
+                rendu={(item) => {
+                  const actif = selection === item.cle;
+                  return (
+                    <Pressable onPress={() => choisirVille(item.cle)} className="items-center" style={{ width: BLOC_CARTE.pastille.largeur }}>
+                      <View
+                        className="items-center justify-center rounded-full"
+                        style={{ width: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, height: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, backgroundColor: item.couleur, borderWidth: actif ? BLOC_CARTE.pastille.bordureActive : BLOC_CARTE.pastille.bordure, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
+                        <Text className="font-black text-white" style={{ fontSize: BLOC_CARTE.pastille.nombre }}>{item.n}</Text>
+                      </View>
+                      <Text className="font-bold text-white text-center" style={{ fontSize: BLOC_CARTE.pastille.ville, marginTop: BLOC_CARTE.pastille.ecartTexte }} numberOfLines={1}>{item.ville}</Text>
+                      <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>{item.texte}</Text>
+                    </Pressable>
+                  );
+                }}
+              />
+            )}
+          </View>
         </View>
       </View>
     </View>

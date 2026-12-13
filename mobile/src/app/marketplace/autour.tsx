@@ -706,7 +706,7 @@ export default function AutourDeMoiScreen() {
         </ScrollView>
 
         {etat === 'refusee' || etat === 'erreur' ? (
-          <Pressable onPress={() => activer()} className="self-start rounded-full px-3.5 py-2" style={{ backgroundColor: '#fff' }}>
+          <Pressable onPress={() => activer()} className="self-start rounded-full px-3.5 py-2" style={{ backgroundColor: '#fff', marginRight: 58 }}>
             <Text className="text-[12px] font-bold text-[#1A1A1A]">📍 Activer ma position pour voir les boutiques proches</Text>
           </Pressable>
         ) : null}
@@ -833,7 +833,8 @@ export default function AutourDeMoiScreen() {
                 data={visibles}
                 keyExtractor={(b) => b.id}
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: 12, gap: 12 }}
+                style={{ marginHorizontal: 42 }}
+                contentContainerStyle={{ paddingHorizontal: 4, gap: 12 }}
                 renderItem={({ item }) => {
                   const actif = selection === item.id;
                   const distance = distanceLisible(item.distanceKm);
@@ -872,7 +873,8 @@ export default function AutourDeMoiScreen() {
               data={articles.slice(0, 20)}
               keyExtractor={(a) => a.id}
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 12, gap: 12 }}
+              style={{ marginHorizontal: 42 }}
+                contentContainerStyle={{ paddingHorizontal: 4, gap: 12 }}
               renderItem={({ item }: { item: ArticleMarketplace }) => (
                 <Pressable onPress={() => router.push(`/marketplace/${item.id}` as Href)} style={{ width: 104 }}>
                   <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: 104, height: 70, backgroundColor: '#E4DED2' }}>
