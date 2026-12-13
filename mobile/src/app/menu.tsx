@@ -40,7 +40,7 @@ type Tuile = {
   interrupteur?: string | string[];
   // Page dont le but est un paiement de bien numérique : masquée sur iOS (règle Apple 3.1.1).
   paiementNumerique?: boolean;
-  /** Tuile « Mise à jour » : grisée et sans action tant qu'aucune nouvelle version n'est disponible. */
+  /** Tuile « Mise à jour » : présente seulement quand une nouvelle version est disponible. */
   miseAJour?: boolean;
 };
 
@@ -170,8 +170,10 @@ export default function MenuScreen() {
   const q = terme.trim();
   const filtre = (liste: Tuile[]) =>
     liste.filter((tu) => ouvert(tu.interrupteur) && (achatsNumeriquesAutorises || !tu.paiementNumerique) && (!q || contientSansAccent(`${t(tu.titre)} ${t(tu.sous)} ${tu.titre} ${tu.sous}`, q)));
-  const tuilesFacilite = filtre([...TUILES_FACILITE, TUILE_MAJ]);
-  const tuilesLocaux = filtre(MENU_LOCAUX_REDUIT ? [TUILE_REGLAGES, TUILE_MAJ] : [...TUILES_LOCAUX, TUILE_MAJ]);
+  // La tuile « Mise à jour » n'apparaît que lorsqu'il y en a une (plus de tuile grisée).
+  const tuileMaj = maj.disponible ? [TUILE_MAJ] : [];
+  const tuilesFacilite = filtre([...TUILES_FACILITE, ...tuileMaj]);
+  const tuilesLocaux = filtre(MENU_LOCAUX_REDUIT ? [TUILE_REGLAGES, ...tuileMaj] : [...TUILES_LOCAUX, ...tuileMaj]);
 
   // Espace vendeur (mode Locaux, compte avec boutique) : gestion de la boutique, tuiles de la même taille.
   const commandesOuvertes = ouvert('feat_marketplace_commandes');
@@ -226,11 +228,9 @@ export default function MenuScreen() {
         <View key={tu.id} style={{ width: '50%', padding: 6 }}>
         <Pressable
           onPress={() => ouvrirTuile(tu)}
-          disabled={tu.miseAJour && !maj.disponible}
           accessibilityRole="button"
-          accessibilityState={{ disabled: Boolean(tu.miseAJour && !maj.disponible) }}
           className="bg-white"
-          style={{ borderRadius: 18, padding: 14, height: 132, justifyContent: 'space-between', opacity: tu.miseAJour && !maj.disponible ? 0.45 : 1 }}>
+          style={{ borderRadius: 18, padding: 14, height: 132, justifyContent: 'space-between' }}>
           <View className="flex-row items-start justify-between">
             <View className="items-center justify-center" style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: tu.teinte }}>
               <Text style={{ fontSize: 19 }}>{tu.emoji}</Text>

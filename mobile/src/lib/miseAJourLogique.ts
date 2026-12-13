@@ -2,7 +2,7 @@
 //
 // La dernière version publiée est lue dans https://ffacilite.com/app-version.json (fichier du site, public/app-version.json). Pour annoncer une mise à
 // jour : y mettre la nouvelle version (et l'adresse du Play Store, de l'App Store ou de la page de l'APK), puis publier le site. Tant que la version du
-// fichier n'est pas PLUS RÉCENTE que celle installée, rien ne s'affiche (tuile du menu grisée, aucun bandeau dans le fil).
+// fichier n'est pas PLUS RÉCENTE que celle installée, rien ne s'affiche (ni tuile dans le menu, ni bandeau dans le fil).
 
 export type Plateforme = 'android' | 'ios' | 'web';
 export type CanalMaj = { version?: string; url?: string };
@@ -44,7 +44,7 @@ export function lireConfigMaj(brut: unknown): ConfigMaj | null {
  * Mise à jour disponible pour CET appareil, ou null.
  * - Android : l'adresse du Play Store si elle est renseignée, sinon la page de téléchargement de l'APK.
  * - iPhone : l'adresse de l'App Store.
- * Il faut une version plus récente que celle installée ET une adresse https : sinon rien (la tuile reste grisée).
+ * Il faut une version plus récente que celle installée ET une adresse https : sinon rien (ni tuile ni bandeau).
  */
 export function miseAJourDisponible(versionInstallee: string, config: ConfigMaj | null, plateforme: Plateforme): InfoMaj | null {
   if (!config) return null;

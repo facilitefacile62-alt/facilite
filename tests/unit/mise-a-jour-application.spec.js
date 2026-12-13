@@ -64,13 +64,13 @@ test.describe("le code", () => {
     const app = JSON.parse(lire("mobile/app.json")).expo.version;
     for (const k of ["android", "ios", "apk"]) expect(rang(j[k].version), k).toBeLessThanOrEqual(rang(app));
   });
-  test("menu ☰ : tuile « Mise à jour » dans les deux espaces, grisée et sans action quand rien n'est disponible", () => {
+  test("menu ☰ : tuile « Mise à jour » dans les deux espaces, seulement quand une mise à jour est disponible", () => {
     const m = lire("mobile/src/app/menu.tsx");
     expect(m).toContain("const TUILE_MAJ: Tuile =");
-    expect(m).toContain("filtre([...TUILES_FACILITE, TUILE_MAJ])");
-    expect(m).toContain("filtre(MENU_LOCAUX_REDUIT ? [TUILE_REGLAGES, TUILE_MAJ]");
-    expect(m).toContain("disabled={tu.miseAJour && !maj.disponible}");
-    expect(m).toContain("opacity: tu.miseAJour && !maj.disponible ? 0.45 : 1");
+    expect(m).toContain("const tuileMaj = maj.disponible ? [TUILE_MAJ] : [];");
+    expect(m).toContain("filtre([...TUILES_FACILITE, ...tuileMaj])");
+    expect(m).toContain("filtre(MENU_LOCAUX_REDUIT ? [TUILE_REGLAGES, ...tuileMaj]");
+    expect(m).not.toContain("!maj.disponible");
     expect(m).toContain("maj.ouvrir()");
   });
   test("fil d'actualité : bandeau « Nouvelle mise à jour ! » en tête, seulement s'il y a une mise à jour non fermée ; X pour le fermer", () => {
