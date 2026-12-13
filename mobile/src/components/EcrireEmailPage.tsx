@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/context/AuthContext';
+import { masquerBoutonPlus } from '@/lib/boutonPlus';
 import type { FichierLocal } from '@/lib/candidature';
 import { chargerMesDocuments, type DocumentProfil } from '@/lib/documents';
 import { MAX_PIECES, choisirPieceJointe, envoyerEmail } from '@/lib/envoiEmail';
@@ -28,6 +30,9 @@ export default function EcrireEmailPage({ onFermer }: { onFermer: () => void }) 
   const [message, setMessage] = useState('');
   const [pieces, setPieces] = useState<FichierLocal[]>([]);
   const [documents, setDocuments] = useState<DocumentProfil[] | null>(null);
+  // Le « + » flottant recouvrirait « Envoyer ».
+  useFocusEffect(useCallback(() => masquerBoutonPlus(), []));
+
   // Documents du profil joints (identifiants) : Mon CV, Lettre, ou n'importe quel autre document choisi dans la liste.
   const [idsDocs, setIdsDocs] = useState<string[]>([]);
   const [listeOuverte, setListeOuverte] = useState(false);
@@ -149,7 +154,7 @@ export default function EcrireEmailPage({ onFermer }: { onFermer: () => void }) 
               />
 
               {/* Joindre : Mon CV · Lettre — d'un toucher, depuis le profil */}
-              <View className="flex-row items-center gap-2 py-3" style={ligne}>
+              <View className="flex-row flex-wrap items-center gap-2 py-3" style={ligne}>
                 <Ionicons name="pin" size={13} color="#F472B6" />
                 <Text className="text-[13px] font-bold" style={{ color: '#6B7280' }}>Joindre :</Text>
                 {([

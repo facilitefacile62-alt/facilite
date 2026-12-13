@@ -1,4 +1,5 @@
 import { useImportDocument } from '@/components/FeuilleImportDocument';
+import { useBoutonPlusMasque } from '@/lib/boutonPlus';
 import { useFonctionnalites } from '@/lib/featureFlags';
 import { demanderRemontee } from '@/lib/remonterFil';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +28,7 @@ export default function BoutonFlottantFacilite() {
   const [ouvert, setOuvert] = useState(false);
   const [rotation] = useState(() => new Animated.Value(0));
   const autorise = useFonctionnalites();
+  const masque = useBoutonPlusMasque();
   const { ouvrir: importerDocument, feuille: feuilleImport } = useImportDocument();
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function BoutonFlottantFacilite() {
   const surCarte = chemin.startsWith('/autour');
   const bas = Math.max(insets.bottom, 6) + 76 + (sousAccueil ? 46 : 0);
 
-  if (surCarte) return <>{feuilleImport}</>;
+  if (surCarte || masque) return <>{feuilleImport}</>;
 
   return (
     <>
