@@ -9,7 +9,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import BoutonAction from '@/components/BoutonAction';
-import EnteteCouverture, { useMetriquesCouverture } from '@/components/EnteteCouverture';
+import EnteteCouverture, { DEGAGEMENT_RETOUR, useMetriquesCouverture } from '@/components/EnteteCouverture';
 import MarketplaceHeader from '@/components/MarketplaceHeader';
 import { useAuth } from '@/context/AuthContext';
 import { usePaiementsAutorises } from '@/lib/biensNumeriques';
@@ -316,7 +316,7 @@ export default function MaBoutiqueScreen() {
       </SafeAreaView>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {/* En-tête (13/12/2026) : tout est posé SUR la couverture (nom, lieu, nombre d'articles, « Modifier infos », bouton de la couverture, logo) pour prendre peu
+        {/* En-tête (13/12/2026) : couverture basse, tout est posé dessus (nom, lieu, nombre d'articles, logo, et au-dessus du logo deux icônes) pour prendre peu
             de place ; les onglets remontent juste dessous. */}
         <EnteteCouverture
           couvertureUri={boutique.cover_photo ? urlPhoto(boutique.cover_photo) : null}
@@ -326,60 +326,67 @@ export default function MaBoutiqueScreen() {
               <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
             </Pressable>
           }>
-          <View className="flex-row items-center gap-3 px-4 pt-1 pb-3.5" style={{ pointerEvents: 'box-none' }}>
-            <View className="flex-1 min-w-0" style={{ pointerEvents: 'box-none' }}>
-              <Text className="text-[20px] font-black text-white" numberOfLines={4}>
+          <View className="flex-row items-end gap-3 px-4 pt-2.5 pb-3" style={{ pointerEvents: 'box-none' }}>
+            <View className="flex-1 min-w-0" style={{ paddingTop: DEGAGEMENT_RETOUR - 10, pointerEvents: 'box-none' }}>
+              <Text className="text-[19px] font-black text-white" numberOfLines={4}>
                 {boutique.nom}
               </Text>
-              <Text className="text-[12.5px] mt-0.5" style={{ color: 'rgba(255,255,255,0.88)' }} numberOfLines={2}>
+              <Text className="text-[12px] mt-0.5" style={{ color: 'rgba(255,255,255,0.88)' }} numberOfLines={2}>
                 {lieuVirgule}
               </Text>
-              <View className="flex-row flex-wrap items-center gap-2 mt-1.5">
-                <Text className="text-[13px]" style={{ color: 'rgba(255,255,255,0.88)' }}>
-                  <Text className="text-[16px] font-black text-white">{articles.length}</Text> {articles.length > 1 ? 'articles' : 'article'}
+              <View className="flex-row flex-wrap items-center gap-2 mt-1">
+                <Text className="text-[12.5px]" style={{ color: 'rgba(255,255,255,0.88)' }}>
+                  <Text className="text-[15px] font-black text-white">{articles.length}</Text> {articles.length > 1 ? 'articles' : 'article'}
                 </Text>
                 <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: VIOLET }}>
                   <Text className="text-[9.5px] font-black text-white tracking-wider">BOUTIQUE</Text>
                 </View>
               </View>
-              <View className="flex-row items-center gap-2 mt-2.5" style={{ pointerEvents: 'box-none' }}>
+            </View>
+
+            {/* Colonne de droite : « Modifier infos » et « Photo de couverture » en icônes, au-dessus du logo. */}
+            <View className="items-center gap-2" style={{ pointerEvents: 'box-none' }}>
+              <View className="flex-row gap-2" style={{ pointerEvents: 'box-none' }}>
                 <Pressable
                   onPress={() => router.push('/marketplace/modifier-infos?boutique=1' as Href)}
-                  hitSlop={4}
-                  className="flex-row items-center justify-center gap-1.5 rounded-full px-4 shrink"
-                  style={{ height: 38, backgroundColor: VERT }}>
-                  <Ionicons name="pencil" size={13} color="#fff" />
-                  <Text numberOfLines={1} className="text-[13px] font-black text-white shrink">Modifier infos</Text>
+                  hitSlop={{ top: 8, bottom: 4, left: 4, right: 4 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Modifier infos"
+                  className="items-center justify-center rounded-full"
+                  style={{ width: 34, height: 34, backgroundColor: VERT }}>
+                  <Ionicons name="pencil" size={15} color="#fff" />
                 </Pressable>
                 <Pressable
                   onPress={reglerCouverture}
                   disabled={envoiCouverture}
-                  hitSlop={4}
+                  hitSlop={{ top: 8, bottom: 4, left: 4, right: 4 }}
+                  accessibilityRole="button"
                   accessibilityLabel="Photo de couverture"
                   className="items-center justify-center rounded-full bg-white"
-                  style={{ width: 38, height: 38 }}>
-                  {envoiCouverture ? <ActivityIndicator size="small" color={VERT} /> : <Ionicons name="image-outline" size={18} color="#1A1A1A" />}
+                  style={{ width: 34, height: 34 }}>
+                  {envoiCouverture ? <ActivityIndicator size="small" color={VERT} /> : <Ionicons name="image-outline" size={17} color="#1A1A1A" />}
                 </Pressable>
               </View>
-            </View>
 
-            <Pressable
-              onPress={changerLogo}
-              disabled={envoiLogo}
-              accessibilityLabel="Changer le logo de la boutique"
-              className="items-center justify-center"
-              style={{ width: rond, height: rond, borderRadius: rond / 2, backgroundColor: '#E8E4DA', borderWidth: 3, borderColor: VERT }}>
-              {envoiLogo ? (
-                <ActivityIndicator color={VERT} />
-              ) : boutique.logo_photo ? (
-                <Image source={{ uri: urlPhoto(boutique.logo_photo) ?? undefined }} alt="Logo de la boutique" style={{ width: rond - 12, height: rond - 12, borderRadius: rond / 2 }} contentFit="cover" />
-              ) : (
-                <Ionicons name="storefront" size={30} color="rgba(0,0,0,0.3)" />
-              )}
-              <View className="absolute items-center justify-center rounded-full border-2 border-white" style={{ right: -2, bottom: -2, width: 26, height: 26, backgroundColor: VERT }}>
-                <Ionicons name="add" size={15} color="#fff" />
-              </View>
-            </Pressable>
+              <Pressable
+                onPress={changerLogo}
+                disabled={envoiLogo}
+                accessibilityRole="button"
+                accessibilityLabel="Changer le logo de la boutique"
+                className="items-center justify-center"
+                style={{ width: rond, height: rond, borderRadius: rond / 2, backgroundColor: '#E8E4DA', borderWidth: 2.5, borderColor: VERT }}>
+                {envoiLogo ? (
+                  <ActivityIndicator color={VERT} />
+                ) : boutique.logo_photo ? (
+                  <Image source={{ uri: urlPhoto(boutique.logo_photo) ?? undefined }} alt="Logo de la boutique" style={{ width: rond - 10, height: rond - 10, borderRadius: rond / 2 }} contentFit="cover" />
+                ) : (
+                  <Ionicons name="storefront" size={26} color="rgba(0,0,0,0.3)" />
+                )}
+                <View className="absolute items-center justify-center rounded-full border-2 border-white" style={{ right: -2, bottom: -2, width: 24, height: 24, backgroundColor: VERT }}>
+                  <Ionicons name="add" size={14} color="#fff" />
+                </View>
+              </Pressable>
+            </View>
           </View>
         </EnteteCouverture>
 
