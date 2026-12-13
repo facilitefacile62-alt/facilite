@@ -5,6 +5,8 @@ import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
+import { htmlPdf } from '@/lib/htmlPdf';
+
 // Visionneuse de document — maquette « Profil — Visionneuse PDF » (39) :
 // en-tête « ‹ Retour » + nom du fichier, bouton de téléchargement à droite,
 // document affiché en plein écran, barre du bas toujours visible (elle est
@@ -13,17 +15,10 @@ import { WebView } from 'react-native-webview';
 // Charte §4 : tous les documents sont des PDF ouverts dans une visionneuse
 // INTÉGRÉE ; seule la pièce d'identité est une image. D'où les deux rendus.
 //
-// Le PDF passe par Google Docs Viewer sur Android : la WebView Android ne
-// sait pas afficher un PDF nativement (page blanche sinon). iOS et le web
-// l'affichent directement.
+// La WebView Android ne sait pas afficher un PDF (page blanche) : pdf.js le
+// dessine sur le téléphone (lib/htmlPdf.ts), sans envoyer le fichier à un tiers.
+// iOS et le web l'affichent directement.
 const FOND_SOMBRE = '#1F2430';
-
-function urlAffichage(url: string): string {
-  if (Platform.OS === 'android') {
-    return `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(url)}`;
-  }
-  return url;
-}
 
 export default function VisionneuseDocumentScreen() {
   const router = useRouter();
@@ -70,8 +65,10 @@ export default function VisionneuseDocumentScreen() {
             </View>
           ) : estImage ? (
             <Image source={{ uri: lien }} alt={titre || 'Document'} style={{ flex: 1 }} contentFit="contain" />
+          ) : Platform.OS === 'android' ? (
+            <WebView originWhitelist={['*']} source={{ html: htmlPdf(lien) }} javaScriptEnabled style={{ flex: 1, backgroundColor: FOND_SOMBRE }} />
           ) : (
-            <WebView source={{ uri: urlAffichage(lien) }} style={{ flex: 1, backgroundColor: FOND_SOMBRE }} />
+            <WebView source={{ uri: lien }} style={{ flex: 1, backgroundColor: FOND_SOMBRE }} />
           )}
         </View>
       </SafeAreaView>
