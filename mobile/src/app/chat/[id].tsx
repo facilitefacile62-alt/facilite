@@ -41,6 +41,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useFavori } from '@/lib/favoris';
 import { useMarquesMessages } from '@/lib/marquesMessages';
 import { normaliserWhatsapp, obtenirArticle, referenceArticle, type ArticleMarketplace } from '@/lib/marketplace';
+import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { supabase } from '@/lib/supabase';
 import { envoyerPieceJointeChat, urlPieceJointeSignee, type TypePieceJointe } from '@/lib/chatAttachments';
 import { useChatThread } from '@/lib/useChatThread';
@@ -654,14 +655,16 @@ export default function ChatDetailScreen() {
                   shadowOffset: { width: 0, height: 5 },
                   elevation: 8,
                 }}>
-                <Pressable
-                  onPress={() => {
-                    setMenuOuvert(false);
-                    setModalIa(true);
-                  }}
-                  style={{ paddingHorizontal: 18, paddingVertical: 14 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#1A1A1A' }}>Réponses de l&apos;IA</Text>
-                </Pressable>
+                {versionBoutique() ? null : (
+                  <Pressable
+                    onPress={() => {
+                      setMenuOuvert(false);
+                      setModalIa(true);
+                    }}
+                    style={{ paddingHorizontal: 18, paddingVertical: 14 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#1A1A1A' }}>Réponses de l&apos;IA</Text>
+                  </Pressable>
+                )}
                 {blocage.bloque !== null ? (
                   <Pressable
                     onPress={() => {

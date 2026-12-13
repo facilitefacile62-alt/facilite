@@ -9,6 +9,7 @@ import { arreterAudioSiHorsEcran } from '@/components/BoutonAudioOffre';
 import CarteOffre from '@/components/CarteOffre';
 import FaciliteHeader from '@/components/FaciliteHeader';
 import { useAuth } from '@/context/AuthContext';
+import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { taillePoliceTitreOffres } from '@/lib/tailleTitreOffres';
 import { useCandidateMatchScores } from '@/lib/useCandidateMatchScores';
 import { compterOffres, useOffresReelles, type EtatOffres } from '@/lib/useOffresReelles';
@@ -102,7 +103,7 @@ export default function OffresScreen() {
                   gap: 8,
                 }}>
                 <Ionicons name="search" size={16} color="#0D3B34" />
-                <Text style={{ color: '#0D3B34', fontSize: 14, fontWeight: '800' }}>Recherche IA</Text>
+                <Text style={{ color: '#0D3B34', fontSize: 14, fontWeight: '800' }}>{versionBoutique() ? 'Rechercher' : 'Recherche IA'}</Text>
               </Pressable>
 
               <View style={{ flexDirection: 'row', gap: 10 }}>

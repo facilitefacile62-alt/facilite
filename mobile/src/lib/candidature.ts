@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 
+import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { supabase } from '@/lib/supabase';
 import { SITE_URL } from '@/lib/webEcrans';
 import { ajouterFichier } from './fichierFormData';
@@ -123,6 +124,9 @@ export async function envoyerCandidature(champs: {
   formData.append('email', champs.email.trim());
   formData.append('coverLetter', champs.message.trim());
   if (champs.emailRecruteur.trim()) formData.append('recruiterEmail', champs.emailRecruteur.trim());
+
+  // Version des boutiques : le site ne doit envoyer le CV à aucune IA.
+  if (versionBoutique()) formData.append('sans_ia', '1');
 
   champs.cvExistantsIds.forEach((id) => formData.append('existingCvIds', id));
   // Les fichiers partent en Blob : le fetch d'Expo SDK 57 refuse la forme { uri, name, type }.

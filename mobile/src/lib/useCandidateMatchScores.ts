@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { supabase } from '@/lib/supabase';
 
 // Port de src/lib/useCandidateMatchScores.js (web) — même RPC
@@ -15,7 +16,8 @@ export function useCandidateMatchScores(
     let annule = false;
 
     async function charger() {
-      if (!userId) {
+      // Version des boutiques : aucune fonction d'IA, donc aucun badge « compatible ».
+      if (!userId || versionBoutique()) {
         if (!annule) setScores(null);
         return;
       }
