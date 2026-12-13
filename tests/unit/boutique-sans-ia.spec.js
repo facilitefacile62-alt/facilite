@@ -11,3 +11,10 @@ test("dans la version boutique : ni badge « compatible », ni « Réponses de l
   expect(lire("app/(tabs)/offres.tsx")).toContain("{versionBoutique() ? 'Rechercher' : 'Recherche IA'}");
   expect(lire("app/chat/[id].tsx")).toMatch(/\{versionBoutique\(\) \? null : \(\s*<Pressable\s*onPress=\{\(\) => \{\s*setMenuOuvert\(false\);\s*setModalIa\(true\);/);
 });
+
+test("la version boutique se signale aux pages du site, et la tuile « Mise à jour » n'existe que s'il y a une mise à jour", () => {
+  expect(lire("lib/biensNumeriques.ts")).toContain("versionBoutique() ? 'FaciliteBoutique/1' : undefined");
+  const menu = lire("app/menu.tsx");
+  expect(menu).toContain("const tuileMaj = maj.disponible ? [TUILE_MAJ] : [];");
+  expect(menu).not.toMatch(/filtre\([^\n]*[^.]TUILE_MAJ/);
+});
