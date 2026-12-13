@@ -2,7 +2,7 @@ import { definirUserMode, obtenirUserMode } from '@/lib/userMode';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useGlobalSearchParams, usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { LogBox, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AvisSuppressionPrevue from '@/components/AvisSuppressionPrevue';
@@ -18,6 +18,10 @@ import { bienvenueDejaVue, ETAPES_INSCRIPTION, etapeEmailVue, etapeInscriptionMe
 import '../global.css';
 
 SplashScreen.preventAutoHideAsync();
+
+// Mode essai seulement (LogBox n'a aucun effet dans une version construite) : quand l'application rouvre sur Locaux, les onglets sont remplacés avant d'avoir
+// fini de s'installer et la bibliothèque de navigation l'écrit en rouge. Rien n'est cassé ; sans ceci, l'alerte couvre le bas de l'écran dans Expo Go.
+LogBox.ignoreLogs([/'ROUTE_NAMES_CHANGED'.*was not handled/]);
 
 /**
  * Garde d'authentification — redirige entre le groupe (auth) (login,
