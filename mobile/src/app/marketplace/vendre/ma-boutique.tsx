@@ -9,6 +9,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, TextInpu
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import BoutonAction from '@/components/BoutonAction';
+import EnteteCouverture, { useMetriquesCouverture } from '@/components/EnteteCouverture';
 import MarketplaceHeader from '@/components/MarketplaceHeader';
 import { useAuth } from '@/context/AuthContext';
 import { usePaiementsAutorises } from '@/lib/biensNumeriques';
@@ -57,6 +58,7 @@ export default function MaBoutiqueScreen() {
   const livreurOuvert = useFonctionnalite('nav_marketplace_livreur');
   const achatsNumeriquesAutorises = usePaiementsAutorises();
   const { user } = useAuth();
+  const { rond, chevauchement } = useMetriquesCouverture();
   const exigerConditions = useAccordConditions();
   const userId = user?.id;
   const [boutique, setBoutique] = useState<MaBoutique | null | undefined>(undefined); // undefined = chargement
@@ -65,8 +67,6 @@ export default function MaBoutiqueScreen() {
   const [onglet, setOnglet] = useState<Onglet>('article');
   const [basculeEnCours, setBasculeEnCours] = useState(false);
   const [envoiLogo, setEnvoiLogo] = useState(false);
-  // Couverture : bloc repliable. Replié, seule une barre avec l'icône photo est visible ; un toucher déplie la photo, un toucher sur la photo la replie.
-  const [couvertureOuverte, setCouvertureOuverte] = useState(false);
   const [envoiCouverture, setEnvoiCouverture] = useState(false);
 
   const [editionMetier, setEditionMetier] = useState(false);
@@ -196,6 +196,19 @@ export default function MaBoutiqueScreen() {
     }
   }
 
+  // Sans photo : on en choisit une. Avec une photo : la changer ou la retirer.
+  function reglerCouverture() {
+    if (!boutique?.cover_photo) {
+      void changerCouverture();
+      return;
+    }
+    Alert.alert('Photo de couverture', undefined, [
+      { text: 'Changer', onPress: () => void changerCouverture() },
+      { text: 'Retirer', style: 'destructive', onPress: () => void retirerCouverture() },
+      { text: 'Annuler', style: 'cancel' },
+    ]);
+  }
+
   function ouvrirModification(a: MonArticle) {
     router.push(
       `/marketplace/vendre/modifier-article?${new URLSearchParams({
@@ -302,105 +315,75 @@ export default function MaBoutiqueScreen() {
         <MarketplaceHeader />
       </SafeAreaView>
 
-      {/* Bandeau de la boutique : la PHOTO DE COUVERTURE est l'arrière-plan de la barre retour · NOM · crayon (Réglages de la boutique).
-          Compact par défaut (les articles restent visibles dessous) ; l'icône photo, dans le bandeau, déplie la photo en grand, un
-          toucher sur la photo la replie. « Changer » / « Retirer » sont posés sur la photo dépliée. À défaut de couverture de boutique, */}
-      {(() => {
-        const uriCouverture = boutique.cover_photo ? urlPhoto(boutique.cover_photo) : null;
-        return (
-          <View style={couvertureOuverte ? { width: '100%', aspectRatio: 16 / 7, backgroundColor: '#E8E4DA' } : { width: '100%', height: 96, backgroundColor: '#E8E4DA' }}>
-            {uriCouverture ? (
-              <Image source={{ uri: uriCouverture }} alt="Couverture de la boutique" style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />
-            ) : null}
-            <Pressable
-              onPress={() => setCouvertureOuverte((o) => !o)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: couvertureOuverte }}
-              accessibilityLabel={couvertureOuverte ? 'Replier la photo de couverture' : 'Afficher la photo de couverture en grand'}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-            />
-            <View className="flex-row items-center px-4 pt-3" pointerEvents="box-none">
-              <Pressable
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/marketplace' as Href))}
-                accessibilityLabel="Retour"
-                className="items-center justify-center"
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(17,17,17,0.9)' }}>
-                <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
-              </Pressable>
-              <View className="flex-1 items-center px-2" pointerEvents="none">
-                <Text className="text-[14px] font-black tracking-widest text-white rounded-full px-3 py-1.5 overflow-hidden" style={{ backgroundColor: 'rgba(17,17,17,0.9)' }} numberOfLines={1}>{boutique.nom.toUpperCase()}</Text>
-              </View>
-              {/* Le crayon « Réglages de la boutique » est retiré : « Modifier infos » (sous le nom) est le seul bouton de modification ; les Réglages restent dans le menu ☰. */}
-              <View style={{ width: 44, height: 44 }} />
-            </View>
-            <View className="absolute items-center justify-center rounded-full bg-white" style={{ right: 12, bottom: 6, width: 30, height: 30 }} pointerEvents="none">
-              <Ionicons name={couvertureOuverte ? 'chevron-up' : 'image'} size={16} color="#1A1A1A" />
-            </View>
-            {couvertureOuverte ? (
-              <View className="absolute flex-row items-center gap-2" style={{ left: 10, bottom: 8 }}>
-                <Pressable onPress={changerCouverture} disabled={envoiCouverture} className="flex-row items-center gap-1.5 rounded-full bg-white px-3" style={{ height: 34 }}>
-                  {envoiCouverture ? <ActivityIndicator size="small" color={VERT} /> : <Ionicons name="camera" size={15} color="#047857" />}
-                  <Text className="text-[12.5px] font-black" style={{ color: '#047857' }}>{boutique.cover_photo ? 'Changer' : 'Ajouter'}</Text>
-                </Pressable>
-                {boutique.cover_photo ? (
-                  <Pressable onPress={retirerCouverture} className="flex-row items-center gap-1.5 rounded-full bg-white px-3" style={{ height: 34 }}>
-                    <Ionicons name="trash-outline" size={15} color="#DC2626" />
-                    <Text className="text-[12.5px] font-black" style={{ color: '#DC2626' }}>Retirer</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-        );
-      })()}
-
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {/* En-tête : photo ronde + « + », nom, lieu, Modifier infos — comme l'onglet Profil */}
-        <View className="px-4 pt-3">
-          <View className="flex-row items-center gap-3">
+        {/* En-tête inspiré d'un profil TikTok (13/12/2026) : couverture sur toute la largeur, logo rond à droite à cheval sur son bord ; nom, lieu et nombre d'articles
+            à gauche, SOUS la couverture (aucun texte sur la photo), puis « Modifier infos » en grand et le bouton de la couverture. Sans photo : un dégradé. */}
+        <EnteteCouverture
+          couvertureUri={boutique.cover_photo ? urlPhoto(boutique.cover_photo) : null}
+          fond={FOND}
+          degradeParDefaut={['#F4C9A8', '#E8E4DA', '#BFE3D3']}
+          retour={
+            <Pressable onPress={retour} accessibilityLabel="Retour" className="items-center justify-center" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(17,17,17,0.75)' }}>
+              <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+            </Pressable>
+          }>
+          <View className="flex-row items-start gap-3 px-4">
+            <View className="flex-1 min-w-0" style={{ paddingTop: chevauchement + 4 }}>
+              <Text className="text-[20px] font-black text-[#111]" numberOfLines={4}>
+                {boutique.nom}
+              </Text>
+              <Text className="text-[12.5px] mt-0.5" style={{ color: 'rgba(0,0,0,0.6)' }} numberOfLines={2}>
+                {lieuVirgule}
+              </Text>
+              <View className="flex-row flex-wrap items-center gap-2 mt-2">
+                <Text className="text-[13px]" style={{ color: 'rgba(0,0,0,0.6)' }}>
+                  <Text className="text-[17px] font-black text-[#111]">{articles.length}</Text> {articles.length > 1 ? 'articles' : 'article'}
+                </Text>
+                <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: VIOLET }}>
+                  <Text className="text-[9.5px] font-black text-white tracking-wider">BOUTIQUE</Text>
+                </View>
+              </View>
+            </View>
+
             <Pressable
               onPress={changerLogo}
               disabled={envoiLogo}
               accessibilityLabel="Changer le logo de la boutique"
-              className="w-[72px] h-[72px] rounded-full bg-[#E8E4DA] items-center justify-center">
+              className="items-center justify-center"
+              style={{ width: rond, height: rond, borderRadius: rond / 2, backgroundColor: '#E8E4DA', borderWidth: 3, borderColor: VERT }}>
               {envoiLogo ? (
                 <ActivityIndicator color={VERT} />
               ) : boutique.logo_photo ? (
-                <Image source={{ uri: urlPhoto(boutique.logo_photo) ?? undefined }} alt="Logo de la boutique" style={{ width: 72, height: 72, borderRadius: 36 }} contentFit="cover" />
+                <Image source={{ uri: urlPhoto(boutique.logo_photo) ?? undefined }} alt="Logo de la boutique" style={{ width: rond - 12, height: rond - 12, borderRadius: rond / 2 }} contentFit="cover" />
               ) : (
-                <Ionicons name="storefront" size={28} color="rgba(0,0,0,0.3)" />
+                <Ionicons name="storefront" size={34} color="rgba(0,0,0,0.3)" />
               )}
               <View
-                className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full items-center justify-center border-2 border-[#F2F0EA]"
-                style={{ backgroundColor: VERT }}>
-                <Ionicons name="add" size={14} color="#fff" />
+                className="absolute items-center justify-center rounded-full border-2 border-[#F2F0EA]"
+                style={{ right: 0, bottom: 0, width: 28, height: 28, backgroundColor: VERT }}>
+                <Ionicons name="add" size={16} color="#fff" />
               </View>
-            </Pressable>
-
-            <View className="flex-1 min-w-0">
-              <View className="flex-row items-center gap-1.5">
-                <Ionicons name="storefront" size={15} color="#B45309" />
-                <Text className="text-[16px] font-black text-[#1A1A1A] shrink" numberOfLines={1}>
-                  {boutique.nom}
-                </Text>
-                <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: '#7C3AED' }}>
-                  <Text className="text-[9.5px] font-black text-white tracking-wider">BOUTIQUE</Text>
-                </View>
-              </View>
-              <Text className="text-[12px] text-black/50 mt-1" numberOfLines={2}>
-                {lieuVirgule}
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={() => router.push('/marketplace/modifier-infos?boutique=1' as Href)}
-              className="flex-row items-center gap-1.5 bg-white rounded-xl px-3 py-2.5"
-              style={{ borderWidth: 1, borderColor: BORDURE }}>
-              <Ionicons name="pencil" size={13} color="#1A1A1A" />
-              <Text className="text-[12px] font-bold text-[#1A1A1A]">Modifier infos</Text>
             </Pressable>
           </View>
-        </View>
+
+          <View className="flex-row gap-2.5 px-4 mt-3">
+            <Pressable
+              onPress={() => router.push('/marketplace/modifier-infos?boutique=1' as Href)}
+              className="flex-1 flex-row items-center justify-center gap-2 rounded-full"
+              style={{ height: 46, backgroundColor: VERT }}>
+              <Ionicons name="pencil" size={15} color="#fff" />
+              <Text className="text-[14px] font-black text-white">Modifier infos</Text>
+            </Pressable>
+            <Pressable
+              onPress={reglerCouverture}
+              disabled={envoiCouverture}
+              accessibilityLabel="Photo de couverture"
+              className="items-center justify-center rounded-full bg-white"
+              style={{ width: 46, height: 46, borderWidth: 1, borderColor: BORDURE }}>
+              {envoiCouverture ? <ActivityIndicator size="small" color={VERT} /> : <Ionicons name="image-outline" size={20} color="#1A1A1A" />}
+            </Pressable>
+          </View>
+        </EnteteCouverture>
 
         {/* Page de facturation : jetons et mise en avant (Premium) de la boutique. Masquée sur iOS (biens numériques, règle Apple 3.1.1). */}
         {achatsNumeriquesAutorises ? (
