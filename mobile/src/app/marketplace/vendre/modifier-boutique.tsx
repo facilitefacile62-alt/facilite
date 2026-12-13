@@ -251,7 +251,7 @@ export function ModifierBoutique({ integre = false }: { integre?: boolean }) {
           <ScrollView
             ref={defilement}
             contentContainerClassName="px-4 pt-5 gap-3"
-            contentContainerStyle={{ paddingBottom: clavier + (integre ? 90 : 60) }}
+            contentContainerStyle={{ paddingBottom: clavier + (integre ? 24 : 60) }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled">
             {boutique ? (
@@ -425,7 +425,7 @@ export function ModifierBoutique({ integre = false }: { integre?: boolean }) {
             disabled={enregistrement}
             accessibilityRole="button"
             className="flex-row items-center justify-center gap-2 rounded-full"
-            style={{ position: 'absolute', left: 16, right: 16, bottom: 12, height: 46, borderWidth: 1.5, borderColor: '#34D399', backgroundColor: '#F3FBF7', opacity: enregistrement ? 0.6 : 1 }}>
+            style={{ marginHorizontal: 16, marginVertical: 8, height: 46, borderWidth: 1.5, borderColor: '#34D399', backgroundColor: '#F3FBF7', opacity: enregistrement ? 0.6 : 1 }}>
             {enregistrement ? <ActivityIndicator color="#047857" size="small" /> : <Ionicons name="checkmark" size={16} color="#047857" />}
             <Text className="text-[14px] font-black text-[#047857]">Enregistrer</Text>
           </Pressable>
