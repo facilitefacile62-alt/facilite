@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import EnteteCouverture, { DEGAGEMENT_RETOUR, useMetriquesCouverture } from '@/components/EnteteCouverture';
 import MarketplaceHeader from '@/components/MarketplaceHeader';
 import { useAuth } from '@/context/AuthContext';
 import { dataUriAvatarBoutique } from '@/lib/avatarBoutique';
@@ -13,11 +14,10 @@ import { NOM_JOUR, chargerHoraires, estAujourdhui, type HoraireJour } from '@/li
 import { chargerArticles, prixLisible, urlPhoto, type ArticleMarketplace } from '@/lib/marketplace';
 import { chargerBoutiquePublique, type BoutiquePublique } from '@/lib/vendeur';
 
-// Page d'une boutique vue par un visiteur — même aspect que « Ma boutique » du vendeur, lui-même identique
-// à l'onglet Profil de Facilité : photo ronde, nom, lieu, bouton « Contacter » à la place de « Modifier
-// infos », onglets Article · Service · Établissement, cartes à vignette. Lecture seule : pas de « + » sur la
-// photo, pas d'interrupteur « Rendre … visible », pas de modification. Le propriétaire qui ouvre sa propre
-// boutique est renvoyé vers « Ma boutique » (avec ses commandes de gestion).
+// Page d'une boutique vue par un visiteur — même en-tête que « Ma boutique » du vendeur (13/12/2026) :
+// couverture basse avec le nom, le lieu et le nombre d'articles posés dessus, « Contacter » en icône au-dessus
+// de la photo ronde, puis les onglets Article · Service · Établissement. Lecture seule : aucune modification.
+// Le propriétaire qui ouvre sa propre boutique est renvoyé vers « Ma boutique » (avec ses commandes de gestion).
 //
 // Les données sont les vraies. Non affichés, faute de donnée : le compteur « 4 K ami(e)s » des maquettes
 // (aucun système d'amis). Une rubrique que la boutique n'a pas renseignée le dit au lieu d'inventer.
@@ -41,6 +41,9 @@ export default function BoutiquePubliqueScreen() {
   const [horaires, setHoraires] = useState<HoraireJour[]>([]);
   const [onglet, setOnglet] = useState<Onglet>('article');
   const [erreur, setErreur] = useState(false);
+  const { rond } = useMetriquesCouverture();
+  // Écran étroit : les onglets perdent leur icône, pour que « Établissement » reste entier.
+  const etroit = useWindowDimensions().width < 360;
 
   useEffect(() => {
     if (!id) return;
@@ -149,57 +152,60 @@ export default function BoutiquePubliqueScreen() {
       {entete}
 
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
-        {/* Photo de couverture choisie par le vendeur (visible de tous les visiteurs de la boutique) */}
-        {boutique.cover_photo ? (
-          <Image source={{ uri: urlPhoto(boutique.cover_photo) ?? undefined }} alt="Couverture de la boutique" style={{ width: '100%', height: 150 }} contentFit="cover" />
-        ) : null}
-
-        {/* Retour */}
-        <View className="px-4 pt-3">
-          <Pressable onPress={retour} accessibilityLabel="Retour" className="items-center justify-center" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#E8E4DA' }}>
-            <Ionicons name="arrow-back" size={18} color={BLEU} />
-          </Pressable>
-        </View>
-
-        {/* En-tête : photo ronde, nom, lieu, Contacter — comme l'onglet Profil */}
-        <View className="px-4 pt-3">
-          <View className="flex-row items-center gap-3">
-            <View className="w-[72px] h-[72px] rounded-full bg-[#E8E4DA] items-center justify-center overflow-hidden">
-              {logo ? (
-                <Image source={{ uri: logo }} alt={boutique.nom} style={{ width: 72, height: 72 }} contentFit="cover" />
-              ) : avatar ? (
-                <Image source={{ uri: avatar }} alt={boutique.nom} style={{ width: 72, height: 72 }} contentFit="cover" />
-              ) : (
-                <Ionicons name="storefront" size={28} color="rgba(0,0,0,0.3)" />
-              )}
-            </View>
-
-            <View className="flex-1 min-w-0">
-              <View className="flex-row items-center gap-1.5">
-                <Ionicons name="storefront" size={15} color="#B45309" />
-                <Text className="text-[16px] font-black text-[#1A1A1A] flex-1" numberOfLines={1}>
-                  {boutique.nom}
-                </Text>
-              </View>
-              <Text className="text-[12px] text-black/50 mt-1" numberOfLines={2}>
+        {/* En-tête à photo de couverture : retour en haut à gauche, identité sur le voile, « Contacter » au-dessus de la photo ronde. */}
+        <EnteteCouverture
+          couvertureUri={boutique.cover_photo ? urlPhoto(boutique.cover_photo) : null}
+          degradeParDefaut={['#F4C9A8', '#E8E4DA', '#BFE3D3']}
+          retour={
+            <Pressable onPress={retour} accessibilityLabel="Retour" className="items-center justify-center" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(17,17,17,0.75)' }}>
+              <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+            </Pressable>
+          }>
+          <View className="flex-row items-end gap-3 px-4 pt-2.5 pb-3" style={{ pointerEvents: 'box-none' }}>
+            <View className="flex-1 min-w-0" style={{ paddingTop: DEGAGEMENT_RETOUR - 10, pointerEvents: 'box-none' }}>
+              <Text className="text-[19px] font-black text-white" numberOfLines={4}>
+                {boutique.nom}
+              </Text>
+              <Text className="text-[12px] mt-0.5" style={{ color: 'rgba(255,255,255,0.88)' }} numberOfLines={2}>
                 {lieuVirgule}
               </Text>
+              <View className="flex-row flex-wrap items-center gap-2 mt-1">
+                {articles ? (
+                  <Text className="text-[12.5px]" style={{ color: 'rgba(255,255,255,0.88)' }}>
+                    <Text className="text-[15px] font-black text-white">{articles.length}</Text> {articles.length > 1 ? 'articles' : 'article'}
+                  </Text>
+                ) : null}
+                <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: VIOLET }}>
+                  <Text className="text-[9.5px] font-black text-white tracking-wider">BOUTIQUE</Text>
+                </View>
+              </View>
             </View>
 
-            {numero ? (
-              <Pressable
-                onPress={contacter}
-                className="flex-row items-center gap-1.5 bg-white rounded-xl px-3 py-2.5"
-                style={{ borderWidth: 1, borderColor: BORDURE }}>
-                <Ionicons name="logo-whatsapp" size={14} color="#16A34A" />
-                <Text className="text-[12px] font-bold text-[#1A1A1A]">Contacter</Text>
-              </Pressable>
-            ) : null}
+            <View className="items-center gap-2" style={{ pointerEvents: 'box-none' }}>
+              {numero ? (
+                <Pressable
+                  onPress={contacter}
+                  hitSlop={{ top: 8, bottom: 4, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Contacter sur WhatsApp"
+                  className="items-center justify-center rounded-full"
+                  style={{ width: 34, height: 34, backgroundColor: '#16A34A' }}>
+                  <Ionicons name="logo-whatsapp" size={19} color="#fff" />
+                </Pressable>
+              ) : null}
+              <View className="items-center justify-center overflow-hidden" style={{ width: rond, height: rond, borderRadius: rond / 2, backgroundColor: '#E8E4DA', borderWidth: 2.5, borderColor: VERT }}>
+                {logo || avatar ? (
+                  <Image source={{ uri: logo ?? avatar ?? undefined }} alt={boutique.nom} style={{ width: rond - 10, height: rond - 10, borderRadius: rond / 2 }} contentFit="cover" />
+                ) : (
+                  <Ionicons name="storefront" size={26} color="rgba(0,0,0,0.3)" />
+                )}
+              </View>
+            </View>
           </View>
-        </View>
+        </EnteteCouverture>
 
         {/* Onglets Article / Service / Établissement — même style que Documents / Fonctionnalités */}
-        <View className="flex-row gap-2.5 px-4 mt-4">
+        <View className="flex-row gap-2 px-4 mt-3">
           {(
             [
               { id: 'article' as const, label: 'Article', icone: 'pricetag-outline' as const },
@@ -214,9 +220,9 @@ export default function BoutiquePubliqueScreen() {
                 onPress={() => setOnglet(o.id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: actif }}
-                className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-3"
-                style={{ backgroundColor: CARTE, borderWidth: actif ? 1.5 : 1, borderColor: actif ? '#1A1A1A' : BORDURE }}>
-                <Ionicons name={o.icone} size={14} color="#1A1A1A" />
+                className="flex-auto flex-row items-center justify-center gap-1.5 rounded-xl px-2"
+                style={{ height: 44, backgroundColor: CARTE, borderWidth: actif ? 1.5 : 1, borderColor: actif ? '#1A1A1A' : BORDURE }}>
+                {etroit ? null : <Ionicons name={o.icone} size={14} color="#1A1A1A" />}
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className={`text-[13px] ${actif ? 'font-black' : 'font-semibold'} text-[#1A1A1A] shrink`}>
                   {o.label}
                 </Text>
