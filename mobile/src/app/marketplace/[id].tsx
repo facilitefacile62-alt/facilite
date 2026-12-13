@@ -58,6 +58,8 @@ type Onglet = 'article' | 'commentaires' | 'recommander';
 export default function ArticleScreen() {
   const commandesOuvertes = useFonctionnalite('feat_marketplace_commandes');
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Écran de 320 points : boutons du bas et onglets resserrés.
+  const etroit = useWindowDimensions().width < 340;
   const router = useRouter();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
@@ -285,7 +287,7 @@ export default function ArticleScreen() {
               accessibilityState={{ selected: actif }}
               className="flex-1 flex-row items-center justify-center gap-1.5 py-3"
               style={{ borderBottomWidth: 2, borderBottomColor: actif ? '#1A1A1A' : 'transparent' }}>
-              <Text className="text-[13.5px] font-extrabold" style={{ color: actif ? '#1A1A1A' : 'rgba(0,0,0,0.5)' }}>
+              <Text className={`${etroit ? 'text-[12px]' : 'text-[13.5px]'} font-extrabold`} style={{ color: actif ? '#1A1A1A' : 'rgba(0,0,0,0.5)' }}>
                 {o.libelle}
               </Text>
               {typeof o.compteur === 'number' ? (
@@ -484,7 +486,7 @@ export default function ArticleScreen() {
             accessibilityRole="button"
             className="flex-1 flex-row items-center gap-2 rounded-[14px] px-2"
             style={{ height: 52, backgroundColor: '#F3FBF7', borderWidth: 1.5, borderColor: '#34D399', opacity: !discussionPossible ? 0.5 : 1 }}>
-            <View className="items-center justify-center rounded-[10px]" style={{ width: 34, height: 34, backgroundColor: '#D7F2EA' }}>
+            <View className="items-center justify-center rounded-[10px]" style={etroit ? { width: 18, height: 34 } : { width: 34, height: 34, backgroundColor: '#D7F2EA' }}>
               {ouverture ? <ActivityIndicator size="small" color="#047857" /> : <Ionicons name="chatbubble-outline" size={16} color="#047857" />}
             </View>
             <Text className="text-[14px] font-black text-[#1A1A1A]">Discuter</Text>
@@ -496,7 +498,7 @@ export default function ArticleScreen() {
             accessibilityRole="button"
             className="flex-1 flex-row items-center gap-2 rounded-[14px] px-2"
             style={{ height: 52, backgroundColor: '#F3FBF7', borderWidth: 1.5, borderColor: '#34D399', opacity: estMonArticle || !whatsapp ? 0.5 : 1 }}>
-            <View className="items-center justify-center rounded-[10px]" style={{ width: 34, height: 34, backgroundColor: '#D7F2EA' }}>
+            <View className="items-center justify-center rounded-[10px]" style={etroit ? { width: 18, height: 34 } : { width: 34, height: 34, backgroundColor: '#D7F2EA' }}>
               <Ionicons name="logo-whatsapp" size={17} color="#047857" />
             </View>
             <Text className="text-[14px] font-black text-[#1A1A1A]">WhatsApp</Text>
