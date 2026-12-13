@@ -2,7 +2,7 @@ import BoutonAudioOffre from '@/components/BoutonAudioOffre';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, Share, Text, View } from 'react-native';
+import { Linking, Pressable, Share, Text, View, useWindowDimensions } from 'react-native';
 
 import BadgeMatchingOffre from '@/components/BadgeMatchingOffre';
 import CandidatureRapide from '@/components/CandidatureRapide';
@@ -31,6 +31,8 @@ export default function CarteOffre({
   /** Offre dont la date limite est passée : on ne peut plus postuler. */
   expiree?: boolean;
 }) {
+  // Écran de 320 points : ni avion ni « via Facilité », le bouton est trop étroit (« Postuler » seul).
+  const etroit = useWindowDimensions().width < 340;
   const router = useRouter();
   const [descriptionEtendue, setDescriptionEtendue] = useState(false);
   const [logoErreur, setLogoErreur] = useState(false);
@@ -234,13 +236,15 @@ export default function CarteOffre({
             gap: 6,
             paddingHorizontal: 8,
           }}>
-          <Ionicons
-            name={expiree ? 'lock-closed' : postulee ? 'checkmark-circle' : action.type === 'whatsapp' ? 'logo-whatsapp' : action.type === 'externe' ? 'open-outline' : 'paper-plane'}
-            size={16}
-            color={expiree ? 'rgba(0,0,0,0.45)' : postulee ? '#047857' : '#FFFFFF'}
-          />
-          <Text style={{ color: expiree ? 'rgba(0,0,0,0.5)' : postulee ? '#047857' : '#FFFFFF', fontSize: 13, fontWeight: '800', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-            {expiree ? 'Offre expirée' : postulee ? 'Candidature envoyée' : action.libelle}
+          {etroit ? null : (
+            <Ionicons
+              name={expiree ? 'lock-closed' : postulee ? 'checkmark-circle' : action.type === 'whatsapp' ? 'logo-whatsapp' : action.type === 'externe' ? 'open-outline' : 'paper-plane'}
+              size={16}
+              color={expiree ? 'rgba(0,0,0,0.45)' : postulee ? '#047857' : '#FFFFFF'}
+            />
+          )}
+          <Text style={{ color: expiree ? 'rgba(0,0,0,0.5)' : postulee ? '#047857' : '#FFFFFF', fontSize: 13, lineHeight: 15, fontWeight: '800', textAlign: 'center', flexShrink: 1 }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {expiree ? 'Offre expirée' : postulee ? 'Candidature envoyée' : etroit ? 'Postuler' : action.libelle}
           </Text>
         </Pressable>
       </View>

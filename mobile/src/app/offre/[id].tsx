@@ -235,8 +235,8 @@ export default function FicheOffreScreen() {
             />
             <Text
               className="text-[13.5px] font-black"
-              style={{ color: postulee ? '#047857' : '#FFFFFF', flexShrink: 1 }}
-              numberOfLines={1}
+              style={{ color: postulee ? '#047857' : '#FFFFFF', flexShrink: 1, textAlign: 'center', lineHeight: 16 }}
+              numberOfLines={2}
               adjustsFontSizeToFit
               minimumFontScale={0.8}>
               {postulee ? 'Candidature envoyée' : action && action.type !== 'facilite' ? action.libelle : 'Postuler via Facilité'}
