@@ -11,7 +11,7 @@
       "icon": "./assets/images/icon-ios.png",
       "version": "1.0",
       "bundleIdentifier": "com.ffacilite.mobile",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Facilité utilise l'appareil photo pour prendre une photo de votre document ou de votre article.",
@@ -59,13 +59,18 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Facilité utilise votre position pour afficher les articles du Marketplace près de vous."
+          "locationWhenInUsePermission": "Facilité utilise votre position pour afficher les offres d'emploi et les boutiques près de vous, calculer votre itinéraire et placer votre boutique sur la carte.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "Facilité utilise le micro pour enregistrer vos messages vocaux."
+          "microphonePermission": "Facilité utilise le micro pour enregistrer vos messages vocaux.",
+          "enableBackgroundPlayback": false
         }
       ],
       [
