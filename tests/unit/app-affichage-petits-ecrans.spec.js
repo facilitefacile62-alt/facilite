@@ -225,6 +225,10 @@ test("point 10 — carte « Autour de moi » (Facilité) : le bloc du bas est r�
   for (const lu of ["BLOC_CARTE.margeBas", "BLOC_CARTE.bascule.hauteur", "BLOC_CARTE.panneau.hauteurMin", "BLOC_CARTE.pastille.diametreActif", "BLOC_CARTE.offre.largeur", "BLOC_CARTE.fleche.taille"]) expect(s).toContain(lu);
   // la colonne de boutons lit la hauteur mesurée du bloc : elle profite seule de la place libérée
   expect(s).toContain("onLayout={(e) => setHauteurBloc(e.nativeEvent.layout.height)}");
+  // la carte de Locaux a le même bloc réduit (demande du 13/12/2026 : « la taille ici est énorme »)
+  const l = lire("mobile/src/app/marketplace/autour.tsx");
+  for (const brut of ["minHeight: 100", "height: 38, paddingHorizontal: 22", "width: 66", "width: actif ? 52 : 46", "paddingBottom: 12, gap: 10"]) expect(l).not.toContain(brut);
+  for (const lu of ["BLOC_CARTE.margeBas", "BLOC_CARTE.bascule.hauteur", "BLOC_CARTE.panneau.hauteurMin", "BLOC_CARTE.pastille.diametreActif", "BLOC_CARTE.offre.largeur", "BLOC_CARTE.fleche.taille"]) expect(l).toContain(lu);
 });
 
 test("point 11 — Menu (Facilité et Locaux) : « Réglages » et « Mise à jour » côte à côte à toutes les largeurs (avant : à 320 px la 2e tuile passait à la ligne, 48 % + 48 % + 12 px > 288 px)", () => {

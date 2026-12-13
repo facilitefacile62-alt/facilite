@@ -7,6 +7,7 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, Vi
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BLOC_CARTE } from '@/lib/dimensionsBlocCarte';
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
 import { useSansBalayageRetour } from '@/lib/sansBalayageRetour';
 
@@ -604,7 +605,7 @@ export default function AutourDeMoiScreen() {
         satellite={satellite}
         regions
         margeHaut={insets.top + 125}
-        margeBas={265}
+        margeBas={200}
         ajuster={!guidage && !selection && !routeActive && cleListe !== cleAjustee}
         focus={selection ?? (routeActive ? boutiqueParam ?? null : null)}
         popup={carrousel ? null : popup}
@@ -782,7 +783,7 @@ export default function AutourDeMoiScreen() {
         pointerEvents={epure ? 'none' : 'auto'}
         accessibilityElementsHidden={epure}
         importantForAccessibility={epure ? 'no-hide-descendants' : 'auto'}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 12, gap: 10, display: guidage ? 'none' : 'flex', opacity: epure ? 0 : 1 }}>
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: BLOC_CARTE.margeBas, gap: BLOC_CARTE.ecartEntreBlocs, display: guidage ? 'none' : 'flex', opacity: epure ? 0 : 1 }}>
         {/* Trajet « M'y rendre » : distance et durée réelles (ligne droite signalée comme approximative) */}
         {trajet ? (
           <View className="self-center flex-row items-center gap-2 rounded-full bg-white" style={{ paddingLeft: 14, paddingRight: 6, paddingVertical: 6 }}>
@@ -798,16 +799,16 @@ export default function AutourDeMoiScreen() {
         ) : null}
         {/* Pastille d'information (texte du site) : masquée quand une boutique est sélectionnée, son nom est déjà dans la bulle */}
         {boutiqueSel ? null : (
-        <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: 'rgba(24,119,242,0.96)', paddingHorizontal: 16, paddingVertical: 9, maxWidth: '100%' }}>
-          <Ionicons name="storefront" size={13} color="#fff" />
-          <Text className="text-[12px] font-extrabold text-white" numberOfLines={1}>
+        <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: 'rgba(24,119,242,0.96)', paddingHorizontal: BLOC_CARTE.bandeau.paddingHorizontal, paddingVertical: BLOC_CARTE.bandeau.paddingVertical, maxWidth: '100%' }}>
+          <Ionicons name="storefront" size={BLOC_CARTE.bandeau.icone} color="#fff" />
+          <Text className="font-extrabold text-white" style={{ fontSize: BLOC_CARTE.bandeau.texte }} numberOfLines={1}>
             {recherche.trim()
                 ? `${visibles.length} boutique${visibles.length > 1 ? 's' : ''} ${visibles.length > 1 ? 'proposent' : 'propose'} « ${recherche.trim()} »`
                 : `${visibles.length} boutique${visibles.length > 1 ? 's' : ''} vérifiée${visibles.length > 1 ? 's' : ''} prête${visibles.length > 1 ? 's' : ''} à vous servir au Sénégal`}
           </Text>
         </View>
         )}
-        <View className="flex-row self-center rounded-full p-1" style={{ backgroundColor: 'rgba(20,24,33,0.9)' }}>
+        <View className="flex-row self-center rounded-full" style={{ backgroundColor: 'rgba(20,24,33,0.9)', padding: BLOC_CARTE.bascule.cadre }}>
           {(['boutiques', 'articles'] as const).map((o) => {
             const actif = onglet === o;
             return (
@@ -816,9 +817,10 @@ export default function AutourDeMoiScreen() {
                 onPress={() => setOnglet(o)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: actif }}
+                hitSlop={{ top: BLOC_CARTE.bascule.zoneTactile, bottom: BLOC_CARTE.bascule.zoneTactile }}
                 className="rounded-full items-center justify-center"
-                style={{ height: 38, paddingHorizontal: 22, backgroundColor: actif ? '#fff' : 'transparent' }}>
-                <Text className="text-[13.5px] font-black" style={{ color: actif ? '#1A1A1A' : 'rgba(255,255,255,0.75)' }}>
+                style={{ height: BLOC_CARTE.bascule.hauteur, paddingHorizontal: BLOC_CARTE.bascule.paddingHorizontal, backgroundColor: actif ? '#fff' : 'transparent' }}>
+                <Text className="font-black" style={{ fontSize: BLOC_CARTE.bascule.texte, color: actif ? '#1A1A1A' : 'rgba(255,255,255,0.75)' }}>
                   {o === 'boutiques' ? 'Boutiques' : 'Articles'}
                 </Text>
               </Pressable>
@@ -826,7 +828,7 @@ export default function AutourDeMoiScreen() {
           })}
         </View>
 
-        <View className="rounded-[20px] py-2" style={{ backgroundColor: 'rgba(20,24,33,0.92)', minHeight: 100 }}>
+        <View style={{ backgroundColor: 'rgba(20,24,33,0.92)', borderRadius: BLOC_CARTE.panneau.rayon, paddingVertical: BLOC_CARTE.panneau.paddingVertical, minHeight: BLOC_CARTE.panneau.hauteurMin }}>
           {/* Flèches FIXES (elles ne défilent pas), à la couleur de la barre de navigation du bas. */}
           {([
             { sens: -1, cote: 'left', icone: 'chevron-back', nom: 'Précédent' },
@@ -841,17 +843,17 @@ export default function AutourDeMoiScreen() {
                 (boutiquesActif ? listeBoutiques : listeArticles).current?.scrollToOffset({ offset: cible, animated: true });
               }}
               accessibilityLabel={f.nom}
-              hitSlop={6}
+              hitSlop={BLOC_CARTE.fleche.zoneTactile}
               className="absolute items-center justify-center rounded-full"
-              style={{ [f.cote]: 6, top: 34, width: 32, height: 32, backgroundColor: '#e3dbcc', zIndex: 5, boxShadow: '0 2px 6px rgba(0,0,0,0.35)' }}>
-              <Ionicons name={f.icone} size={18} color="#1A1A1A" />
+              style={{ [f.cote]: 6, top: BLOC_CARTE.fleche.haut, width: BLOC_CARTE.fleche.taille, height: BLOC_CARTE.fleche.taille, backgroundColor: '#e3dbcc', zIndex: 5, boxShadow: '0 2px 6px rgba(0,0,0,0.35)' }}>
+              <Ionicons name={f.icone} size={BLOC_CARTE.fleche.icone} color="#1A1A1A" />
             </Pressable>
           ))}
           {onglet === 'boutiques' ? (
             boutiques === null ? (
-              <View className="py-8"><ActivityIndicator color={VERT} /></View>
+              <View className="py-6"><ActivityIndicator color={VERT} /></View>
             ) : visibles.length === 0 ? (
-              <Text className="text-center text-[12.5px] py-9" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucune boutique ne correspond.</Text>
+              <Text className="text-center text-[12.5px] py-6" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucune boutique ne correspond.</Text>
             ) : (
               <FlatList
                 ref={listeBoutiques}
@@ -861,26 +863,26 @@ export default function AutourDeMoiScreen() {
                 data={visibles}
                 keyExtractor={(b) => b.id}
                 showsHorizontalScrollIndicator={false}
-                style={{ marginHorizontal: 42 }}
+                style={{ marginHorizontal: BLOC_CARTE.fleche.taille + 10 }}
                 contentContainerStyle={{ paddingHorizontal: 4, gap: 12 }}
                 renderItem={({ item }) => {
                   const actif = selection === item.id;
                   const distance = distanceLisible(item.distanceKm);
                   return (
-                    <Pressable onPress={() => toucherBoutique(item.id)} className="items-center" style={{ width: 66 }}>
+                    <Pressable onPress={() => toucherBoutique(item.id)} className="items-center" style={{ width: BLOC_CARTE.pastille.largeur }}>
                       <View
                         className="items-center justify-center rounded-full overflow-hidden"
-                        style={{ width: actif ? 52 : 46, height: actif ? 52 : 46, backgroundColor: '#111827', borderWidth: actif ? 3 : 2, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
+                        style={{ width: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, height: actif ? BLOC_CARTE.pastille.diametreActif : BLOC_CARTE.pastille.diametre, backgroundColor: '#111827', borderWidth: actif ? BLOC_CARTE.pastille.bordureActive : BLOC_CARTE.pastille.bordure, borderColor: actif ? '#fff' : 'rgba(255,255,255,0.55)' }}>
                         {photosRecherche.get(item.id) ? (
                           <Image source={{ uri: photosRecherche.get(item.id) }} alt={item.nom} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                         ) : avatars.get(item.id)?.xml ? (
                           <SvgXml xml={avatars.get(item.id)!.xml!} width="100%" height="100%" />
                         ) : (
-                          <Text className="text-[24px]">{avatars.get(item.id)?.emoji ?? '🏪'}</Text>
+                          <Text style={{ fontSize: BLOC_CARTE.pastille.nombre }}>{avatars.get(item.id)?.emoji ?? '🏪'}</Text>
                         )}
                       </View>
-                      <Text className="text-[11.5px] font-bold text-white mt-1.5 text-center" numberOfLines={1}>{item.nom}</Text>
-                      <Text className="text-[10.5px]" style={{ color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>
+                      <Text className="font-bold text-white text-center" style={{ fontSize: BLOC_CARTE.pastille.ville, marginTop: BLOC_CARTE.pastille.ecartTexte }} numberOfLines={1}>{item.nom}</Text>
+                      <Text style={{ fontSize: BLOC_CARTE.pastille.texte, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>
                         {distance ?? item.quartier ?? item.ville ?? ''}
                       </Text>
                     </Pressable>
@@ -889,9 +891,9 @@ export default function AutourDeMoiScreen() {
               />
             )
           ) : articles === null ? (
-            <View className="py-8"><ActivityIndicator color={VERT} /></View>
+            <View className="py-6"><ActivityIndicator color={VERT} /></View>
           ) : articles.length === 0 ? (
-            <Text className="text-center text-[12.5px] py-9" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucun article à proximité.</Text>
+            <Text className="text-center text-[12.5px] py-6" style={{ color: 'rgba(255,255,255,0.6)' }}>Aucun article à proximité.</Text>
           ) : (
             <FlatList
               ref={listeArticles}
@@ -901,19 +903,19 @@ export default function AutourDeMoiScreen() {
               data={articles.slice(0, 20)}
               keyExtractor={(a) => a.id}
               showsHorizontalScrollIndicator={false}
-              style={{ marginHorizontal: 42 }}
+              style={{ marginHorizontal: BLOC_CARTE.fleche.taille + 10 }}
                 contentContainerStyle={{ paddingHorizontal: 4, gap: 12 }}
               renderItem={({ item }: { item: ArticleMarketplace }) => (
-                <Pressable onPress={() => router.push(`/marketplace/${item.id}` as Href)} style={{ width: 104 }}>
-                  <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: 104, height: 70, backgroundColor: '#E4DED2' }}>
+                <Pressable onPress={() => router.push(`/marketplace/${item.id}` as Href)} style={{ width: BLOC_CARTE.offre.largeur }}>
+                  <View className="rounded-[14px] overflow-hidden items-center justify-center" style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage, backgroundColor: '#E4DED2' }}>
                     {item.photos[0] ? (
-                      <Image source={{ uri: item.photos[0] }} alt={item.titre} style={{ width: 104, height: 70 }} contentFit="cover" />
+                      <Image source={{ uri: item.photos[0] }} alt={item.titre} style={{ width: BLOC_CARTE.offre.largeur, height: BLOC_CARTE.offre.hauteurImage }} contentFit="cover" />
                     ) : (
                       <Ionicons name="image-outline" size={20} color="rgba(0,0,0,0.3)" />
                     )}
                   </View>
-                  <Text className="text-[11.5px] font-bold text-white mt-1.5" numberOfLines={1}>{item.titre}</Text>
-                  <Text className="text-[11px] font-black" style={{ color: '#FBBF24' }}>{prixLisible(item.prixXof)} FCFA</Text>
+                  <Text className="font-bold text-white" style={{ fontSize: BLOC_CARTE.offre.titre, marginTop: BLOC_CARTE.offre.ecartTexte }} numberOfLines={1}>{item.titre}</Text>
+                  <Text className="font-black" style={{ fontSize: BLOC_CARTE.offre.entreprise, color: '#FBBF24' }}>{prixLisible(item.prixXof)} FCFA</Text>
                 </Pressable>
               )}
             />
