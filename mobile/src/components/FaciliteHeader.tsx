@@ -39,7 +39,9 @@ export default function FaciliteHeader({ petitesStories = [], onStory, accueil =
   // Téléphone étroit : les ronds de stories ne doivent jamais être cachés par la bascule. On garde ce qui tient (jusqu'à 3) et, au besoin, on retire le
   // mot « ffacilite » (le logo reste) pour leur laisser la place.
   const { width: largeurEcran } = useWindowDimensions();
-  const serre = accueil && petitesStories.length > 0;
+  // « etroit » : écran de 320 points (petit iPhone avec affichage agrandi) : tout se resserre pour que l'icône menu reste entière.
+  const etroit = largeurEcran < 340;
+  const serre = etroit || (accueil && petitesStories.length > 0);
   const place = placeStories(largeurEcran, petitesStories.length);
   // Largeur RÉELLEMENT libre pour les ronds, mesurée après la mise en page : corrige l'estimation quand le téléphone a une police ou un affichage agrandis
   // (Huawei Y9s : un bout de rond restait coincé contre la bascule). Un conteneur trop étroit retire le mot « ffacilite » puis se remesure.
@@ -54,7 +56,7 @@ export default function FaciliteHeader({ petitesStories = [], onStory, accueil =
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: serre ? 12 : 16,
+          paddingHorizontal: etroit ? 10 : serre ? 12 : 16,
           paddingVertical: 13,
           gap: 8,
         }}>
@@ -91,7 +93,7 @@ export default function FaciliteHeader({ petitesStories = [], onStory, accueil =
           </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: serre ? 8 : 12, flexShrink: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: etroit ? 6 : serre ? 8 : 12, flexShrink: 0 }}>
           <BasculePlateforme plateforme="facilite" />
           <Pressable
             onPress={() => router.push('/recherche')}

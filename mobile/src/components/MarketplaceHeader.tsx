@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import BasculePlateforme from '@/components/BasculePlateforme';
 import PanneauNotifications from '@/components/PanneauNotifications';
@@ -21,12 +21,14 @@ const BLEU = '#2563EB';
 
 export default function MarketplaceHeader() {
   const router = useRouter();
+  // Écran de 320 points : tout se resserre pour que l'icône menu reste entière.
+  const etroit = useWindowDimensions().width < 340;
   const maj = useMiseAJour();
   const [notifsOuvertes, setNotifsOuvertes] = useState(false);
   const compteurs = useCompteursNonLus();
 
   return (
-    <View className="flex-row items-center gap-3 px-4 py-3" style={{ backgroundColor: FOND }}>
+    <View className="flex-row items-center py-3" style={{ backgroundColor: FOND, gap: etroit ? 6 : 12, paddingHorizontal: etroit ? 10 : 16 }}>
       {/* Logo boutique dans son disque bleu pâle + « Locaux » en bleu. */}
       <Pressable onPress={() => router.navigate('/marketplace')} accessibilityLabel="Accueil Locaux" className="flex-row items-center gap-2">
         <View className="items-center justify-center" style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#DCE8FD' }}>
