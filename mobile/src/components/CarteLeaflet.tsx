@@ -1,4 +1,4 @@
-import { createElement, useCallback, useEffect, useId, useMemo, useRef } from 'react';
+import { createElement, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
@@ -100,7 +100,9 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   /* Brume d'horizon (guidage en vue 3D) : le haut de l'écran se fond dans la couleur du fond, là où le cadre incliné de la carte se termine. Hauteur réglée par le script (majBrume). */
   #brume { position: fixed; left: 0; right: 0; top: 0; height: 0; pointer-events: none; z-index: 1000; opacity: 0; transition: opacity .6s ease; background: linear-gradient(to bottom, var(--fond, ${sombre ? '#1b2330' : '#e8e4da'}) 0, var(--fond, ${sombre ? '#1b2330' : '#e8e4da'}) var(--brume-plein, 90px), transparent 100%); }
   .leaflet-control-attribution { font-size: 9px; opacity: .7; }
-  body.sombre .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
+  /* Le filtre « nuit » se pose IMAGE PAR IMAGE, jamais sur toute la couche : pendant le guidage la carte est un carré de près de 3 000 points de côté, et un filtre posé dessus d'un coup
+     demandait à l'iPhone une surface trop grande — l'écran devenait noir au premier geste (signalé le 13/12/2026). Même rendu à l'écran. */
+  body.sombre .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); }
   .etiquette { background: rgba(0,0,0,.72); color: #fff; border: 0; border-radius: 10px; padding: 2px 7px; font: 700 11px system-ui, sans-serif; box-shadow: none; }
   .etiquette:before { display: none; }
   .bulle-regroupement { background: none; border: 0; }
@@ -1096,6 +1098,12 @@ export default function CarteLeaflet({
   style?: StyleProp<ViewStyle>;
 }) {
   const refWebView = useRef<WebView>(null);
+  // Si le téléphone coupe la page de la carte (mémoire), elle resterait noire : on la recrée. onLoadEnd lui redonne les repères, le trajet et les réglages.
+  const [vie, setVie] = useState(0);
+  const relancer = () => {
+    console.warn('Carte coupée par le téléphone : rechargée.');
+    setVie((n) => n + 1);
+  };
   // Aperçu web : l'iframe est retrouvée par son id (unique par instance) au
   // moment d'agir, plutôt que par une ref posée pendant le rendu.
   const idIframe = `carte-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -1202,7 +1210,10 @@ export default function CarteLeaflet({
         })
       ) : (
         <WebView
+          key={vie}
           ref={refWebView}
+          onContentProcessDidTerminate={relancer}
+          onRenderProcessGone={relancer}
           originWhitelist={['*']}
           source={{ html }}
           javaScriptEnabled

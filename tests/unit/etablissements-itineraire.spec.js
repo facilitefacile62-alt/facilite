@@ -388,7 +388,7 @@ test("carte : la page n'est plus rechargée quand le mode sombre ou les marges c
   expect(c).toContain("[interactive, regrouper, regions, satellite]"); // plus de sombre / marges dans les dépendances du document
   expect(c).toContain("window.reglerSombre = function");
   expect(c).toContain("window.reglerMarges = function");
-  expect(c).toContain("body.sombre .leaflet-tile-pane");
+  expect(c).toContain("body.sombre .leaflet-tile {");
   expect(c).toContain("carte.options.touchZoom = 'center'"); // pas de dérive du pincement en 3D
   expect(c).toContain("carte.options.touchZoom = true;");
   const a = lire("mobile/src/app/marketplace/autour.tsx");
