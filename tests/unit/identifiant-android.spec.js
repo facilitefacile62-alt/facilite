@@ -26,11 +26,11 @@ test("le schéma de redirection de connexion ne dépend pas de l'identifiant And
   expect(JSON.stringify(expo.android)).not.toContain("com.ffacilite.mobile");
 });
 
-test("versions : nom 2.0.3, code 13 (le 11 est publié sur Google Play), écrits dans app.json ; EAS lit la version en local, sans incrément automatique en production", () => {
+test("versions : Android 2.0.5, code 15 (la 2.0.3, code 13, est publiée ; le 14 a servi à la 2.0.4) ; iPhone 1.0 ; EAS lit la version en local", () => {
   const { expo } = json("mobile/app.json");
-  expect(expo.version).toBe("2.0.3");
-  expect(expo.android.versionCode).toBe(13);
-  expect(expo.android.versionCode).toBeGreaterThan(11);
+  expect(expo.version).toBe("2.0.5");
+  expect(expo.android.versionCode).toBe(15);
+  expect(expo.ios.version).toBe("1.0");
   const eas = json("mobile/eas.json");
   expect(eas.cli.appVersionSource).toBe("local");
   expect(eas.build.production.autoIncrement).toBeUndefined();

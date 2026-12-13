@@ -13,7 +13,9 @@ const VALIDITE_MS = 30 * 60_000;
 let memoire: { le: number; config: ConfigMaj | null } | null = null;
 
 const plateforme = (): Plateforme => (Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web');
-export const versionInstallee = (): string => String(Constants.expoConfig?.version ?? '0.0.0');
+// L'iPhone a sa propre numérotation (app.json, ios.version).
+export const versionInstallee = (): string =>
+  String((Platform.OS === 'ios' ? Constants.expoConfig?.ios?.version : undefined) ?? Constants.expoConfig?.version ?? '0.0.0');
 
 async function lireConfig(): Promise<ConfigMaj | null> {
   if (memoire && Date.now() - memoire.le < VALIDITE_MS) return memoire.config;

@@ -54,13 +54,15 @@ test.describe("mise à jour disponible", () => {
 });
 
 test.describe("le code", () => {
-  test("le fichier du site existe, avec les trois canaux, à la version actuelle (aucune mise à jour annoncée)", () => {
+  test("le fichier du site existe, avec les trois canaux, et n'annonce jamais une version plus récente que celle du code", () => {
     const j = JSON.parse(lire("public/app-version.json"));
     expect(j.android.url).toBe(PLAY);
     expect(j.apk.url).toBe(APK);
     expect(j.ios.url).toBe("");
+    // Le site n'annonce une version qu'APRÈS sa publication : elle peut donc être en retard sur le code, jamais en avance.
+    const rang = (v) => v.split(".").reduce((n, x) => n * 1000 + Number(x), 0);
     const app = JSON.parse(lire("mobile/app.json")).expo.version;
-    for (const k of ["android", "ios", "apk"]) expect(j[k].version).toBe(app);
+    for (const k of ["android", "ios", "apk"]) expect(rang(j[k].version), k).toBeLessThanOrEqual(rang(app));
   });
   test("menu ☰ : tuile « Mise à jour » dans les deux espaces, grisée et sans action quand rien n'est disponible", () => {
     const m = lire("mobile/src/app/menu.tsx");
