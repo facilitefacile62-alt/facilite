@@ -146,7 +146,7 @@ test("application : « Démarrer » dans la bulle d'une boutique lance le guidag
   expect(c).toContain("pb-action2");
   expect(c).toContain("action2?:");
   const a = lire("mobile/src/app/marketplace/autour.tsx");
-  expect(a).toContain("action2: { id: 'demarrer', libelle: 'Démarrer'");
+  expect(a).toContain("action2: versionBoutique() ? undefined : { id: 'demarrer', libelle: 'Démarrer'");
   expect(a).toContain("if (id === 'demarrer') {");
   expect(a).toContain("Location.watchPositionAsync(");
   expect(a).toContain("etatGuidage(trajet.points as PointTrace[]");
@@ -257,7 +257,7 @@ test("guidage : la carte se déplace au doigt (corrigé de la rotation), arrête
 test("guidage : plus de ronds de boutiques ni de recadrage sur les boutiques — la carte reste au niveau de la rue", () => {
   const a = lire("mobile/src/app/marketplace/autour.tsx");
   expect(a).toContain("marqueurs={guidage ? [] : marqueurs}");
-  expect(a).toContain("ajuster={!guidage && !selection");
+  expect(a).toContain("ajuster={!guidage && !destination && !selection");
 });
 
 test("guidage : traits et flèche compensent l'agrandissement x2 de la carte (rendu 8/13 px, flèche 52 px au lieu de 16/26 et 88 px)", () => {
@@ -377,7 +377,7 @@ test("carrousel d'« Autour de moi » : articles de toutes les boutiques chargé
   expect(a).toContain("const articlesChargees = useRef<Set<string>>(new Set());");
   expect(a).toContain("Promise.all(");
   expect(a).toContain("setArticlesToutes((prev) => ({ ...prev, ...Object.fromEntries(entrees) }));");
-  expect(a).toContain("if (!visibles.every((b) => b.id in articlesToutes)) return null;");
+  expect(a).toContain("if (!surCarte.every((b) => b.id in articlesToutes)) return null;");
   expect(a).toContain("setTimeout(() => resoudre([]), 6000)"); // une boutique lente ne bloque rien
   // plus de mise à jour boutique par boutique
   expect(a).not.toContain("setArticlesToutes((prev) => ({ ...prev, [b.id]: liste }))");

@@ -7,7 +7,9 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, TextInput, Vi
 import * as Location from 'expo-location';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { cadreItineraire } from '@/lib/cadreItineraire';
 import { BLOC_CARTE, largeurElementCarte } from '@/lib/dimensionsBlocCarte';
+import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { miseEnPageCommandesCarte } from '@/lib/miseEnPageCommandesCarte';
 import { useSansBalayageRetour } from '@/lib/sansBalayageRetour';
 
@@ -53,7 +55,8 @@ export default function AutourDeMoiScreen() {
   // Hauteurs mesurées : la colonne de boutons ne doit jamais passer sur le bloc du bas (voir miseEnPageCommandesCarte).
   const [hauteurEcran, setHauteurEcran] = useState(0);
   const [hauteurBloc, setHauteurBloc] = useState(0);
-  const element = largeurElementCarte(useWindowDimensions().width);
+  const { width: largeurEcran } = useWindowDimensions();
+  const element = largeurElementCarte(largeurEcran);
   const pasElement = element.largeur + BLOC_CARTE.element.ecart; // les flèches avancent d'une page entière : aucun élément coupé
   const mise = miseEnPageCommandesCarte({ hauteurEcran, hauteurBloc, margeHautNormale: insets.top + 140, margeHautCompacte: insets.top + 112 });
   // Un balayage de gauche à droite fait glisser la carte : il ne doit jamais faire revenir en arrière.
@@ -84,6 +87,8 @@ export default function AutourDeMoiScreen() {
   const [saisie, setSaisie] = useState('');
   const [recherche, setRecherche] = useState('');
   const [selection, setSelection] = useState<string | null>(null);
+  // « Itinéraire » (14/12/2026) : tant que la boutique visée est connue, la carte ne montre que ma position, elle, son carrousel et le trajet.
+  const [destination, setDestination] = useState<string | null>(null);
   // Nombre de boutiques dont la bulle (carrousel) a été fermée par sa croix : annoncé par la carte ; la touche « Rouvrir » est blanche s'il y en a, sombre sinon.
   const [fermees, setFermees] = useState(0);
   // Commandes impératives de la carte (recentrer, zoom) : en état plutôt qu'en
@@ -169,8 +174,11 @@ export default function AutourDeMoiScreen() {
     return m;
   }, [boutiques]);
 
+  // Boutiques posées sur la carte : la seule boutique visée pendant un itinéraire, sinon toutes celles affichées.
+  const surCarte = useMemo(() => (destination ? (boutiques ?? []).filter((b) => b.id === destination) : visibles), [destination, boutiques, visibles]);
+
   const marqueurs = useMemo<MarqueurCarte[]>(() => {
-    const liste: MarqueurCarte[] = visibles.map((b) => ({
+    const liste: MarqueurCarte[] = surCarte.map((b) => ({
       id: b.id,
       lat: b.latitude,
       lng: b.longitude,
@@ -198,7 +206,7 @@ export default function AutourDeMoiScreen() {
       });
     }
     return liste;
-  }, [visibles, position, selection, avatars, photosRecherche]);
+  }, [surCarte, position, selection, avatars, photosRecherche]);
 
   // Recadrage de la carte : seulement quand la liste affichée change, jamais à la fermeture d'un aperçu.
   const cleListe = visibles.map((b) => b.id).join(',');
@@ -254,6 +262,7 @@ export default function AutourDeMoiScreen() {
   const effacerTrajet = () => {
     demandesTrajet.current.invalider();
     setTrajet(null);
+    setDestination(null);
   };
   // Guidage « Démarrer » : la carte suit la personne et dit quelle direction prendre (comme Google Maps), sans quitter l'application.
   const [guidage, setGuidage] = useState<{ nom: string; latitude: number; longitude: number } | null>(null);
@@ -283,7 +292,10 @@ export default function AutourDeMoiScreen() {
     trajetCalcule.current = boutiqueParam;
     const arrivee = { latitude: b.latitude, longitude: b.longitude };
     // La ligne droite apparaît tout de suite ; l'itinéraire routier la remplace dès qu'il est calculé.
-    queueMicrotask(() => setTrajet(ligneDroite(position, arrivee)));
+    queueMicrotask(() => {
+      setDestination(b.id);
+      setTrajet(ligneDroite(position, arrivee));
+    });
     demanderTrajet(position, arrivee);
   }, [routeParam, boutiqueParam, position, boutiques, demanderTrajet]);
 
@@ -302,9 +314,13 @@ export default function AutourDeMoiScreen() {
         return;
       }
       dernierAppui.current = { id, t: maintenant };
+      if (id === destination) {
+        carte?.montrerBulle(id);
+        return;
+      }
       choisirBoutique(id);
     },
-    [choisirBoutique, router]
+    [choisirBoutique, router, destination, carte]
   );
 
   // Appui sur la carte : une boutique, ou une pastille de groupe (« groupe:id1,id2 »,
@@ -350,11 +366,13 @@ export default function AutourDeMoiScreen() {
         setTrajet(ligneDroite(position, arrivee));
         demanderTrajet(position, arrivee);
         carte?.memoriserVue();
-        // « Itinéraire » : la carte se recentre sur la boutique visée (zoom 16 au moins). « Démarrer » : le guidage commence, la carte suit la personne.
+        // « Itinéraire » : ne restent que ma position, cette boutique, son carrousel et le trajet (cadrés par la carte). « Démarrer » : le guidage commence, la carte suit la personne.
+        setDestination(demarrer ? null : b.id);
+        setSelection(null);
         if (demarrer) {
           setGuidage({ nom: b.nom, latitude: b.latitude, longitude: b.longitude });
           carte?.centrer(position.latitude, position.longitude, 18);
-        } else carte?.centrer(b.latitude, b.longitude, 16);
+        } else carte?.montrerBulle(b.id);
         return;
       }
       if (id === 'itineraire') {
@@ -367,8 +385,11 @@ export default function AutourDeMoiScreen() {
         const arrivee = { latitude: b.latitude, longitude: b.longitude };
         setTrajet(ligneDroite(position, arrivee));
         demanderTrajet(position, arrivee);
-        // La bulle est fermée : tout le trajet reste visible entre la barre de recherche et le carrousel du bas.
+        carte?.memoriserVue();
+        // L'aperçu fixe est remplacé par le carrousel de la seule boutique visée.
+        setDestination(b.id);
         setSelection(null);
+        carte?.montrerBulle(b.id);
         return;
       }
       if (id === 'demarrer') {
@@ -383,6 +404,7 @@ export default function AutourDeMoiScreen() {
         setTrajet(ligneDroite(position, arrivee));
         demanderTrajet(position, arrivee);
         setSelection(null);
+        setDestination(null);
         setGuidage({ nom: b.nom, latitude: b.latitude, longitude: b.longitude });
         carte?.centrer(position.latitude, position.longitude, 18);
         return;
@@ -516,7 +538,7 @@ export default function AutourDeMoiScreen() {
           ? articlesSel.liste.map((a) => ({ id: a.id, titre: a.titre, prix: `${prixLisible(a.prixXof)} F`, photo: a.photos[0] }))
           : null,
       action: { id: 'itineraire', libelle: 'Itinéraire', icone: '🧭' },
-      action2: { id: 'demarrer', libelle: 'Démarrer', icone: '▶' },
+      action2: versionBoutique() ? undefined : { id: 'demarrer', libelle: 'Démarrer', icone: '▶' },
     };
   }, [boutiqueSel, articlesSel]);
 
@@ -548,10 +570,10 @@ export default function AutourDeMoiScreen() {
   const [articlesToutes, setArticlesToutes] = useState<Record<string, ArticleMarketplace[]>>({});
   const articlesChargees = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!carrousel) return;
+    if (!carrousel && !destination) return;
     // Les articles de TOUTES les boutiques sont chargés ensemble puis posés d'un seul coup : un arrivage par boutique reconstruisait toutes les bulles
     // à chaque fois (clignotement pendant plusieurs secondes). Les boutiques déjà chargées ne sont pas redemandées.
-    const aCharger = visibles.filter((b) => !articlesChargees.current.has(b.id));
+    const aCharger = surCarte.filter((b) => !articlesChargees.current.has(b.id));
     if (aCharger.length === 0) return;
     let annule = false;
     Promise.all(
@@ -571,11 +593,14 @@ export default function AutourDeMoiScreen() {
     return () => {
       annule = true;
     };
-  }, [carrousel, visibles]);
+  }, [carrousel, destination, surCarte]);
+  // Sens du trajet : le carrousel de la boutique visée s'ouvre à l'opposé de ma position.
+  const versLeSud = Boolean(destination && trajet && trajet.points[trajet.points.length - 1][0] < trajet.points[0][0]);
   const popups = useMemo<PopupBoutique[] | null>(() => {
-    if (!carrousel) return null;
-    if (!visibles.every((b) => b.id in articlesToutes)) return null; // articles pas encore tous arrivés : pas de bulles à moitié remplies
-    return visibles.map((b) => ({
+    if (!carrousel && !destination) return null;
+    if (!surCarte.every((b) => b.id in articlesToutes)) return null; // articles pas encore tous arrivés : pas de bulles à moitié remplies
+    return surCarte.map((b) => ({
+      versLeBas: versLeSud,
       cle: b.id,
       lat: b.latitude,
       lng: b.longitude,
@@ -584,15 +609,40 @@ export default function AutourDeMoiScreen() {
       avatar: { uri: avatars.get(b.id)?.uri, emoji: avatars.get(b.id)?.emoji },
       articles: (articlesToutes[b.id] ?? []).map((a) => ({ id: a.id, titre: a.titre, prix: `${prixLisible(a.prixXof)} F`, photo: a.photos[0] })),
     }));
-  }, [carrousel, visibles, articlesToutes, avatars]);
+  }, [carrousel, destination, surCarte, versLeSud, articlesToutes, avatars]);
+
+  // Le trajet donné à la carte ne change que s'il change vraiment : sinon la carte se recadrait à chaque rafraîchissement de l'écran.
+  const trajetCarte = useMemo(
+    () =>
+      trajet
+        ? {
+            points: trajet.points,
+            approximatif: trajet.approximatif,
+            navigation: guidage != null,
+            destinationNom: guidage?.nom,
+            destination: guidage ? { lat: guidage.latitude, lng: guidage.longitude } : undefined,
+            alternatives: (trajet.alternatives ?? []).map((x) => ({ points: x.points, libelle: libelleDifference(trajet.dureeMin, x.dureeMin) })),
+            cadre: destination ? cadreItineraire({ largeurEcran, margeEncoche: insets.top, versLeSud }) : undefined,
+          }
+        : null,
+    [trajet, guidage, destination, largeurEcran, insets.top, versLeSud]
+  );
 
   // Bulles fermées : sans Carrousel il n'y a plus de bulles, donc plus rien à rouvrir.
   const nbFermees = carrousel ? fermees : 0;
+
+  // La croix du trajet (ou une nouvelle recherche) remet toutes les boutiques.
+  const quitterItineraire = () => {
+    effacerTrajet();
+    setRouteFermee(boutiqueParam ?? null);
+    carte?.restaurerVue();
+  };
 
   // Une recherche affiche tout de suite le carrousel des boutiques trouvées (moins de clics).
   const lancerRecherche = () => {
     setRecherche(saisie);
     setSelection(null);
+    if (destination) quitterItineraire();
     if (saisie.trim()) setOnglet('boutiques');
   };
 
@@ -608,22 +658,11 @@ export default function AutourDeMoiScreen() {
         regions
         margeHaut={insets.top + 125}
         margeBas={200}
-        ajuster={!guidage && !selection && !routeActive && cleListe !== cleAjustee}
-        focus={selection ?? (routeActive ? boutiqueParam ?? null : null)}
-        popup={carrousel ? null : popup}
+        ajuster={!guidage && !destination && !selection && !routeActive && cleListe !== cleAjustee}
+        focus={destination ?? selection ?? (routeActive ? boutiqueParam ?? null : null)}
+        popup={carrousel || destination ? null : popup}
         popups={popups}
-        trajet={
-          trajet
-            ? {
-                points: trajet.points,
-                approximatif: trajet.approximatif,
-                navigation: guidage != null,
-                destinationNom: guidage?.nom,
-                destination: guidage ? { lat: guidage.latitude, lng: guidage.longitude } : undefined,
-                alternatives: (trajet.alternatives ?? []).map((x) => ({ points: x.points, libelle: libelleDifference(trajet.dureeMin, x.dureeMin) })),
-              }
-            : null
-        }
+        trajet={trajetCarte}
         onMarqueur={surMarqueur}
         commandes={setCarte}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
@@ -668,7 +707,7 @@ export default function AutourDeMoiScreen() {
 
         {/* Touches : Toutes les boutiques · Carrousel · Rouvrir (à la fin de la rangée). « Les plus visités » et « En stock (LIVE) » sont retirées (demande du 15/11/2026). */}
         {!epure ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 14 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 14 }} style={{ display: destination ? 'none' : 'flex' }}>
           <Pressable
             onPress={() => setSelection(null)}
             accessibilityRole="button"
@@ -794,11 +833,13 @@ export default function AutourDeMoiScreen() {
               {trajet.approximatif ? 'À vol d’oiseau · ' : ''}
               {trajet.distanceKm.toLocaleString('fr-FR')} km{trajet.dureeMin != null ? ` · ${trajet.dureeMin} min` : ''}
             </Text>
-            <Pressable onPress={() => { effacerTrajet(); setRouteFermee(boutiqueParam ?? null); }} accessibilityLabel="Effacer le trajet" hitSlop={8} className="items-center justify-center rounded-full" style={{ width: 28, height: 28, backgroundColor: '#EFEDE7' }}>
+            <Pressable onPress={quitterItineraire} accessibilityLabel="Effacer le trajet" hitSlop={8} className="items-center justify-center rounded-full" style={{ width: 28, height: 28, backgroundColor: '#EFEDE7' }}>
               <Ionicons name="close" size={15} color="#1A1A1A" />
             </Pressable>
           </View>
         ) : null}
+        {/* Itinéraire : il ne reste en bas que la distance et la durée (les autres boutiques reviennent avec la croix). */}
+        <View style={{ display: destination ? 'none' : 'flex', gap: BLOC_CARTE.ecartEntreBlocs }}>
         {/* Pastille d'information (texte du site) : masquée quand une boutique est sélectionnée, son nom est déjà dans la bulle */}
         {boutiqueSel ? null : (
         <View className="self-center flex-row items-center gap-2 rounded-full" style={{ backgroundColor: 'rgba(24,119,242,0.96)', paddingHorizontal: BLOC_CARTE.bandeau.paddingHorizontal, paddingVertical: BLOC_CARTE.bandeau.paddingVertical, maxWidth: '100%' }}>
@@ -928,6 +969,7 @@ export default function AutourDeMoiScreen() {
               )}
             />
           )}
+        </View>
         </View>
       </View>
       <ModalTrouverLivreur visible={livreursOuverts} onFermer={() => setLivreursOuverts(false)} />

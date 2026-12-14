@@ -2,6 +2,8 @@ import { createElement, useCallback, useEffect, useId, useMemo, useRef, useState
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import { versionBoutique } from '@/lib/featureFlagsLogique';
+
 // Carte Leaflet + tuiles OpenStreetMap dans une WebView — le même moteur que
 // le site (src/components/CarteBoutiques.jsx, Leaflet 1.9.4, circleMarker
 // uniquement : les icônes PNG par défaut de Leaflet sont bloquées par la CSP
@@ -66,6 +68,8 @@ export type PopupBoutique = {
   avatar?: { uri?: string; emoji?: string; bordure?: string };
   /** Bouton vert sous la liste (ex. « Itinéraire »), renvoyé à l'application par son identifiant. */
   action?: { id: string; libelle: string; icone?: string };
+  /** La bulle s'ouvre sous la boutique. */
+  versLeBas?: boolean;
   /** Second bouton, plus clair, sous le premier (ex. « Démarrer »). */
   action2?: { id: string; libelle: string; icone?: string };
   /** null = chargement des articles en cours. */
@@ -73,7 +77,7 @@ export type PopupBoutique = {
 };
 
 /** Trajet tracé sur la carte (ex. « M'y rendre ») ; `approximatif` = ligne droite en pointillés. */
-export type TrajetCarte = { points: [number, number][]; approximatif?: boolean; /** Nom de la destination, écrit à côté du repère rouge (comme Google Maps). */ destinationNom?: string; /** Emplacement réel de la destination : le repère s'y pose, relié au bout de la route par des pointillés. */ destination?: { lat: number; lng: number }; /** Autres trajets, en clair, avec leur différence de durée ; un appui en fait le trajet principal. */ alternatives?: { points: [number, number][]; libelle: string }[]; /** Guidage en cours : trait épais cyan et la carte n'est pas recadrée sur le trajet. */ navigation?: boolean };
+export type TrajetCarte = { points: [number, number][]; approximatif?: boolean; /** Marges (px) du cadrage du trajet. */ cadre?: { haut: number; bas: number; cote: number }; /** Nom de la destination, écrit à côté du repère rouge (comme Google Maps). */ destinationNom?: string; /** Emplacement réel de la destination : le repère s'y pose, relié au bout de la route par des pointillés. */ destination?: { lat: number; lng: number }; /** Autres trajets, en clair, avec leur différence de durée ; un appui en fait le trajet principal. */ alternatives?: { points: [number, number][]; libelle: string }[]; /** Guidage en cours : trait épais cyan et la carte n'est pas recadrée sur le trajet. */ navigation?: boolean };
 
 export type CentreCarte = { lat: number; lng: number };
 
@@ -198,6 +202,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
   // Boutique fixée (mode « focus ») : seules elle et « Vous êtes ici » restent affichées ; les autres
   // boutiques et leurs regroupements disparaissent jusqu'à ce que la fixation soit levée.
   var focusId = null;
+  var GUIDAGE = ${!versionBoutique()}; // version boutiques : pas de « Démarrer »
   var spread = {};
   var ZOOM_FIN_GRAPPES = 17;   // à ce zoom et au-delà, les boutiques se détachent de leur grappe (voir plus bas)
   var TAILLE = 28, LARGEUR_ETIQ = 112;   // petit rond de taille FIXE (px) ; largeur maximale d'un nom
@@ -666,7 +671,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
     var icItineraire = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11.5L21 3l-8.5 18-2-7.5z"/></svg>';
     var icDemarrer = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
     var boutonsHtml = '<div class="pb-actions"><div class="pb-bt pb-bt-it" data-act="itineraire:' + esc(membres[0].cle) + '">' + icItineraire + 'Itinéraire</div>'
-      + '<div class="pb-bt pb-bt-dem" data-act="demarrer:' + esc(membres[0].cle) + '">' + icDemarrer + 'Démarrer</div></div>';
+      + (GUIDAGE ? '<div class="pb-bt pb-bt-dem" data-act="demarrer:' + esc(membres[0].cle) + '">' + icDemarrer + 'Démarrer</div>' : '') + '</div>';
     var icones = multi ? '<div class="pb-fenetre-ic"><div class="pb-piste-ic">' + membres.map(function (m) {
       var a = m.avatar || {};
       return '<div class="pb-ic" data-ic="' + esc(m.cle) + '" data-act="boutique:' + esc(m.cle) + '" title="' + esc(m.titre) + '">' + (a.uri ? '<img src="' + esc(a.uri) + '" />' : esc(a.emoji || '🏪')) + '</div>';
@@ -690,10 +695,10 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       var fg = el.querySelector('[data-fl="g"]'), fd = el.querySelector('[data-fl="d"]');
       var boutonIt = el.querySelector('.pb-bt-it'), boutonDem = el.querySelector('.pb-bt-dem');
       var viser = function () {
-        if (!multi || !boutonIt || !boutonDem) return;
+        if (!multi || !boutonIt) return;
         var z = bande.getBoundingClientRect(), cible = null;
         bande.querySelectorAll('.pb-art').forEach(function (c) { if (cible === null && c.getBoundingClientRect().right > z.left + 8) cible = c.getAttribute('data-bde'); });
-        if (cible) { boutonIt.setAttribute('data-act', 'itineraire:' + cible); boutonDem.setAttribute('data-act', 'demarrer:' + cible); }
+        if (cible) { boutonIt.setAttribute('data-act', 'itineraire:' + cible); if (boutonDem) boutonDem.setAttribute('data-act', 'demarrer:' + cible); }
       };
       var maj = function () {
         fg.style.display = bande.scrollLeft > 2 ? 'block' : 'none';
@@ -747,7 +752,7 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       hautRond = Math.min(hautRond, sm ? sm.dy : -(TAILLE / 2 + 5));
     });
     // Bulle vers le BAS : seulement si TOUTES les boutiques du groupe sont marquées « dessous » (un groupe mélangé, après une association, redevient une bulle vers le haut).
-    var bas = membres.every(function (m) { return dessous[m.cle]; });
+    var bas = membres.every(function (m) { return dessous[m.cle] || m.versLeBas; });
     if (!bas) membres.forEach(function (m) { delete dessous[m.cle]; });
     var dxBulle = (chef.dx || 0) + (sp ? sp.dx : 0);
     var basRond = 0;
@@ -880,7 +885,8 @@ function documentHtml(centre: CentreCarte, zoom: number, sombre: boolean, intera
       return;
     }
     trace = L.polyline(t.points, { color: '#38BDF8', weight: 5, opacity: .95, dashArray: t.approximatif ? '9 9' : null, lineCap: 'round', interactive: false }).addTo(carte);
-    carte.fitBounds(trace.getBounds(), { paddingTopLeft: [40, MARGE_H + 30], paddingBottomRight: [40, MARGE_B + 30], maxZoom: 17, animate: false });
+    var cadre = t.cadre || { haut: MARGE_H + 30, bas: MARGE_B + 30, cote: 40 };
+    carte.fitBounds(trace.getBounds(), { paddingTopLeft: [cadre.cote, cadre.haut], paddingBottomRight: [cadre.cote, cadre.bas], maxZoom: 17, animate: false });
   };
   // Véhicule du guidage : flèche orientée dans le sens de la marche (cap en degrés, 0 = nord), comme la voiture de Google Maps.
   // Guidage : la carte pivote pour que la direction de la marche soit toujours vers le haut de l'écran (comme Google Maps).

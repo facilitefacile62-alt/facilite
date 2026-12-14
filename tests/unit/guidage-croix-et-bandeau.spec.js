@@ -44,7 +44,8 @@ test("la carte Locaux numérote tous ses calculs de trajet ; la croix et l'arrê
   // plus aucun calcul qui écrit directement le résultat dans l'état
   expect(a).not.toMatch(/calculerItineraire\([^;]+\)\.then\(setTrajet\)/);
   expect((a.match(/demanderTrajet\(/g) || []).length).toBeGreaterThanOrEqual(5); // 5 appels : trajet de « M'y rendre », 3 façons d'ouvrir un itinéraire (bulle, Carrousel, Démarrer) et le recalcul du guidage
-  expect(a).toContain("onPress={() => { effacerTrajet(); setRouteFermee(boutiqueParam ?? null); }}");
+  expect(a).toContain("onPress={quitterItineraire}");
+  expect(a.replace(/\r\n/g, "\n")).toContain("effacerTrajet();\n    setRouteFermee(boutiqueParam ?? null);");
   expect(a).toContain("    setGuidage(null);\n    effacerTrajet();");
   expect(a).toContain("demandesTrajet.current.invalider();");
 });

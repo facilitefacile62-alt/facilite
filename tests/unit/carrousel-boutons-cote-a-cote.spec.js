@@ -27,7 +27,7 @@ test("un seul couple de boutons côte à côte sous le carrousel, avec icônes, 
   expect(c).toContain(".popup-carrousel .pb-bt-dem { background: #D1FAE5; color: #065F46; border: 1.5px solid #10B981; }");
   expect(c).toContain("border-radius: 999px;"); // boutons en pilule
   expect(c).toContain("'<div class=\"pb-actions\"><div class=\"pb-bt pb-bt-it\" data-act=\"itineraire:' + esc(membres[0].cle) + '\">' + icItineraire + 'Itinéraire</div>'");
-  expect(c).toContain("'<div class=\"pb-bt pb-bt-dem\" data-act=\"demarrer:' + esc(membres[0].cle) + '\">' + icDemarrer + 'Démarrer</div></div>';");
+  expect(c).toContain("(GUIDAGE ? '<div class=\"pb-bt pb-bt-dem\" data-act=\"demarrer:' + esc(membres[0].cle) + '\">' + icDemarrer + 'Démarrer</div>' : '') + '</div>';");
   // posé SOUS le conteneur des produits (flèches comprises)
   expect(c.indexOf("      + boutonsHtml;")).toBeGreaterThan(c.indexOf("data-fl=\"d\" style=\"right:-4px\""));
 });
@@ -35,8 +35,8 @@ test("un seul couple de boutons côte à côte sous le carrousel, avec icônes, 
 test("bulle de plusieurs boutiques (dernier recours) : les boutons visent la boutique de l'article le plus à gauche, mis à jour au défilement", () => {
   const c = carte();
   expect(c).toContain("var viser = function () {");
-  expect(c).toContain("if (!multi || !boutonIt || !boutonDem) return;");
-  expect(c).toContain("boutonIt.setAttribute('data-act', 'itineraire:' + cible); boutonDem.setAttribute('data-act', 'demarrer:' + cible);");
+  expect(c).toContain("if (!multi || !boutonIt) return;");
+  expect(c).toContain("boutonIt.setAttribute('data-act', 'itineraire:' + cible); if (boutonDem) boutonDem.setAttribute('data-act', 'demarrer:' + cible);");
   expect(c).toMatch(/viser\(\);\n\s+\};\n\s+bande\.addEventListener\('scroll', maj\);/);
   // l'application reçoit toujours « itineraire:… » / « demarrer:… » (pas de changement de protocole)
   expect(lire("mobile/src/app/marketplace/autour.tsx")).toContain("id.startsWith('itineraire:') || id.startsWith('demarrer:')");
