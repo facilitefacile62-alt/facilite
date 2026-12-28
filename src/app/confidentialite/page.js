@@ -265,6 +265,16 @@ export default function ConfidentialitePage() {
                     <li><strong>Contrôle &amp; Révocation immédiate :</strong> Vous pouvez à tout moment révoquer l&apos;accès accordé à Facilité directement depuis les paramètres de votre compte Google (<a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="text-emerald-600 dark:text-emerald-400 underline font-bold">Gérer les autorisations Google</a>) ou demander la suppression intégrale de votre compte en écrivant à <strong>facilitefacile@gmail.com</strong>.</li>
                   </ul>
                 </div>
+
+                {/* « Continuer avec Apple » + autorisations de l'application iPhone (demandé par l'examen de l'App Store). Phrase sur la révocation du jeton Apple volontairement absente : à ajouter seulement quand la révocation sera en ligne. */}
+                <div id="apple" className="bg-white dark:bg-gray-900 p-4 rounded-2xl border border-emerald-100 dark:border-gray-800 space-y-2">
+                  <h4 className="font-black text-xs text-gray-900 dark:text-white uppercase tracking-wider">
+                    Continuer avec Apple (application iPhone)
+                  </h4>
+                  <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                    Si vous choisissez « Continuer avec Apple », Apple nous transmet votre nom (si vous l&apos;autorisez) et une adresse e-mail, qui peut être l&apos;adresse masquée fournie par Apple. Ces données servent uniquement à créer et sécuriser votre compte. L&apos;application iPhone utilise l&apos;appareil photo et la photothèque (document, photo de profil, article), le micro (messages vocaux) et votre position pendant l&apos;utilisation (offres et boutiques proches, itinéraire). Vous pouvez supprimer votre compte depuis l&apos;application (Profil, Sécurité &amp; Connexion).
+                  </p>
+                </div>
               </div>
             </section>
 
