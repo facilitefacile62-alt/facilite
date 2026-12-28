@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { choisirDansFichiers } from '@/lib/importDocumentFlux';
+import { extensionPropre } from '@/lib/importDocumentLogique';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -22,6 +24,7 @@ import EnteteMarketplace from '@/components/EnteteMarketplace';
 const VERT_PROFOND = '#0d3b34';
 const VEHICULES: TypeVehicule[] = ['pied', 'velo', 'moto', 'voiture'];
 const TYPES_DOCUMENT = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+const EXTENSIONS_DOCUMENT = ['pdf', 'png', 'jpg', 'jpeg', 'webp'];
 
 type DocumentChoisi = { uri: string; nom: string; type: string };
 
@@ -52,10 +55,16 @@ function FormulaireDemande({
   const [enCours, setEnCours] = useState(false);
 
   async function choisirDocument() {
-    const resultat = await DocumentPicker.getDocumentAsync({ type: TYPES_DOCUMENT, copyToCacheDirectory: true });
-    const fichier = resultat.assets?.[0];
-    if (!resultat.canceled && fichier) {
-      setPieceJointe({ uri: fichier.uri, nom: fichier.name, type: fichier.mimeType || 'application/octet-stream' });
+    try {
+      // Liste de types d'abord ; si iOS la refuse, nouvel essai avec « tous les types » (taille et extension contrôlées).
+      const fichier = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }), {
+        types: TYPES_DOCUMENT,
+        extensions: EXTENSIONS_DOCUMENT,
+        libelle: 'PDF ou photo',
+      });
+      if (fichier) setPieceJointe({ uri: fichier.uri, nom: fichier.name || 'document', type: fichier.mimeType || 'application/octet-stream' });
+    } catch (e) {
+      Alert.alert('Fichier non lu', e instanceof Error ? e.message : "Ce fichier n'a pas pu être ouvert. Choisissez-en un autre.");
     }
   }
 
@@ -68,7 +77,8 @@ function FormulaireDemande({
     try {
       const documentUrls: string[] = [];
       if (pieceJointe) {
-        const extension = (pieceJointe.nom.split('.').pop() || 'bin').toLowerCase();
+        // Extension propre : un nom sans point (« Mon permis ») donnait l'extension « mon permis » dans la clé de stockage.
+        const extension = extensionPropre(pieceJointe.nom, pieceJointe.type) || 'bin';
         documentUrls.push(await envoyerDocumentLivreur(pieceJointe.uri, userId, extension, pieceJointe.type));
       }
       await demanderDevenirLivreur({ nomComplet: nom, telephone, villeZone: zone, typeVehicule: vehicule, documentUrls });

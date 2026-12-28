@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { avecAnnulation, classerErreurDocument, DELAIS_OPERATION_MS } from './documentsOperationsLogique';
 import { SITE_URL, type Position } from '@/lib/marketplace';
 import type { MaCommande } from '@/lib/commandes';
 
@@ -98,14 +99,13 @@ const BUCKET_DOCUMENTS = 'livreur-documents';
  */
 export async function envoyerDocumentLivreur(uri: string, userId: string, extension: string, type: string): Promise<string> {
   if (!userId) throw new Error('Connexion requise.');
-  const reponse = await fetch(uri);
-  const blob = await reponse.blob();
-  const chemin = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
-  const { error } = await supabase.storage.from(BUCKET_DOCUMENTS).upload(chemin, blob, {
-    contentType: type,
-    upsert: false,
-  });
-  if (error) throw new Error(`Envoi du document impossible : ${error.message}`);
+  // Lecture 45 s (annulée à l'échéance : un fichier iCloud non téléchargé ne bloque plus), envoi 2 min ; la cause d'un échec est dite en français, avec un code.
+  const blob = await avecAnnulation(DELAIS_OPERATION_MS['piece-jointe'], 'piece-jointe', async (signal) => (await fetch(uri, { signal })).blob());
+  const chemin = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension || 'bin'}`;
+  const { error } = await avecAnnulation(DELAIS_OPERATION_MS.candidature, 'piece-jointe', () =>
+    supabase.storage.from(BUCKET_DOCUMENTS).upload(chemin, blob, { contentType: type, upsert: false })
+  );
+  if (error) throw classerErreurDocument(error, 'piece-jointe');
   return chemin;
 }
 

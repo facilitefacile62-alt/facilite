@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { avecAnnulation, classerErreurDocument, DELAIS_OPERATION_MS } from './documentsOperationsLogique';
 
 // Voyages (transport de passagers) côté app native — port des fonctions « voyage » de
 // src/lib/marketplaceData.js (web). Un chauffeur VALIDÉ annonce un voyage ; des passagers y
@@ -45,10 +46,13 @@ export async function chargerMonStatutChauffeur(userId: string): Promise<{ chauf
 /** Dépose un justificatif dans le bucket PRIVÉ ; le premier dossier du chemin est l'id du demandeur (policy Storage). */
 export async function envoyerDocumentChauffeur(uri: string, userId: string, extension: string, type: string): Promise<string> {
   if (!userId) throw new Error('Connexion requise.');
-  const blob = await (await fetch(uri)).blob();
-  const chemin = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
-  const { error } = await supabase.storage.from('chauffeur-documents').upload(chemin, blob, { contentType: type, upsert: false });
-  if (error) throw new Error(`Envoi du document impossible : ${error.message}`);
+  // Lecture 45 s (annulée à l'échéance : un fichier iCloud non téléchargé ne bloque plus), envoi 2 min ; la cause d'un échec est dite en français, avec un code.
+  const blob = await avecAnnulation(DELAIS_OPERATION_MS['piece-jointe'], 'piece-jointe', async (signal) => (await fetch(uri, { signal })).blob());
+  const chemin = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension || 'bin'}`;
+  const { error } = await avecAnnulation(DELAIS_OPERATION_MS.candidature, 'piece-jointe', () =>
+    supabase.storage.from('chauffeur-documents').upload(chemin, blob, { contentType: type, upsert: false })
+  );
+  if (error) throw classerErreurDocument(error, 'piece-jointe');
   return chemin;
 }
 

@@ -1,4 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
+import { choisirDansFichiers } from '@/lib/importDocumentFlux';
+import { extensionPropre } from '@/lib/importDocumentLogique';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -44,6 +46,7 @@ const COULEUR_STATUT = {
   annule: { fond: '#FEE2E2', texte: '#B91C1C' },
 } as const;
 const TYPES_DOCUMENT = ['application/pdf', 'image/jpeg', 'image/png'];
+const EXTENSIONS_DOCUMENT = ['pdf', 'png', 'jpg', 'jpeg'];
 
 type Document = { uri: string; nom: string; type: string };
 
@@ -79,9 +82,17 @@ function DemandeChauffeurCarte({ userId, demande, onEnvoyee }: { userId: string;
   const [enCours, setEnCours] = useState(false);
 
   async function ajouterDocument() {
-    const r = await DocumentPicker.getDocumentAsync({ type: TYPES_DOCUMENT, copyToCacheDirectory: true });
-    const f = r.assets?.[0];
-    if (!r.canceled && f) setDocs((d) => [...d, { uri: f.uri, nom: f.name, type: f.mimeType || 'application/octet-stream' }].slice(0, 5));
+    try {
+      // Liste de types d'abord ; si iOS la refuse, nouvel essai avec « tous les types » (taille et extension contrôlées).
+      const f = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }), {
+        types: TYPES_DOCUMENT,
+        extensions: EXTENSIONS_DOCUMENT,
+        libelle: 'PDF ou photo',
+      });
+      if (f) setDocs((d) => [...d, { uri: f.uri, nom: f.name || 'document', type: f.mimeType || 'application/octet-stream' }].slice(0, 5));
+    } catch (e) {
+      Alert.alert('Fichier non lu', e instanceof Error ? e.message : "Ce fichier n'a pas pu être ouvert. Choisissez-en un autre.");
+    }
   }
 
   async function envoyer() {
@@ -97,7 +108,7 @@ function DemandeChauffeurCarte({ userId, demande, onEnvoyee }: { userId: string;
     try {
       const urls: string[] = [];
       for (const d of docs) {
-        const ext = d.nom.includes('.') ? d.nom.split('.').pop()!.toLowerCase() : d.type === 'application/pdf' ? 'pdf' : 'jpg';
+        const ext = extensionPropre(d.nom, d.type) || (d.type === 'application/pdf' ? 'pdf' : 'jpg');
         urls.push(await envoyerDocumentChauffeur(d.uri, userId, ext, d.type));
       }
       await demanderDevenirChauffeur({ nomComplet: nom, telephone: tel, villeZone: zone, typeVehicule: type, marqueModele: marque, immatriculation: plaque, placesPassagers: type === 'moto' ? 1 : places, documentUrls: urls });

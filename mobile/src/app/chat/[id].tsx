@@ -44,6 +44,7 @@ import { normaliserWhatsapp, obtenirArticle, referenceArticle, type ArticleMarke
 import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { supabase } from '@/lib/supabase';
 import { envoyerPieceJointeChat, urlPieceJointeSignee, type TypePieceJointe } from '@/lib/chatAttachments';
+import { choisirDansFichiers } from '@/lib/importDocumentFlux';
 import { useChatThread } from '@/lib/useChatThread';
 import { useBlocage } from '@/lib/blocage';
 import type { ChatMessage } from '@/lib/messages';
@@ -356,20 +357,12 @@ export default function ChatDetailScreen() {
 
   async function choisirDocument() {
     setMenuJointOuvert(false);
-    const resultat = await DocumentPicker.getDocumentAsync({
-      type: [
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'image/png',
-        'image/jpeg',
-        'image/webp',
-      ],
-      copyToCacheDirectory: true,
-    });
-    const asset = resultat.assets?.[0];
-    if (!resultat.canceled && asset) {
-      await envoyerFichierChoisi(asset.uri, asset.name, asset.mimeType || 'application/octet-stream', asset.size ?? undefined);
+    try {
+      // Liste de types d'abord ; si iOS la refuse, nouvel essai avec « tous les types » (taille et extension contrôlées par choisirDansFichiers).
+      const fichier = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }));
+      if (fichier) await envoyerFichierChoisi(fichier.uri, fichier.name || `document_${Date.now()}`, fichier.mimeType || 'application/octet-stream', fichier.size ?? undefined);
+    } catch (e) {
+      Alert.alert('Fichier non joint', e instanceof Error ? e.message : "Ce fichier n'a pas pu être ouvert. Choisissez-en un autre.");
     }
   }
 
