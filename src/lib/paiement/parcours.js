@@ -1,4 +1,4 @@
-import { CATALOGUE_SERVICES, FRAIS_PAIEMENT, calculerMontants, nettoyerDetails, trouverService } from "./catalogueServices.js";
+import { CATALOGUE_SERVICES, calculerMontants, nettoyerDetails, regleDeFrais, trouverService } from "./catalogueServices.js";
 import {
   annulerCommande,
   appliquerConfirmationCommande,
@@ -45,7 +45,7 @@ export function urlDuSite(env = process.env) {
  * Crée la commande puis le code de paiement chez le fournisseur choisi.
  * `entree` : { serviceId, fournisseurId, details } venant du navigateur — rien d'autre n'est lu (ni montant, ni devise, ni statut).
  */
-export async function lancerCommande({ admin, userId, entree, env = process.env, registre = FOURNISSEURS, catalogue = CATALOGUE_SERVICES, frais = FRAIS_PAIEMENT, maintenant = Date.now(), alerter = alerte }) {
+export async function lancerCommande({ admin, userId, entree, env = process.env, registre = FOURNISSEURS, catalogue = CATALOGUE_SERVICES, reglagesFrais = null, maintenant = Date.now(), alerter = alerte }) {
   if (!paiementFstoreActif(env, registre)) return erreur(503, "Les services FStore ne sont pas encore ouverts.");
 
   const fournisseur = fournisseurParId(entree?.fournisseurId, registre);
@@ -56,7 +56,7 @@ export async function lancerCommande({ admin, userId, entree, env = process.env,
 
   let montants;
   try {
-    montants = calculerMontants(service, frais);
+    montants = calculerMontants(service, regleDeFrais(reglagesFrais, fournisseur.id));
   } catch (e) {
     console.error("[Parcours FStore] Catalogue invalide :", e.message);
     return erreur(503, "Ce service n'est pas disponible pour le moment.");
@@ -142,8 +142,8 @@ export async function lireEtatCommande({ admin, userId, commandeId, verifier = f
     if (fournisseur && maintenant - derniere >= INTERVALLE_VERIFICATION_MS) {
       dernieresVerifications.set(commande.id, maintenant);
       try {
-        const confirmation = await fournisseur.verifierPaiement({ id: commande.id, total_xof: commande.total_xof }, dependances);
-        if (confirmation.etat === "succes" || confirmation.etat === "echec") {
+        const confirmation = await fournisseur.verifierPaiement({ id: commande.id, total_xof: commande.total_xof, reference_fournisseur: commande.reference_fournisseur ?? null }, dependances);
+        if (confirmation.etat === "succes" || confirmation.etat === "echec" || confirmation.etat === "annule") {
           await appliquerConfirmationCommande(admin, commande, confirmation, confirmation.transactionId ?? null, { alerter: dependances.alerter ?? alerte });
           const { commande: relue } = await lireCommandeDeUtilisateur(admin, commandeId, userId);
           if (relue) return reponse(200, viewCommande(relue));

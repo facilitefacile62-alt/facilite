@@ -75,9 +75,12 @@ test.describe("catalogue : prix provisoires lus côté serveur", () => {
     const { calculerMontants, trouverService } = await charger.catalogue();
     const s = trouverService("cv-canadien");
     expect(calculerMontants(s)).toEqual({ montantXof: s.prixXof, fraisXof: 0, totalXof: s.prixXof, devise: "XOF" });
-    expect(calculerMontants({ prixXof: 1001 }, { inclusDansLePrix: false, pourcentageAjoute: 2 })).toEqual({ montantXof: 1001, fraisXof: 21, totalXof: 1022, devise: "XOF" });
+    // frais ajoutés : le fournisseur prélève sur le TOTAL, donc total = prix ÷ (1 − pourcentage), arrondi au franc supérieur
+    expect(calculerMontants({ prixXof: 3000 }, { mode: "ajoutes", pourcentage: 5.25 })).toEqual({ montantXof: 3000, fraisXof: 167, totalXof: 3167, devise: "XOF" });
+    expect(calculerMontants({ prixXof: 1000 }, { mode: "ajoutes", pourcentage: 0 })).toMatchObject({ fraisXof: 0, totalXof: 1000 });
     for (const prix of [0, -5, 99, 12.5, "3000", NaN, 10_000_000, undefined]) expect(() => calculerMontants({ prixXof: prix }), String(prix)).toThrow();
-    expect(() => calculerMontants({ prixXof: 1000 }, { inclusDansLePrix: false, pourcentageAjoute: 80 })).toThrow();
+    for (const mauvaise of [{ mode: "ajoutes", pourcentage: 80 }, { mode: "ajoutes", pourcentage: -1 }, { mode: "ajoutes", pourcentage: 5.255 }, { mode: "offert", pourcentage: 1 }, { mode: "ajoutes", pourcentage: "x" }, null])
+      expect(() => calculerMontants({ prixXof: 1000 }, mauvaise), JSON.stringify(mauvaise)).toThrow();
   });
 
   test("identifiant de service : seul un identifiant du catalogue répond ; rien d'autre n'a de prix", async () => {

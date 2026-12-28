@@ -7,8 +7,9 @@
 -- Le site fonctionne sans ces tables : l'interrupteur PAIEMENT_FSTORE_ACTIF éteint (valeur par défaut) cache tout le parcours FStore, et rien
 -- d'autre ne les lit. Les jetons, la formation CV et le Marketplace ne sont pas touchés.
 --
--- Ordre : journal (dépend de la commande), puis déclencheur et fonction, puis la table des commandes.
+-- Ordre : réglages de frais, journal (dépend de la commande), puis déclencheur et fonction, puis la table des commandes.
 
+DROP TABLE IF EXISTS public.paiement_reglages_frais;
 DROP TABLE IF EXISTS public.commandes_paiement_evenements;
 DROP TRIGGER IF EXISTS commandes_paiement_garde ON public.commandes_paiement;
 DROP FUNCTION IF EXISTS public.commandes_paiement_garde();

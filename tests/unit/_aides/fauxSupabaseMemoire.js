@@ -82,7 +82,12 @@ function creerBase({ tables = {}, defauts = {}, unicites = {} } = {}) {
         };
         return chaineFiltre(etat);
       },
-      delete: () => ({ eq: async () => ({ error: null }) }),
+      delete: () => ({
+        eq: async (c, v) => {
+          for (let i = lignes.length - 1; i >= 0; i -= 1) if (lignes[i][c] === v) lignes.splice(i, 1);
+          return { error: null };
+        },
+      }),
     };
   }
   return { admin: { from: table }, donnees, journal };

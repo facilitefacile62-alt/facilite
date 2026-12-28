@@ -9,8 +9,32 @@
 //  • Ajouter un service : une nouvelle ligne ci-dessous, avec un identifiant unique en minuscules (lettres, chiffres, tirets).
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-/** Frais de paiement : par défaut INCLUS dans le prix affiché (aucun supplément). Pour les ajouter au prix : inclusDansLePrix = false et un pourcentage. */
-export const FRAIS_PAIEMENT = Object.freeze({ inclusDansLePrix: true, pourcentageAjoute: 0 });
+// FRAIS DE PAIEMENT, PAR MOYEN DE PAIEMENT. Valeurs de DÉPART : l'administrateur les change ensuite sans redéployer (table paiement_reglages_frais,
+// page /admin/commandes-fstore) ; ce sont aussi les valeurs utilisées tant que la table n'existe pas.
+//   mode « inclus »  : le client paie le prix du catalogue, les frais restent à notre charge ;
+//   mode « ajoutes » : le client paie prix + frais et nous recevons le prix ENTIER. Le fournisseur prélevant son pourcentage sur le TOTAL encaissé,
+//                      total = prix ÷ (1 − pourcentage), arrondi au franc supérieur (pour recevoir au moins le prix, jamais un franc de moins).
+export const FRAIS_PAR_DEFAUT = Object.freeze({
+  "orange-direct": Object.freeze({ mode: "inclus", pourcentage: 0 }),
+  saspay: Object.freeze({ mode: "ajoutes", pourcentage: 5.25 }),
+});
+export const REGLE_FRAIS_NEUTRE = Object.freeze({ mode: "inclus", pourcentage: 0 });
+export const POURCENTAGE_FRAIS_MAX = 20;
+
+/** Règle valide : mode connu et pourcentage entre 0 et 20 avec au plus deux décimales. */
+export function reglageFraisValide(regle) {
+  if (!regle || (regle.mode !== "inclus" && regle.mode !== "ajoutes")) return false;
+  const p = Number(regle.pourcentage);
+  return Number.isFinite(p) && p >= 0 && p <= POURCENTAGE_FRAIS_MAX && Math.abs(p * 100 - Math.round(p * 100)) < 1e-9;
+}
+
+/** La règle de frais de ce moyen de paiement (réglages lus en base, sinon valeurs de départ, sinon « inclus »). Une règle invalide est ignorée. */
+export function regleDeFrais(reglages, fournisseurId) {
+  const lue = reglages?.[fournisseurId];
+  if (reglageFraisValide(lue)) return { mode: lue.mode, pourcentage: Number(lue.pourcentage) };
+  const depart = FRAIS_PAR_DEFAUT[fournisseurId];
+  return depart ? { ...depart } : { ...REGLE_FRAIS_NEUTRE };
+}
 
 export const CATEGORIES = Object.freeze([
   { id: "cv", libelle: "CV" },
@@ -50,18 +74,18 @@ export function servicesParCategorie(catalogue = CATALOGUE_SERVICES, categories 
 }
 
 /**
- * Montants d'une commande, calculés côté serveur à partir du prix du catalogue. Retourne { montantXof, fraisXof, totalXof, devise }.
- * Frais inclus (défaut) : total = prix. Sinon : frais = pourcentage du prix arrondi à l'entier supérieur, ajoutés au prix.
- * Lève une erreur si le prix du catalogue est invalide (jamais de commande à un montant douteux).
+ * Montants d'une commande, calculés côté serveur à partir du prix du catalogue et de la règle de frais du moyen de paiement.
+ * Retourne { montantXof, fraisXof, totalXof, devise }. Frais inclus : total = prix. Frais ajoutés : voir FRAIS_PAR_DEFAUT.
+ * Lève une erreur si le prix du catalogue ou la règle est invalide (jamais de commande à un montant douteux).
  */
-export function calculerMontants(service, frais = FRAIS_PAIEMENT) {
+export function calculerMontants(service, regle = REGLE_FRAIS_NEUTRE) {
   const prix = service?.prixXof;
   if (!Number.isInteger(prix) || prix < PRIX_MIN_XOF || prix > PRIX_MAX_XOF) throw new Error("Prix du catalogue invalide.");
+  if (!reglageFraisValide(regle)) throw new Error("Règle de frais invalide.");
   let fraisXof = 0;
-  if (!frais.inclusDansLePrix) {
-    const pourcentage = Number(frais.pourcentageAjoute);
-    if (!Number.isFinite(pourcentage) || pourcentage < 0 || pourcentage > 20) throw new Error("Pourcentage de frais invalide.");
-    fraisXof = Math.ceil((prix * pourcentage) / 100);
+  if (regle.mode === "ajoutes" && Number(regle.pourcentage) > 0) {
+    const centiemes = Math.round(Number(regle.pourcentage) * 100); // 5,25 % → 525 (calcul en entiers : pas d'arrondi flottant)
+    fraisXof = Math.ceil((prix * 10000) / (10000 - centiemes)) - prix;
   }
   return { montantXof: prix, fraisXof, totalXof: prix + fraisXof, devise: "XOF" };
 }

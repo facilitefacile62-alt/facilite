@@ -45,7 +45,7 @@ export async function creerCommande(admin, { userId, service, montants, fourniss
 export async function lireCommandeDeUtilisateur(admin, commandeId, userId) {
   const { data, error } = await admin
     .from(TABLE_COMMANDES)
-    .select(`${COLONNES_PUBLIQUES}, user_id`)
+    .select(`${COLONNES_PUBLIQUES}, user_id, reference_fournisseur`)
     .eq("id", commandeId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -100,12 +100,22 @@ export async function annulerCommande(admin, commandeId, userId) {
  * lignes renvoyées vérifiées) : une commande déjà payée ne l'est jamais deux fois, quel que soit l'appelant (notification, relance,
  * vérification de la page). Un même transactionId du fournisseur ne peut servir qu'UNE commande (index unique, code 23505).
  *
- * Retourne { resultat } : "credite" | "echec_enregistre" | "deja_traite" | "doublon_transaction" | "erreur".
+ * Retourne { resultat } : "credite" | "echec_enregistre" | "annulation_enregistree" | "deja_traite" | "doublon_transaction" | "erreur".
  */
 export async function appliquerConfirmationCommande(admin, commande, confirmation, transactionFournisseur = null, options = {}) {
   const alerte = options.alerter ?? alerteReelle;
   try {
     const maintenant = new Date().toISOString();
+    if (confirmation.etat === "annule") {
+      // Abandon constaté chez le fournisseur (fenêtre de paiement fermée, annulation par la personne) : seulement une commande encore ouverte.
+      await admin
+        .from(TABLE_COMMANDES)
+        .update({ statut: STATUTS_COMMANDE.ANNULEE, updated_at: maintenant })
+        .eq("id", commande.id)
+        .in("statut", STATUTS_OUVERTS)
+        .select("id");
+      return { resultat: "annulation_enregistree" };
+    }
     if (confirmation.etat === "echec") {
       // Échec final : seulement une commande encore ouverte. Une commande déjà payée ne repasse jamais en « échouée ».
       await admin
@@ -160,7 +170,7 @@ export function adaptateurNotificationCommande(nom = "Webhook FStore", options =
     trouverCommande: async (admin, reference) => {
       const { data, error } = await admin
         .from(TABLE_COMMANDES)
-        .select("id, user_id, total_xof, devise, statut, callback_token_hash, transaction_fournisseur_id")
+        .select("id, user_id, total_xof, devise, statut, fournisseur, callback_token_hash, transaction_fournisseur_id, reference_fournisseur")
         .eq("id", reference)
         .maybeSingle();
       return { commande: data, erreur: error };

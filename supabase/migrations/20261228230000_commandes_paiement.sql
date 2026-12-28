@@ -1,5 +1,5 @@
 -- Commandes de paiement des services FStore (CV, lettres, demandes, traduction) : table générique, indépendante du moyen de paiement.
--- Migration ADDITIVE : deux tables neuves et un déclencheur de garde. Rien d'existant n'est modifié (ni jetons, ni formation CV, ni Marketplace).
+-- Migration ADDITIVE : trois tables neuves et un déclencheur de garde. Rien d'existant n'est modifié (ni jetons, ni formation CV, ni Marketplace).
 -- NON APPLIQUÉE tant que le propriétaire n'a pas écrit « go migration ». Retour arrière : supabase/retours_arriere/20261228230000_commandes_paiement.sql
 --
 -- 1) commandes_paiement : une ligne par commande. Fermée aux applications (RLS active, aucune policy, aucun droit) : lue et écrite
@@ -7,6 +7,9 @@
 --    jamais depuis le navigateur ; ils ne peuvent plus changer ensuite (déclencheur). Une commande ne livre qu'une fois : le passage à
 --    « payee » se fait par une transition atomique, et un même transactionId du fournisseur ne peut servir qu'UNE commande (index unique).
 -- 2) commandes_paiement_evenements : journal des notifications reçues (clé d'idempotence UNIQUE : un événement rejoué n'est traité qu'une fois).
+-- 3) paiement_reglages_frais : règle de frais de chaque moyen de paiement (inclus dans le prix, ou ajoutés au client), modifiable par un
+--    administrateur SANS redéployer. Deux lignes de départ : orange-direct (frais inclus, 0 %) et saspay (frais ajoutés, 5,25 %).
+--    Les frais d'une commande sont recopiés dans la commande à sa création : changer un réglage ne touche jamais les commandes déjà faites.
 --
 -- Statuts : creee, en_attente, payee, echouee, annulee, remboursee. Livraison (services faits à la main) : a_livrer puis livree.
 
@@ -21,7 +24,7 @@ CREATE TABLE IF NOT EXISTS public.commandes_paiement (
   frais_xof INTEGER NOT NULL DEFAULT 0 CHECK (frais_xof >= 0),
   total_xof INTEGER NOT NULL,
   devise TEXT NOT NULL DEFAULT 'XOF' CHECK (devise = 'XOF'),
-  fournisseur TEXT NOT NULL CHECK (fournisseur IN ('orange-direct')),
+  fournisseur TEXT NOT NULL CHECK (fournisseur IN ('orange-direct', 'saspay')),
   statut TEXT NOT NULL DEFAULT 'creee' CHECK (statut IN ('creee', 'en_attente', 'payee', 'echouee', 'annulee', 'remboursee')),
   -- Précisions données par la personne (note, langues…) : objet JSON court, nettoyé par le serveur.
   details JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(details) = 'object' AND octet_length(details::text) <= 2000),
@@ -102,6 +105,9 @@ CREATE TABLE IF NOT EXISTS public.commandes_paiement_evenements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   idempotency_key TEXT NOT NULL UNIQUE,
   commande_id UUID REFERENCES public.commandes_paiement(id) ON DELETE CASCADE,
+  -- Moyen de paiement qui a envoyé la notification et sa transaction (colonne neutre ; orange_transaction_id garde le nom du traitement Orange commun).
+  fournisseur TEXT,
+  transaction_fournisseur_id TEXT,
   status TEXT,
   orange_transaction_id TEXT,
   reference TEXT,
@@ -114,3 +120,20 @@ CREATE INDEX IF NOT EXISTS commandes_paiement_evenements_recu ON public.commande
 ALTER TABLE public.commandes_paiement_evenements ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.commandes_paiement_evenements FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.commandes_paiement_evenements TO service_role;
+
+-- 3) Réglages des frais par moyen de paiement
+CREATE TABLE IF NOT EXISTS public.paiement_reglages_frais (
+  fournisseur TEXT PRIMARY KEY CHECK (fournisseur IN ('orange-direct', 'saspay')),
+  mode TEXT NOT NULL CHECK (mode IN ('inclus', 'ajoutes')),
+  -- Pourcentage prélevé par le fournisseur sur le total encaissé : de 0 à 20 %, deux décimales au plus (5,25).
+  pourcentage NUMERIC(5, 2) NOT NULL CHECK (pourcentage >= 0 AND pourcentage <= 20),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by UUID REFERENCES auth.users(id) ON DELETE SET NULL
+);
+ALTER TABLE public.paiement_reglages_frais ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.paiement_reglages_frais FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.paiement_reglages_frais TO service_role;
+
+INSERT INTO public.paiement_reglages_frais (fournisseur, mode, pourcentage)
+VALUES ('orange-direct', 'inclus', 0), ('saspay', 'ajoutes', 5.25)
+ON CONFLICT (fournisseur) DO NOTHING;

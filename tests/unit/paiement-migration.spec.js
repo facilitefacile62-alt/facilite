@@ -16,7 +16,7 @@ test.describe("migration commandes_paiement : forme et sécurité", () => {
   const sql = sansCommentaires(lire(MIGRATION));
 
   test("deux tables neuves, RLS active, aucune policy, aucun droit pour les applications", () => {
-    for (const table of ["commandes_paiement", "commandes_paiement_evenements"]) {
+    for (const table of ["commandes_paiement", "commandes_paiement_evenements", "paiement_reglages_frais"]) {
       expect(sql).toMatch(new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${table}\\b`));
       expect(sql).toMatch(new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY`));
       expect(sql).toMatch(new RegExp(`REVOKE ALL ON public\\.${table} FROM PUBLIC, anon, authenticated`));
@@ -27,7 +27,7 @@ test.describe("migration commandes_paiement : forme et sécurité", () => {
   });
 
   test("additive : aucune table existante n'est modifiée ni supprimée", () => {
-    expect(sql).not.toMatch(/ALTER TABLE public\.(?!commandes_paiement\b|commandes_paiement_evenements\b)/i);
+    expect(sql).not.toMatch(/ALTER TABLE public\.(?!commandes_paiement\b|commandes_paiement_evenements\b|paiement_reglages_frais\b)/i);
     expect(sql).not.toMatch(/\b(DROP TABLE|TRUNCATE|DELETE FROM|UPDATE public\.)/i);
     expect(sql).not.toMatch(/\bDROP (COLUMN|CONSTRAINT)\b/i);
   });
@@ -67,7 +67,7 @@ test.describe("migration commandes_paiement : accord avec le code", () => {
       expect(code, `le code n'utilise plus ${colonne}`).toContain(colonne);
       expect(sql, `la migration n'a pas ${colonne}`).toMatch(new RegExp(`\\b${colonne}\\b`));
     }
-    for (const colonne of ["idempotency_key", "commande_id", "status", "orange_transaction_id", "reference", "raw_payload"]) {
+    for (const colonne of ["idempotency_key", "commande_id", "fournisseur", "transaction_fournisseur_id", "status", "orange_transaction_id", "reference", "raw_payload"]) {
       expect(sql, `le journal n'a pas ${colonne}`).toMatch(new RegExp(`\\b${colonne}\\b`));
     }
     expect(code).toContain('TABLE_COMMANDES = "commandes_paiement"');
@@ -98,7 +98,7 @@ test.describe("migration commandes_paiement : accord avec le code", () => {
 
   test("le retour arrière supprime les deux tables, le déclencheur et la fonction, dans le bon ordre", () => {
     const retour = sansCommentaires(lire(RETOUR));
-    const ordre = ["DROP TABLE IF EXISTS public.commandes_paiement_evenements", "DROP TRIGGER IF EXISTS commandes_paiement_garde", "DROP FUNCTION IF EXISTS public.commandes_paiement_garde()", "DROP TABLE IF EXISTS public.commandes_paiement;"];
+    const ordre = ["DROP TABLE IF EXISTS public.paiement_reglages_frais", "DROP TABLE IF EXISTS public.commandes_paiement_evenements", "DROP TRIGGER IF EXISTS commandes_paiement_garde", "DROP FUNCTION IF EXISTS public.commandes_paiement_garde()", "DROP TABLE IF EXISTS public.commandes_paiement;"];
     let position = -1;
     for (const instruction of ordre) {
       const suivante = retour.indexOf(instruction);

@@ -1,4 +1,5 @@
 import { orangeDirect } from "./orangeDirect.js";
+import { saspay } from "./saspay.js";
 
 // Couche « fournisseur de paiement ». Un fournisseur est un objet qui offre CE contrat (rien d'autre n'est connu du reste du site) :
 //
@@ -10,11 +11,12 @@ import { orangeDirect } from "./orangeDirect.js";
 //   traiterNotification(req, deps)      → Response (202 reçu, 4xx refus définitif, 5xx à renvoyer)
 //   messageErreur(erreur)               → phrase en français pour la personne
 //
-// Pour ajouter SasPay (Wave et carte) plus tard : écrire un fichier qui exporte ce même objet et l'ajouter à FOURNISSEURS ci-dessous
-// (et une valeur à la contrainte de la colonne `fournisseur` par migration). Aucun autre fichier ne change.
+// Pour ajouter un moyen de paiement : écrire un fichier qui exporte ce même objet, l'ajouter à FOURNISSEURS ci-dessous, ajouter sa valeur à la
+// contrainte de la colonne `fournisseur` (migration) et sa règle de frais de départ (FRAIS_PAR_DEFAUT). SasPay est déjà là, inactif tant que son client n'est pas écrit.
 
 export const FOURNISSEURS = Object.freeze({
   [orangeDirect.id]: orangeDirect,
+  [saspay.id]: saspay,
 });
 
 const FONCTIONS_REQUISES = ["actif", "creerPaiement", "verifierPaiement", "traiterNotification", "messageErreur"];
