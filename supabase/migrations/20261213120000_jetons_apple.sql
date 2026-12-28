@@ -7,6 +7,8 @@
 CREATE TABLE IF NOT EXISTS public.jetons_apple (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   jeton_chiffre text NOT NULL,
+  -- Identifiant Apple (Services ID ou identifiant d'app) qui a reçu le jeton : la révocation doit se faire avec le MÊME (iPhone : com.ffacilite.mobile ; site : com.ffacilite.web).
+  client_id text NOT NULL DEFAULT 'com.ffacilite.mobile',
   maj_le timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.jetons_apple ENABLE ROW LEVEL SECURITY;

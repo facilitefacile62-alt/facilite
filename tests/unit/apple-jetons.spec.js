@@ -184,3 +184,80 @@ test("la route et la tâche planifiée n'écrivent jamais de valeur secrète dan
     expect(code).not.toMatch(/clePrivee|APPLE_PRIVATE_KEY\b[^;]*console/);
   }
 });
+
+test("le secret client porte l'identifiant demandé : l'app iPhone par défaut, l'identifiant de service du site sur demande", async () => {
+  const j = await jetons();
+  const config = j.configurationApple(ENV);
+  expect(lireJwt(j.secretClient(config).split(".")[1]).sub).toBe("com.ffacilite.mobile");
+  expect(lireJwt(j.secretClient(config, new Date(), j.CLIENT_APPLE_WEB).split(".")[1]).sub).toBe("com.ffacilite.web");
+  expect(j.CLIENT_APPLE_WEB).toBe("com.ffacilite.web");
+});
+
+test("iPhone : le jeton est gardé avec com.ffacilite.mobile, et la révocation l'utilise", async () => {
+  const j = await jetons();
+  const config = j.configurationApple(ENV);
+  const base = baseJetons();
+  const envois = [];
+  const appel = async (url, options) => (envois.push([url, new URLSearchParams(options.body)]), reponse(200, { refresh_token: "rafraichir", id_token: idToken("apple-de-A") }));
+  expect(await j.enregistrerJetonApple({ admin: base, config, user: personne, code: "c", appel })).toBe(true);
+  expect(base.lignes[A].client_id).toBe("com.ffacilite.mobile");
+  await j.revoquerJetonApple({ admin: base, config, userId: A, appel });
+  expect(envois.at(-1)[0]).toBe("https://appleid.apple.com/auth/revoke");
+  expect(envois.at(-1)[1].get("client_id")).toBe("com.ffacilite.mobile");
+});
+
+test("site : le jeton est validé par Apple avec l'identifiant de service du SITE, gardé avec cet identifiant, et révoqué avec lui", async () => {
+  const j = await jetons();
+  const config = j.configurationApple(ENV);
+  const base = baseJetons();
+  const envois = [];
+  const appel = async (url, options) => (envois.push([url, new URLSearchParams(options.body)]), reponse(200, { id_token: idToken("apple-de-A") }));
+  expect(await j.enregistrerJetonAppleDuSite({ admin: base, config, user: personne, jetonActualisation: "rafraichir-site", appel })).toBe(true);
+  // validation : échange du jeton d'actualisation, avec le client du site, secret signé pour le site
+  const [urlValidation, champs] = envois[0];
+  expect(urlValidation).toBe("https://appleid.apple.com/auth/token");
+  expect(champs.get("grant_type")).toBe("refresh_token");
+  expect(champs.get("client_id")).toBe("com.ffacilite.web");
+  expect(lireJwt(champs.get("client_secret").split(".")[1]).sub).toBe("com.ffacilite.web");
+  // gardé chiffré, avec l'identifiant utilisé
+  expect(base.lignes[A].client_id).toBe("com.ffacilite.web");
+  expect(base.lignes[A].jeton_chiffre).not.toContain("rafraichir-site");
+  // révoqué avec le MÊME identifiant (pas celui de l'iPhone)
+  expect(await j.revoquerJetonApple({ admin: base, config, userId: A, appel })).toBe(true);
+  const [urlRevocation, revocation] = envois.at(-1);
+  expect(urlRevocation).toBe("https://appleid.apple.com/auth/revoke");
+  expect(revocation.get("client_id")).toBe("com.ffacilite.web");
+  expect(revocation.get("token")).toBe("rafraichir-site");
+  expect(lireJwt(revocation.get("client_secret").split(".")[1]).sub).toBe("com.ffacilite.web");
+});
+
+test("site : le jeton d'une autre personne, sans identité Apple, ou vide n'est pas gardé ; une ligne ancienne sans identifiant se révoque comme l'iPhone", async () => {
+  const j = await jetons();
+  const config = j.configurationApple(ENV);
+  const base = baseJetons();
+  const appel = (sub) => async () => reponse(200, { id_token: idToken(sub) });
+  expect(await j.enregistrerJetonAppleDuSite({ admin: base, config, user: personne, jetonActualisation: "x", appel: appel("quelqu-un-d-autre") })).toBe(false);
+  expect(await j.enregistrerJetonAppleDuSite({ admin: base, config, user: { id: A, identities: [] }, jetonActualisation: "x", appel: appel("apple-de-A") })).toBe(false);
+  expect(await j.enregistrerJetonAppleDuSite({ admin: base, config, user: personne, jetonActualisation: "", appel: appel("apple-de-A") })).toBe(false);
+  expect(base.lignes).toEqual({});
+  // ligne enregistrée avant l'ajout de la colonne : pas d'identifiant → iPhone ; un identifiant inconnu ne devient jamais un client_id envoyé à Apple
+  const envois = [];
+  const garde = async (url, options) => (envois.push(new URLSearchParams(options.body)), reponse(200, {}));
+  for (const client_id of [undefined, "n-importe-quoi"]) {
+    const ancienne = baseJetons({ [A]: { jeton_chiffre: j.chiffrer("r", config.cle, A), client_id } });
+    await j.revoquerJetonApple({ admin: ancienne, config, userId: A, appel: garde });
+    expect(envois.at(-1).get("client_id")).toBe("com.ffacilite.mobile");
+  }
+});
+
+test("migration et retour de connexion : la colonne client_id existe, le site garde le jeton sans jamais bloquer la connexion", () => {
+  const lire = (p) => fs.readFileSync(path.join(__dirname, "../..", p), "utf8").replace(/\r\n/g, "\n");
+  expect(lire("supabase/migrations/20261213120000_jetons_apple.sql")).toContain("client_id text NOT NULL DEFAULT 'com.ffacilite.mobile'");
+  const route = lire("src/app/auth/callback/route.js");
+  expect(route).toContain("enregistrerJetonAppleDuSite");
+  expect(route).toContain("provider_refresh_token");
+  // l'appel est dans un try/catch qui journalise le message seul (jamais le jeton)
+  const i = route.indexOf("enregistrerJetonAppleDuSite({");
+  expect(route.slice(i - 200, i + 600)).toMatch(/try \{[\s\S]*\} catch \(e\) \{\s*console\.error\("\[Jeton Apple\] Non enregistré \(site\) :", e\?\.message\);/);
+  expect(route).not.toMatch(/console\.\w+\([^)]*jetonApple[^)]*\)/);
+});
