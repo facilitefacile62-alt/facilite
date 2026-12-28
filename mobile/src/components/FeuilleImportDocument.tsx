@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ReactElement } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import { useRef, useState, type ReactElement } from 'react';
+import { Alert, Modal, Platform, Pressable, Text, View } from 'react-native';
 
 import { useAuth } from '@/context/AuthContext';
-import { ajouterDocument, verifierLimiteDocuments, type DocumentProfil, type SourceDocument } from '@/lib/documents';
+import { choisirFichierDocument, importerFichierDocument, verifierLimiteDocuments, type DocumentProfil, type SourceDocument } from '@/lib/documents';
+import { classerErreur, horloge, messageImport } from '@/lib/importDocumentLogique';
+import { journaliserEchecImport } from '@/lib/journalImport';
 
 // « Importer un document » (choix du 21/10/2026) : une feuille sombre posée en bas de l'écran, avec trois ronds — Document
 // (fichier PDF), Caméra (prendre une photo), Galerie (choisir une photo). Elle s'ouvre sur place, sans changer d'écran ;
@@ -23,6 +25,10 @@ export function useImportDocument(onAjoute?: (d: DocumentProfil) => void): {
   const [visible, setVisible] = useState(false);
   const [occupe, setOccupe] = useState(false);
 
+  // Sur iPhone, un sélecteur (fichiers, photos, appareil photo) ouvert PENDANT que cette feuille se ferme n'apparaît jamais et sa promesse ne se
+  // termine jamais : l'écran « Envoi en cours… » tournait sans fin, sans message. On attend donc la fin de la fermeture (onDismiss) avant de l'ouvrir.
+  const choixEnAttente = useRef<SourceDocument | null>(null);
+
   const ouvrir = () => {
     if (!user?.id) {
       Alert.alert('Connexion requise', 'Connectez-vous pour importer un document.');
@@ -31,25 +37,67 @@ export function useImportDocument(onAjoute?: (d: DocumentProfil) => void): {
     if (occupe) return;
     verifierLimiteDocuments(user.id)
       .then(() => setVisible(true))
-      .catch((e: Error) => Alert.alert('Ajout impossible', e.message));
+      .catch((e: unknown) => {
+        const erreur = classerErreur(e, 'liste');
+        Alert.alert('Ajout impossible', erreur.code.endsWith('-regle') ? e instanceof Error ? e.message : messageImport(erreur) : messageImport(erreur));
+      });
+  };
+
+  /** Choix du fichier (sans « Envoi en cours »), puis envoi borné dans le temps ; toute erreur est expliquée, journalisée sans donnée personnelle, et proposée en « Réessayer ». */
+  const lancer = async (source: SourceDocument) => {
+    if (!user?.id) return;
+    let fichier = null;
+    let debut = horloge();
+    try {
+      fichier = await choisirFichierDocument(source);
+      if (!fichier) return;
+      setOccupe(true);
+      debut = horloge();
+      const d = await importerFichierDocument(user.id, fichier);
+      onAjoute?.(d);
+      Alert.alert('Document ajouté', `« ${d.titre} » est dans Profil > Documents.`);
+    } catch (e) {
+      const erreur = classerErreur(e, 'envoi');
+      journaliserEchecImport(erreur, e, { type: fichier?.mimeType, tailleOctets: fichier?.size, dureeMs: horloge() - debut }).catch(() => {});
+      Alert.alert('Import impossible', messageImport(erreur), [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Réessayer', onPress: () => choisir(source) },
+      ]);
+    } finally {
+      setOccupe(false);
+    }
   };
 
   const choisir = (source: SourceDocument) => {
-    setVisible(false);
     if (!user?.id) return;
-    setOccupe(true);
-    ajouterDocument(user.id, source)
-      .then((d) => {
-        if (!d) return;
-        onAjoute?.(d);
-        Alert.alert('Document ajouté', `« ${d.titre} » est dans Profil > Documents.`);
-      })
-      .catch((e: Error) => Alert.alert('Ajout impossible', e.message))
-      .finally(() => setOccupe(false));
+    if (visible && Platform.OS === 'ios') {
+      // La feuille est encore ouverte : on la ferme et on lance le choix quand iOS a fini de la fermer.
+      choixEnAttente.current = source;
+      setVisible(false);
+      // Filet de sécurité si iOS n'appelait pas onDismiss (feuille déjà fermée) : on lance quand même après 700 ms.
+      setTimeout(() => {
+        const s = choixEnAttente.current;
+        if (s) {
+          choixEnAttente.current = null;
+          lancer(s);
+        }
+      }, 700);
+      return;
+    }
+    setVisible(false);
+    lancer(source);
+  };
+
+  const finDeFermeture = () => {
+    const s = choixEnAttente.current;
+    if (s) {
+      choixEnAttente.current = null;
+      lancer(s);
+    }
   };
 
   const feuille = (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => setVisible(false)} onDismiss={finDeFermeture}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' }} onPress={() => setVisible(false)}>
         <Pressable
           onPress={() => {}}

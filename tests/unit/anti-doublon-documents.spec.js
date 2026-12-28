@@ -44,7 +44,7 @@ test("règle : une photo prise à l'appareil (sans nom) n'est jamais un doublon 
 test("import : le contrôle a lieu AVANT l'envoi du fichier, avec un message clair, et la taille est rangée pour les prochaines fois", () => {
   const d = lire("mobile/src/lib/documents.ts");
   expect(d).toContain("import { documentDejaPresent } from '@/lib/doublonDocumentLogique';");
-  const iControle = d.indexOf("const doublon = documentDejaPresent({ nom: fichier.name, taille: fichier.size }, await chargerMesDocuments(userId));");
+  const iControle = d.indexOf("const doublon = documentDejaPresent({ nom: fichier.name, taille: fichier.size }, await avecDelai(chargerMesDocuments(userId), DELAIS_IMPORT_MS.liste, 'liste'));");
   const iEnvoi = d.indexOf(".upload(chemin, octets");
   expect(iControle).toBeGreaterThan(0);
   expect(iEnvoi).toBeGreaterThan(iControle); // rien n'est envoyé si c'est un doublon
@@ -54,6 +54,8 @@ test("import : le contrôle a lieu AVANT l'envoi du fichier, avec un message cla
   // la taille se lit avec content->>size : jamais tout le contenu (qui peut être un CV entier)
   expect(d).toContain("taille:content->>size");
   expect(d).not.toMatch(/\.select\('id, title, type, file_url, created_at, content/);
-  // l'écran d'import affiche l'erreur (« Ajout impossible »)
-  expect(lire("mobile/src/components/FeuilleImportDocument.tsx")).toContain("Alert.alert('Ajout impossible', e.message)");
+  // l'écran d'import affiche l'erreur : la limite de documents garde son titre « Ajout impossible » et son message ; un échec d'envoi dit « Le document n'a pas pu être importé » (voir import-document-delai.spec.js)
+  const ecran = lire("mobile/src/components/FeuilleImportDocument.tsx");
+  expect(ecran).toContain("Alert.alert('Ajout impossible'");
+  expect(ecran).toContain("e instanceof Error ? e.message");
 });
