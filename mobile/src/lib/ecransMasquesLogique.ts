@@ -39,7 +39,7 @@ export const CHEMINS_RETIRES_BOUTIQUE = [
   '/extracteur', '/fonctionnalites', '/mon-profil/scanner-document', '/marketplace/scanner-document',
   '/register', '/verifiez-votre-email', '/forgot-password', '/nouveau-mot-de-passe',
   '/mon-profil/achat-cv-apercu', '/mon-profil/achat-cv-payer', '/marketplace/vendre/facturation',
-  '/marketplace/commandes', '/marketplace/suivi', '/marketplace/vendre/commandes-recues', '/marketplace/livraisons',
+  '/marketplace/commandes', '/marketplace/suivi', '/marketplace/rubrique', '/marketplace/vendre/commandes-recues', '/marketplace/livraisons',
   '/marketplace/livraisons-disponibles', '/marketplace/vendre/livreur', '/marketplace/trouver-livreur', '/marketplace/voyages',
   '/marketplace/mes-voyages', '/marketplace/voyage-suivi', '/marketplace/groupages', '/marketplace/rejoindre-groupage',
 ];

@@ -65,7 +65,7 @@ export function LigneMenu({
   );
 }
 
-/** Ligne à interrupteur (maquette 79). `bientot` : réglage sans fonction réelle derrière, grisé et signalé. */
+/** Ligne à interrupteur (maquette 79). Un réglage sans fonction réelle derrière n'est pas affiché du tout (plus de « Bientôt disponible »). */
 export function LigneBascule({
   emoji,
   titre,
@@ -73,7 +73,6 @@ export function LigneBascule({
   valeur,
   onChange,
   occupe,
-  bientot,
   derniere,
 }: {
   emoji: string;
@@ -82,7 +81,6 @@ export function LigneBascule({
   valeur: boolean;
   onChange: (v: boolean) => void;
   occupe?: boolean;
-  bientot?: boolean;
   derniere?: boolean;
 }) {
   return (
@@ -93,13 +91,13 @@ export function LigneBascule({
       <View className="flex-1 min-w-0">
         <Text className="text-[14.5px] font-extrabold text-[#1A1A1A]">{titre}</Text>
         <Text className="text-[11.5px] mt-0.5" style={{ color: 'rgba(0,0,0,0.45)' }}>
-          {bientot ? 'Bientôt disponible' : sous}
+          {sous}
         </Text>
       </View>
       <Switch
         value={valeur}
         onValueChange={onChange}
-        disabled={occupe || bientot}
+        disabled={occupe}
         trackColor={{ true: '#10B981' }}
       />
     </View>

@@ -21,6 +21,7 @@ const ECRANS_RETIRES = [
   "marketplace/vendre/facturation",
   "marketplace/commandes",
   "marketplace/suivi/[id]",
+  "marketplace/rubrique/[cle]", // « arrive dans une prochaine mise à jour » (Boost, livraison, réglages) : aucun bouton n'y mène, retiré pour l'examen Apple
   "marketplace/vendre/commandes-recues",
   "marketplace/livraisons",
   "marketplace/livraisons-disponibles",
