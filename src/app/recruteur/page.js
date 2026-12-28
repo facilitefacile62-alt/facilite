@@ -27,6 +27,7 @@ import { DETAILED_EDUCATION_LEVELS } from "@/lib/eligibility";
 import { useUnreadMessagesBadge } from "@/lib/useUnreadMessages";
 import CandidatsPotentielsOffre from "@/components/CandidatsPotentielsOffre";
 import BoiteReception from "@/components/recruteur/BoiteReception";
+import CandidaturesVerrouillees from "@/components/CandidaturesVerrouillees";
 import { infoStatut } from "@/lib/statutsCandidature";
 import { competencesReelles } from "@/lib/valeursExemple";
 import { contactSuffisant, MESSAGE_CONTACT_OBLIGATOIRE } from "@/lib/contactObligatoire";
@@ -2409,6 +2410,7 @@ export default function RecruteurDashboardPage() {
         )}
 
         {activeTab === "candidatures" && (
+          {estGratuit && <CandidaturesVerrouillees nbAnciennes={myApplications.length} />}
           <BoiteReception onEntretien={handleStartInterview} entretienEnCoursId={startingInterviewId} toast={triggerToast} />
         )}
 

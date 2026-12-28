@@ -35,22 +35,15 @@ test("page recruteur : la formule est lue côté serveur, et le contact est exig
   expect(src.split("triggerToast(MESSAGE_CONTACT_OBLIGATOIRE)").length - 1).toBe(2);
 });
 
-test("onglet Candidatures : bandeau cadenas + filtres fermés en Gratuit, filtres actifs sinon, liste jamais vidée côté Gratuit", () => {
+test("onglet Candidatures : le bandeau cadenas reste affiché en Gratuit, juste au-dessus de la boîte de réception par offre", () => {
   const src = lire("src/app/recruteur/page.js");
-  expect(src).toContain("{estGratuit && <CandidaturesVerrouillees nbAnciennes={myApplications.length} />}");
-  // les 4 filtres + le tri sont désactivés en Gratuit
-  for (const etiquette of ['aria-label="Filtrer par offre"', 'aria-label="Filtrer par statut"', 'aria-label="Score minimum"', 'aria-label="Ville du poste"']) {
-    const i = src.indexOf(etiquette);
-    expect(i, etiquette).toBeGreaterThan(-1);
-    expect(src.slice(i, i + 400)).toContain("disabled={estGratuit}");
-  }
-  // en Gratuit, la fonction renvoie la liste TELLE QUELLE (les anciennes candidatures restent visibles, rien n'est filtré)
-  const debut = src.indexOf("const candidaturesAffichees = (() => {");
-  expect(debut).toBeGreaterThan(-1);
-  expect(src.slice(debut, debut + 200)).toContain("if (estGratuit) return liste;");
-  // les critères de la décision : offre, statut, score minimum, ville, tri par score
-  const corps = src.slice(debut, debut + 1200);
-  for (const critere of ["filtreOffre", "filtreStatut", "scoreMin", "filtreVille", "sortByScore"]) expect(corps).toContain(critere);
+  const bandeau = "{estGratuit && <CandidaturesVerrouillees nbAnciennes={myApplications.length} />}";
+  expect(src).toContain(bandeau);
+  // le bandeau est juste avant la boîte de réception (qui remplace l'ancien tableau : ses filtres sont ceux de la boîte, pas ceux de l'ancienne page)
+  const i = src.indexOf(bandeau);
+  expect(src.slice(i, i + 400)).toContain("<BoiteReception");
+  // l'ancien tableau et ses états de filtre ne sont plus dans la page (sinon deux listes de candidatures côte à côte)
+  for (const ancien of ["candidaturesAffichees", "setFiltreOffre", "setScoreMin", "setSortByScore"]) expect(src).not.toContain(ancien);
 });
 
 test("bandeau cadenas (site) : propose Essentiel, annonce que les anciennes candidatures restent visibles", () => {

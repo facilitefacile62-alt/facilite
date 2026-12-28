@@ -73,7 +73,8 @@ test("rien n'est promis qui n'existe pas : aucune option « Bientôt », aucune 
   expect(c).toContain("BADGE_VERIFIE.titre");
   // ce qui est annoncé existe : candidatures + CV, messagerie, matching IA dans l'espace recruteur
   const p = lire("src/app/recruteur/page.js");
-  expect(p).toContain("getSignedCvUrl(application.cv_url)");
+  // les candidatures et leur CV sont dans la boîte de réception par offre (le CV s'ouvre par une route serveur, lien signé de 60 secondes)
+  expect(p).toContain("<BoiteReception");
   expect(p).toContain('setActiveTab("rag-matching")');
   expect(p).toContain("/api/recruteur/rag-matching");
   expect(lire("src/components/RecruteurSidebar.jsx")).toContain('href="/messagerie"');
