@@ -43,14 +43,17 @@ test("règle : une photo prise à l'appareil (sans nom) n'est jamais un doublon 
 
 test("import : le contrôle a lieu AVANT l'envoi du fichier, avec un message clair, et la taille est rangée pour les prochaines fois", () => {
   const d = lire("mobile/src/lib/documents.ts");
+  const flux = lire("mobile/src/lib/importDocumentFlux.ts");
   expect(d).toContain("import { documentDejaPresent } from '@/lib/doublonDocumentLogique';");
-  const iControle = d.indexOf("const doublon = documentDejaPresent({ nom: fichier.name, taille: fichier.size }, await avecDelai(chargerMesDocuments(userId), DELAIS_IMPORT_MS.liste, 'liste'));");
-  const iEnvoi = d.indexOf(".upload(chemin, octets");
+  expect(d).toContain("const doublon = documentDejaPresent({ nom: f.name ?? '', taille: f.size }, await chargerMesDocuments(userId));");
+  const iControle = flux.indexOf("deps.verifierDoublon(");
+  const iEnvoi = flux.indexOf("deps.envoyer(");
   expect(iControle).toBeGreaterThan(0);
   expect(iEnvoi).toBeGreaterThan(iControle); // rien n'est envoyé si c'est un doublon
   expect(d).toContain("est déjà dans votre profil. Supprimez-le d'abord si vous voulez en importer une autre version.");
-  expect(d).toContain("if (fichier.name) {"); // pas de nom (photo prise à l'appareil) : pas de contrôle
-  expect(d).toContain("size: typeof fichier.size === 'number' ? fichier.size : null");
+  expect(flux).toContain("if (fichier.name) await avecDelai(deps.verifierDoublon"); // pas de nom (photo prise à l'appareil) : pas de contrôle
+  expect(flux).toContain("taille: typeof fichier.size === 'number' ? fichier.size : null");
+  expect(d).toContain("size: taille");
   // la taille se lit avec content->>size : jamais tout le contenu (qui peut être un CV entier)
   expect(d).toContain("taille:content->>size");
   expect(d).not.toMatch(/\.select\('id, title, type, file_url, created_at, content/);

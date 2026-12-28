@@ -55,10 +55,16 @@ test.describe("Import de document : jamais d'attente infinie", () => {
       const m = messageImport(e);
       expect(m.startsWith("Le document n'a pas pu être importé : ")).toBe(true);
       expect(m).toMatch(attendu);
-      expect(m).toMatch(/\(Code : [a-z]+-[a-z]+\)/);
-      // Jamais le texte technique brut de l'outil.
-      if (!/lourd/.test(brut)) expect(m).not.toContain(brut);
+      expect(m).toMatch(/\(Code : [a-z]+-[a-z]+( · cause : [^)]+)?\)/);
+      // La phrase lue par la personne n'est jamais le texte technique brut ; la cause courte est donnée À PART, après le code (pour une capture d'écran).
+      const phrase = m.split("\n\n(Code")[0];
+      if (!/lourd/.test(brut)) expect(phrase).not.toContain(brut);
+      if (!/lourd/.test(brut) && !/Lecture du fichier impossible/.test(brut)) expect(m).toContain('cause : ');
     }
+    // La cause affichée est courte (80 caractères) et ne contient aucune donnée personnelle.
+    const long = classerErreur(new Error("boum awa.kebe@gmail.com " + "x".repeat(300)), "envoi");
+    expect(long.detail.length).toBeLessThanOrEqual(80);
+    expect(messageImport(long)).not.toContain("awa.kebe");
   });
 
   test("le journal ne contient AUCUNE donnée personnelle : ni nom de fichier, ni identifiant, ni e-mail, ni chemin", () => {
@@ -86,25 +92,36 @@ test.describe("Import de document : jamais d'attente infinie", () => {
 
 test.describe("Import de document : câblage dans l'application", () => {
   test("chaque étape de l'envoi est bornée par un délai", () => {
-    const src = lire("mobile/src/lib/documents.ts");
+    const flux = lire("mobile/src/lib/importDocumentFlux.ts");
     for (const etape of ["liste", "lecture", "envoi", "enregistrement"]) {
-      expect(src).toMatch(new RegExp(`DELAIS_IMPORT_MS\\.${etape}`));
+      expect(flux).toMatch(new RegExp(`delais\\.${etape}`));
     }
-    expect(src).toContain("avecDelai(fichierEnOctets(fichier.uri)");
-    expect(src).toMatch(/avecDelai\(\s*supabase\.storage\.from\(BUCKET\)\.upload/);
-    expect(src).toContain("lecteur.onabort");
+    expect(flux).toContain("avecDelai(deps.lireOctets(");
+    expect(flux).toContain("avecDelai(deps.envoyer(");
+    expect(flux).toContain("avecDelai(deps.trouverLigne(");
+    expect(flux).toContain("avecDelai(deps.verifierDoublon(");
+    const src = lire("mobile/src/lib/documents.ts");
     expect(src).toContain("verifierLimiteDocuments");
     expect(src).toMatch(/verifierLimiteDocuments[\s\S]*avecDelai\(chargerMesDocuments/);
+    // Plus de Blob ni de FileReader (sous Expo SDK 58, blob() repasse par le base64 de React Native) : lecture directe en octets.
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    expect(code).not.toContain("FileReader");
+    expect(code).not.toContain(".blob()");
+    expect(code).toContain("reponse.arrayBuffer()");
   });
 
   test("le choix du fichier ne fait PAS tourner « Envoi en cours » : le voyant n'est allumé qu'après le choix", () => {
     const src = lire("mobile/src/components/FeuilleImportDocument.tsx");
-    const iChoix = src.indexOf("await choisirFichierDocument(source)");
-    const iOccupe = src.indexOf("setOccupe(true)");
-    expect(iChoix).toBeGreaterThan(-1);
-    expect(iOccupe).toBeGreaterThan(iChoix);
+    const debutLancer = src.indexOf("const lancer = async");
+    const finLancer = src.indexOf("const choisir = ");
+    const lancer = src.slice(debutLancer, finLancer);
+    expect(debutLancer).toBeGreaterThan(-1);
+    // Le choix du fichier a lieu dans « lancer », qui n'allume jamais le voyant ; le voyant ne s'allume que dans « executer », APRÈS le choix.
+    expect(lancer).toContain("await choisirFichierDocument(source)");
+    expect(lancer).not.toContain("setOccupe");
+    expect(lancer.indexOf("await choisirFichierDocument(source)")).toBeLessThan(lancer.indexOf("await executer("));
     expect(src.match(/setOccupe\(true\)/g)).toHaveLength(1);
-    expect(src).toContain("finally {\n      setOccupe(false);");
+    expect(src).toContain("finally {\n      enCours.current = false;\n      setOccupe(false);");
   });
 
   test("sur iPhone, le sélecteur s'ouvre APRÈS la fermeture de la feuille (onDismiss + filet de sécurité)", () => {

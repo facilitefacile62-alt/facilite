@@ -3,31 +3,46 @@ import { useRef, useState, type ReactElement } from 'react';
 import { Alert, Modal, Platform, Pressable, Text, View } from 'react-native';
 
 import { useAuth } from '@/context/AuthContext';
-import { choisirFichierDocument, importerFichierDocument, verifierLimiteDocuments, type DocumentProfil, type SourceDocument } from '@/lib/documents';
-import { classerErreur, horloge, messageImport } from '@/lib/importDocumentLogique';
+import {
+  choisirFichierDocument,
+  importerFichierDocument,
+  verifierLimiteDocuments,
+  type DocumentProfil,
+  type FichierChoisi,
+  type SourceDocument,
+} from '@/lib/documents';
+import { classerErreur, horloge, LIBELLE_ETAPE, messageImport, nouvelEtatImport, type EtapeImport, type EtatImport } from '@/lib/importDocumentLogique';
 import { journaliserEchecImport } from '@/lib/journalImport';
 
 // « Importer un document » (choix du 21/10/2026) : une feuille sombre posée en bas de l'écran, avec trois ronds — Document
-// (fichier PDF), Caméra (prendre une photo), Galerie (choisir une photo). Elle s'ouvre sur place, sans changer d'écran ;
-// la limite de 2 documents est vérifiée avant de l'ouvrir.
+// (fichier PDF, Word ou photo), Caméra (prendre une photo), Galerie (choisir une photo). Elle s'ouvre sur place, sans changer
+// d'écran ; la limite de 2 documents est vérifiée avant de l'ouvrir.
 const CHOIX: { id: SourceDocument; libelle: string; icone: keyof typeof Ionicons.glyphMap; couleur: string }[] = [
   { id: 'pdf', libelle: 'Document', icone: 'document-text', couleur: '#8B5CF6' },
   { id: 'camera', libelle: 'Caméra', icone: 'camera', couleur: '#EC4899' },
   { id: 'photo', libelle: 'Galerie', icone: 'images', couleur: '#3B82F6' },
 ];
 
+/** Un import qui a échoué : ce qu'il faut pour le reprendre là où il s'est arrêté. */
+type EssaiEnCours = { source: SourceDocument; fichier: FichierChoisi; etat: EtatImport };
+
 export function useImportDocument(onAjoute?: (d: DocumentProfil) => void): {
   ouvrir: () => void;
   occupe: boolean;
+  /** Étape en cours (« Envoi du fichier… ») ; null quand rien n'est en cours. */
+  etape: string | null;
   feuille: ReactElement;
 } {
   const { user } = useAuth();
   const [visible, setVisible] = useState(false);
   const [occupe, setOccupe] = useState(false);
+  const [etape, setEtape] = useState<string | null>(null);
 
   // Sur iPhone, un sélecteur (fichiers, photos, appareil photo) ouvert PENDANT que cette feuille se ferme n'apparaît jamais et sa promesse ne se
   // termine jamais : l'écran « Envoi en cours… » tournait sans fin, sans message. On attend donc la fin de la fermeture (onDismiss) avant de l'ouvrir.
   const choixEnAttente = useRef<SourceDocument | null>(null);
+  const enCours = useRef(false);
+  const dernierEssai = useRef<EssaiEnCours | null>(null);
 
   const ouvrir = () => {
     if (!user?.id) {
@@ -39,33 +54,62 @@ export function useImportDocument(onAjoute?: (d: DocumentProfil) => void): {
       .then(() => setVisible(true))
       .catch((e: unknown) => {
         const erreur = classerErreur(e, 'liste');
-        Alert.alert('Ajout impossible', erreur.code.endsWith('-regle') ? e instanceof Error ? e.message : messageImport(erreur) : messageImport(erreur));
+        Alert.alert('Ajout impossible', erreur.code.endsWith('-regle') ? (e instanceof Error ? e.message : messageImport(erreur)) : messageImport(erreur));
       });
   };
 
-  /** Choix du fichier (sans « Envoi en cours »), puis envoi borné dans le temps ; toute erreur est expliquée, journalisée sans donnée personnelle, et proposée en « Réessayer ». */
-  const lancer = async (source: SourceDocument) => {
-    if (!user?.id) return;
-    let fichier = null;
-    let debut = horloge();
+  /** Envoi borné dans le temps d'un fichier déjà choisi (première fois ou reprise). Toute erreur : message avec code et cause, journal sans donnée personnelle, « Réessayer ». */
+  const executer = async (essai: EssaiEnCours) => {
+    if (!user?.id || enCours.current) return;
+    enCours.current = true;
+    setOccupe(true);
+    setEtape(LIBELLE_ETAPE.liste);
+    const debut = horloge();
     try {
-      fichier = await choisirFichierDocument(source);
-      if (!fichier) return;
-      setOccupe(true);
-      debut = horloge();
-      const d = await importerFichierDocument(user.id, fichier);
+      const d = await importerFichierDocument(user.id, essai.fichier, essai.etat, (e: EtapeImport) => {
+        if (e !== 'selection') setEtape(LIBELLE_ETAPE[e]);
+      });
+      dernierEssai.current = null;
       onAjoute?.(d);
       Alert.alert('Document ajouté', `« ${d.titre} » est dans Profil > Documents.`);
     } catch (e) {
       const erreur = classerErreur(e, 'envoi');
-      journaliserEchecImport(erreur, e, { type: fichier?.mimeType, tailleOctets: fichier?.size, dureeMs: horloge() - debut }).catch(() => {});
+      journaliserEchecImport(erreur, e, { type: essai.fichier.mimeType, tailleOctets: essai.fichier.size, dureeMs: horloge() - debut }).catch(() => {});
+      dernierEssai.current = essai;
+      Alert.alert('Import impossible', messageImport(erreur), [
+        { text: 'Annuler', style: 'cancel', onPress: () => (dernierEssai.current = null) },
+        { text: 'Réessayer', onPress: () => reessayer() },
+      ]);
+    } finally {
+      enCours.current = false;
+      setOccupe(false);
+      setEtape(null);
+    }
+  };
+
+  /** Reprend à l'étape qui a échoué (le fichier déjà envoyé n'est pas renvoyé). */
+  const reessayer = () => {
+    const essai = dernierEssai.current;
+    if (essai) executer(essai);
+  };
+
+  /** Choix du fichier (sans « Envoi en cours »), puis envoi. */
+  const lancer = async (source: SourceDocument) => {
+    if (!user?.id || enCours.current) return;
+    let fichier: FichierChoisi | null = null;
+    try {
+      fichier = await choisirFichierDocument(source);
+    } catch (e) {
+      const erreur = classerErreur(e, 'selection');
+      journaliserEchecImport(erreur, e, { type: null, tailleOctets: null, dureeMs: null }).catch(() => {});
       Alert.alert('Import impossible', messageImport(erreur), [
         { text: 'Annuler', style: 'cancel' },
         { text: 'Réessayer', onPress: () => choisir(source) },
       ]);
-    } finally {
-      setOccupe(false);
+      return;
     }
+    if (!fichier) return; // sélecteur fermé : ce n'est pas une erreur
+    await executer({ source, fichier, etat: nouvelEtatImport() });
   };
 
   const choisir = (source: SourceDocument) => {
@@ -113,10 +157,11 @@ export function useImportDocument(onAjoute?: (d: DocumentProfil) => void): {
               </Pressable>
             ))}
           </View>
+          <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11.5, textAlign: 'center', marginTop: 16 }}>PDF, Word ou photo · 10 Mo maximum</Text>
         </Pressable>
       </Pressable>
     </Modal>
   );
 
-  return { ouvrir, occupe, feuille };
+  return { ouvrir, occupe, etape, feuille };
 }

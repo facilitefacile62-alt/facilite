@@ -16,6 +16,7 @@ import { useAuth } from '@/context/AuthContext';
 import { usePaiementsAutorises } from '@/lib/biensNumeriques';
 import {
   badgeDocument,
+  estDocumentWord,
   chargerMesDocuments,
   dateLisible,
   supprimerDocument,
@@ -73,7 +74,7 @@ export default function ProfilScreen() {
   const rangeeOnglets = useRef<ScrollView>(null);
   const [documents, setDocuments] = useState<DocumentProfil[] | null>(null);
   const [erreur, setErreur] = useState(false);
-  const { ouvrir: importer, occupe: envoiEnCours, feuille: feuilleImport } = useImportDocument((nouveau) =>
+  const { ouvrir: importer, occupe: envoiEnCours, etape: etapeImport, feuille: feuilleImport } = useImportDocument((nouveau) =>
     setDocuments((liste) => [nouveau, ...(liste ?? [])])
   );
   const [boutique, setBoutique] = useState<MaBoutique | null>(null);
@@ -127,6 +128,10 @@ export default function ProfilScreen() {
     const url = await urlDocument(d.chemin);
     if (!url) {
       Alert.alert('Document indisponible', "Ce document n'a pas pu être ouvert.");
+      return;
+    }
+    if (estDocumentWord(d)) {
+      Linking.openURL(url).catch(() => Alert.alert('Ouverture impossible', "Aucune application n'a pu ouvrir ce document Word."));
       return;
     }
     router.push(`/document?url=${encodeURIComponent(url)}&titre=${encodeURIComponent(d.titre)}&image=${d.estImage ? '1' : '0'}`);
@@ -289,7 +294,7 @@ export default function ProfilScreen() {
                   <Ionicons name="add" size={16} color={BLEU} />
                 )}
                 <Text className="text-[13.5px] font-bold" style={{ color: BLEU }}>
-                  {envoiEnCours ? t('Envoi en cours…') : t('Ajouter mes documents')}
+                  {envoiEnCours ? t(etapeImport ?? 'Envoi en cours…') : t('Ajouter mes documents')}
                 </Text>
               </Pressable>
 

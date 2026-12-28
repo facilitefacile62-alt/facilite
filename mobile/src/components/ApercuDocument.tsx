@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-import { urlDocument, type DocumentProfil } from '@/lib/documents';
+import { estDocumentWord, urlDocument, type DocumentProfil } from '@/lib/documents';
 import { htmlPdf } from '@/lib/htmlPdf';
 
 // Vignette d'un document du profil : la PREMIÈRE PAGE du PDF (dessinée par pdf.js dans une petite WebView
@@ -24,7 +24,8 @@ export default function ApercuDocument({ document }: { document: DocumentProfil 
     };
   }, [document.chemin]);
 
-  const html = useMemo(() => (url && !document.estImage ? htmlPdf(url, { premiereSeulement: true }) : null), [url, document.estImage]);
+  const word = estDocumentWord(document);
+  const html = useMemo(() => (url && !document.estImage && !word ? htmlPdf(url, { premiereSeulement: true }) : null), [url, document.estImage, word]);
 
   return (
     <View className="absolute inset-0 items-center justify-center" pointerEvents="none">

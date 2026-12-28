@@ -9,11 +9,11 @@ export type EtapeImport = 'selection' | 'lecture' | 'envoi' | 'enregistrement' |
 
 /**
  * Délai maximum de chaque étape, en millisecondes. La sélection du fichier n'en a pas (la personne choisit à son rythme) : seules les étapes
- * que fait l'application elle-même sont bornées. Total pire cas : 160 s (2 min 40) avant un message d'erreur.
+ * que fait l'application elle-même sont bornées. Total pire cas : 175 s (2 min 55) avant un message d'erreur.
  */
 export const DELAIS_IMPORT_MS: Record<Exclude<EtapeImport, 'selection'>, number> = {
   liste: 20_000,
-  lecture: 30_000,
+  lecture: 45_000,
   envoi: 90_000,
   enregistrement: 20_000,
 };
@@ -22,11 +22,14 @@ export const DELAIS_IMPORT_MS: Record<Exclude<EtapeImport, 'selection'>, number>
 export class ErreurImport extends Error {
   etape: EtapeImport;
   code: string;
-  constructor(etape: EtapeImport, code: string, raison: string) {
+  /** Cause technique courte (80 caractères), nettoyée de toute donnée personnelle : affichée avec le code pour qu'une capture d'écran suffise à diagnostiquer. */
+  detail: string;
+  constructor(etape: EtapeImport, code: string, raison: string, detail = '') {
     super(raison);
     this.name = 'ErreurImport';
     this.etape = etape;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -49,7 +52,7 @@ export function avecDelai<T>(promesse: Promise<T>, ms: number, etape: EtapeImpor
 
 const RAISON_DELAI: Record<EtapeImport, string> = {
   selection: "le choix du fichier n'a pas répondu. Fermez puis rouvrez l'application, et réessayez.",
-  lecture: "la lecture du fichier a pris trop de temps. S'il est dans iCloud, ouvrez-le d'abord dans l'application Fichiers pour le télécharger sur le téléphone, puis réessayez.",
+  lecture: "le fichier n'a pas pu être lu à temps. S'il est dans iCloud et pas encore téléchargé, ouvrez-le d'abord dans l'application Fichiers (il se télécharge), puis réessayez.",
   envoi: "l'envoi a pris trop de temps. Vérifiez votre connexion internet puis réessayez.",
   enregistrement: "l'enregistrement dans votre profil a pris trop de temps. Vérifiez dans Profil > Documents si le document y est déjà, sinon réessayez.",
   liste: "la vérification de votre profil a pris trop de temps. Vérifiez votre connexion internet puis réessayez.",
@@ -62,34 +65,39 @@ const MESSAGES_METIER = [/trop lourd/i, /déjà dans votre profil/i, /au maximum
 export function classerErreur(e: unknown, etape: EtapeImport): ErreurImport {
   if (e instanceof ErreurImport) return e;
   const brut = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
-  if (MESSAGES_METIER.some((m) => m.test(brut))) return new ErreurImport(etape, `${etape}-regle`, brut.charAt(0).toLowerCase() + brut.slice(1));
+  const detail = nettoyerTexte(brut).slice(0, 80);
+  if (MESSAGES_METIER.some((m) => m.test(brut))) return new ErreurImport(etape, `${etape}-regle`, brut.charAt(0).toLowerCase() + brut.slice(1), detail);
   if (/network request failed|failed to fetch|fetch failed|internet|offline|timed? ?out|econn|enotfound|request aborted/i.test(brut)) {
-    return new ErreurImport(etape, `${etape}-reseau`, 'pas de connexion internet (ou connexion trop faible). Vérifiez-la puis réessayez.');
+    return new ErreurImport(etape, `${etape}-reseau`, 'pas de connexion internet (ou connexion trop faible). Vérifiez-la puis réessayez.', detail);
   }
   if (/jwt|token|not authenticated|session|invalid claim|unauthorized|401/i.test(brut)) {
-    return new ErreurImport(etape, `${etape}-session`, 'votre session a expiré. Déconnectez-vous puis reconnectez-vous, et réessayez.');
+    return new ErreurImport(etape, `${etape}-session`, 'votre session a expiré. Déconnectez-vous puis reconnectez-vous, et réessayez.', detail);
+  }
+  if (/quota atteint|plus de \d+ documents/i.test(brut)) {
+    return new ErreurImport(etape, `${etape}-quota`, "vous avez atteint le nombre maximum de documents importés. Supprimez-en un dans Profil > Documents, puis réessayez.", detail);
   }
   if (/row-level security|rls|not allowed|forbidden|permission|403|policy/i.test(brut)) {
-    return new ErreurImport(etape, `${etape}-droits`, "l'envoi n'est pas autorisé pour ce compte. Déconnectez-vous puis reconnectez-vous ; si cela continue, écrivez-nous depuis la page Contact.");
+    return new ErreurImport(etape, `${etape}-droits`, "l'envoi n'est pas autorisé pour ce compte. Déconnectez-vous puis reconnectez-vous ; si cela continue, écrivez-nous depuis la page Contact.", detail);
   }
   if (/exceeded the maximum|payload too large|entity too large|413|too large/i.test(brut)) {
-    return new ErreurImport(etape, `${etape}-taille`, 'le fichier est trop volumineux (10 Mo maximum).');
+    return new ErreurImport(etape, `${etape}-taille`, 'le fichier est trop volumineux (10 Mo maximum).', detail);
   }
   if (/mime|not supported|unsupported|invalid file|type de fichier/i.test(brut)) {
-    return new ErreurImport(etape, `${etape}-type`, "ce type de fichier n'est pas accepté (PDF ou photo uniquement).");
+    return new ErreurImport(etape, `${etape}-type`, "ce type de fichier n'est pas accepté (PDF, Word ou photo).", detail);
   }
   if (/PickingInProgress|already.*(picking|presenting)|MissingViewController|view controller/i.test(brut)) {
-    return new ErreurImport('selection', 'selection-occupee', "le choix du fichier n'a pas pu s'ouvrir. Fermez complètement l'application, rouvrez-la, et réessayez.");
+    return new ErreurImport('selection', 'selection-occupee', "le choix du fichier n'a pas pu s'ouvrir. Fermez complètement l'application, rouvrez-la, et réessayez.", detail);
   }
   if (/lecture du fichier|fichier vide|filereader|blob/i.test(brut)) {
-    return new ErreurImport('lecture', 'lecture-erreur', "le fichier n'a pas pu être lu. Choisissez-le de nouveau (s'il est dans iCloud, ouvrez-le d'abord dans l'application Fichiers).");
+    return new ErreurImport('lecture', 'lecture-erreur', "le fichier n'a pas pu être lu. Choisissez-le de nouveau (s'il est dans iCloud, ouvrez-le d'abord dans l'application Fichiers).", detail);
   }
-  return new ErreurImport(etape, `${etape}-inconnue`, 'une erreur inattendue est survenue. Réessayez.');
+  return new ErreurImport(etape, `${etape}-inconnue`, 'une erreur inattendue est survenue. Réessayez.', detail);
 }
 
 /** Message affiché à la personne : toujours « Le document n'a pas pu être importé : … », avec le code court pour nous le transmettre. */
 export function messageImport(e: ErreurImport): string {
-  return `Le document n'a pas pu être importé : ${e.message.replace(/\.?\s*$/, '')}.\n\n(Code : ${e.code})`;
+  const cause = e.detail ? ` · cause : ${e.detail}` : '';
+  return `Le document n'a pas pu être importé : ${e.message.replace(/\.?\s*$/, '')}.\n\n(Code : ${e.code}${cause})`;
 }
 
 /** Retire d'un texte technique tout ce qui pourrait identifier quelqu'un : e-mails, identifiants, chemins, adresses, longs numéros. */
@@ -147,3 +155,99 @@ export const horloge = (): number => Date.now();
 export function ajouterAuJournal(journal: EntreeJournalImport[], entree: EntreeJournalImport, max = 20): EntreeJournalImport[] {
   return [entree, ...journal].slice(0, max);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Types de fichiers acceptés, nom de stockage, état d'un import (règles pures, 28/12/2026).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Extensions acceptées : PDF, photos (jpeg, png, heic/heif, webp) et Word. Le contrôle se fait ICI, pas dans le sélecteur d'iOS. */
+export const EXTENSIONS_ACCEPTEES = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'doc', 'docx'];
+
+/** Liste montrée au sélecteur de fichiers. Si iOS la refuse, on retombe sur « tous les types » et on contrôle l'extension nous-mêmes. */
+export const TYPES_SELECTEUR_DOCUMENT = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/heic',
+  'image/heif',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+
+const EXTENSION_PAR_MIME: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'image/webp': 'webp',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+};
+
+const MIME_PAR_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  webp: 'image/webp',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+
+/**
+ * Extension « propre » (lettres et chiffres, 5 au plus) d'un fichier choisi. Le type MIME donné par le téléphone passe en premier (une photo dont le nom
+ * dit « .HEIC » mais dont le contenu est déjà du JPEG doit rester un .jpg), puis la fin du nom. Chaîne vide si on ne sait pas.
+ */
+export function extensionPropre(nom: string | null | undefined, mime: string | null | undefined): string {
+  const type = String(mime ?? '').toLowerCase().split(';')[0].trim();
+  if (EXTENSION_PAR_MIME[type]) return EXTENSION_PAR_MIME[type];
+  const m = /\.([A-Za-z0-9]{1,5})$/.exec(String(nom ?? '').trim());
+  return m ? m[1].toLowerCase() : '';
+}
+
+/** Contrôle le type du fichier et renvoie son extension propre et le type MIME à déclarer au stockage. Lève une ErreurImport claire sinon. */
+export function verifierTypeFichier(nom: string | null | undefined, mime: string | null | undefined): { extension: string; contentType: string } {
+  const extension = extensionPropre(nom, mime);
+  if (!EXTENSIONS_ACCEPTEES.includes(extension)) {
+    throw new ErreurImport('selection', 'selection-type', "ce type de fichier n'est pas accepté (PDF, Word ou photo).", extension ? `extension .${extension}` : 'extension inconnue');
+  }
+  return { extension, contentType: MIME_PAR_EXTENSION[extension] };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** UUID version 4 à partir de 16 octets aléatoires (fournis par l'appelant : expo-crypto sur le téléphone, une doublure dans les tests). */
+export function uuidDepuisOctets(octets: ArrayLike<number>): string {
+  const b = Array.from({ length: 16 }, (_, i) => (octets[i] ?? 0) & 255);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = b.map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Clé de stockage : `<id du compte>/<uuid>.<extension>`. Le nom d'origine du fichier (accents, espaces, parenthèses, apostrophes…) n'y est JAMAIS : il reste
+ * seulement dans la base (colonne title). Le dossier du compte est exigé par la règle d'envoi du stockage.
+ */
+export function cheminStockage(userId: string, uuid: string, extension: string): string {
+  if (!UUID_RE.test(userId) || !UUID_RE.test(uuid) || !/^[a-z0-9]{1,5}$/.test(extension)) {
+    throw new ErreurImport('envoi', 'envoi-chemin', "le nom de stockage n'a pas pu être préparé. Déconnectez-vous puis reconnectez-vous, et réessayez.");
+  }
+  return `${userId.toLowerCase()}/${uuid.toLowerCase()}.${extension}`;
+}
+
+/** Où en est un import : sert à reprendre à l'étape qui a échoué (sans renvoyer un fichier déjà envoyé, sans en créer un deuxième). */
+export type EtatImport = { chemin: string | null; envoye: boolean };
+export const nouvelEtatImport = (): EtatImport => ({ chemin: null, envoye: false });
+
+/** Texte affiché à côté de l'indicateur pendant l'import, étape par étape. */
+export const LIBELLE_ETAPE: Record<Exclude<EtapeImport, 'selection'>, string> = {
+  liste: 'Vérification du profil…',
+  lecture: 'Lecture du fichier…',
+  envoi: 'Envoi du fichier…',
+  enregistrement: 'Enregistrement dans votre profil…',
+};

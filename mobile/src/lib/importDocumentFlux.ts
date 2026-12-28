@@ -1,0 +1,118 @@
+// Déroulé d'un import de document (28/12/2026) : choix du fichier, puis liste → lecture → envoi → enregistrement.
+// Fichier PUR (aucun import React Native) : tout ce qui touche le téléphone ou Supabase est passé en paramètre, donc testable avec des doublures,
+// sans compte réel ni écriture en production.
+//
+// Garanties :
+//  - chaque étape a un délai maximum (DELAIS_IMPORT_MS) : jamais d'attente sans fin ;
+//  - un échec à n'importe quelle étape lève une ErreurImport claire (étape, code, cause courte) ;
+//  - la reprise (« Réessayer ») repart de l'étape qui a échoué : un fichier déjà envoyé n'est pas renvoyé, une ligne déjà créée n'est pas doublée ;
+//  - AUCUNE suppression de fichier, jamais (il n'existe d'ailleurs aucune fonction de suppression dans les dépendances).
+
+import {
+  avecDelai,
+  cheminStockage,
+  classerErreur,
+  DELAIS_IMPORT_MS,
+  ErreurImport,
+  TYPES_SELECTEUR_DOCUMENT,
+  verifierTypeFichier,
+  type EtapeImport,
+  type EtatImport,
+} from './importDocumentLogique';
+
+export type FichierChoisi = { uri: string; name?: string | null; size?: number | null; mimeType?: string | null };
+
+export const TAILLE_MAX_O = 10 * 1024 * 1024; // 10 Mo, comme le site
+
+/** Ce que renvoie le sélecteur de fichiers (même forme qu'expo-document-picker). */
+export type ResultatSelecteur = { canceled: boolean; assets?: FichierChoisi[] | null };
+
+/** Contrôles communs à tout fichier choisi (document, photo ou appareil photo) : taille, puis type (PDF, Word, photo). */
+export function controlerFichierChoisi(fichier: FichierChoisi): void {
+  if (typeof fichier.size === 'number' && fichier.size > TAILLE_MAX_O) {
+    throw new ErreurImport('selection', 'selection-taille', 'fichier trop lourd : 10 Mo maximum');
+  }
+  verifierTypeFichier(fichier.name, fichier.mimeType);
+}
+
+/**
+ * Choix d'un fichier dans « Fichiers ». Liste de types d'abord ; si iOS la refuse (erreur du sélecteur), nouvel essai avec « tous les types » et
+ * contrôle de l'extension par nous. Renvoie null si la personne a fermé le sélecteur. Aucun délai : elle prend son temps.
+ */
+export async function choisirDansFichiers(ouvrir: (types: string[] | string) => Promise<ResultatSelecteur>): Promise<FichierChoisi | null> {
+  let resultat: ResultatSelecteur;
+  try {
+    resultat = await ouvrir(TYPES_SELECTEUR_DOCUMENT);
+  } catch {
+    resultat = await ouvrir('*/*');
+  }
+  if (resultat.canceled || !resultat.assets?.length) return null;
+  const fichier = resultat.assets[0];
+  controlerFichierChoisi(fichier);
+  return fichier;
+}
+
+export type DepsImport<Doc> = {
+  /** Lève une erreur (message métier en français) si le même fichier est déjà dans le profil. */
+  verifierDoublon: (fichier: FichierChoisi) => Promise<void>;
+  /** Lit les octets du fichier local. `signal` est annulé quand le délai de lecture est dépassé. */
+  lireOctets: (uri: string, signal: AbortSignal) => Promise<Uint8Array>;
+  /** Envoie au stockage (clé déjà propre). Lève une erreur si le stockage refuse. */
+  envoyer: (chemin: string, octets: Uint8Array, contentType: string) => Promise<void>;
+  /** Ligne déjà créée pour cette clé (reprise après un délai dépassé), ou null. */
+  trouverLigne: (chemin: string) => Promise<Doc | null>;
+  enregistrer: (p: { chemin: string; titre: string; taille: number | null }) => Promise<Doc>;
+  /** Un UUID neuf (expo-crypto sur le téléphone). */
+  uuid: () => string;
+  /** Prévenu à chaque changement d'étape (pour l'affichage). */
+  surEtape?: (etape: EtapeImport) => void;
+  /** Délais de remplacement (tests). */
+  delais?: Partial<typeof DELAIS_IMPORT_MS>;
+};
+
+export async function importerFichier<Doc>(userId: string, fichier: FichierChoisi, etat: EtatImport, deps: DepsImport<Doc>): Promise<Doc> {
+  let etape: EtapeImport = 'liste';
+  const delais = { ...DELAIS_IMPORT_MS, ...deps.delais };
+  const passerA = (e: Exclude<EtapeImport, 'selection'>) => {
+    etape = e;
+    deps.surEtape?.(e);
+  };
+  try {
+    const { extension, contentType } = verifierTypeFichier(fichier.name, fichier.mimeType);
+
+    passerA('liste');
+    if (fichier.name) await avecDelai(deps.verifierDoublon(fichier), delais.liste, 'liste');
+
+    // La clé est choisie UNE fois par import : une reprise réutilise la même (pas de deuxième fichier).
+    if (!etat.chemin) etat.chemin = cheminStockage(userId, deps.uuid(), extension);
+
+    if (!etat.envoye) {
+      passerA('lecture');
+      const annulation = new AbortController();
+      let octets: Uint8Array;
+      try {
+        octets = await avecDelai(deps.lireOctets(fichier.uri, annulation.signal), delais.lecture, 'lecture');
+      } catch (e) {
+        annulation.abort();
+        throw e;
+      }
+      if (octets.length === 0) throw new ErreurImport('lecture', 'lecture-vide', 'le fichier est vide. Choisissez-le de nouveau.');
+      if (octets.length > TAILLE_MAX_O) throw new ErreurImport('lecture', 'lecture-taille', 'fichier trop lourd : 10 Mo maximum');
+
+      passerA('envoi');
+      await avecDelai(deps.envoyer(etat.chemin, octets, contentType), delais.envoi, 'envoi');
+      etat.envoye = true;
+    }
+
+    passerA('enregistrement');
+    const existante = await avecDelai(deps.trouverLigne(etat.chemin), delais.enregistrement, 'enregistrement');
+    if (existante) return existante;
+    return await avecDelai(
+      deps.enregistrer({ chemin: etat.chemin, titre: fichier.name || 'document', taille: typeof fichier.size === 'number' ? fichier.size : null }),
+      delais.enregistrement,
+      'enregistrement'
+    );
+  } catch (e) {
+    throw classerErreur(e, etape);
+  }
+}
