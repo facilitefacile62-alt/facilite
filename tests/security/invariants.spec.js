@@ -533,6 +533,10 @@ test.describe("Invariants de sécurité", () => {
       // les écritures de crédit passent par les adaptateurs (jetonsPaiement.js / formationCvPaiement.js), scopés par commande
       // (transition atomique pending → success, store_id). Rien n'est crédité sans la confirmation d'Orange.
       "src/lib/webhookOrange.js",
+      // Purge quotidienne (cron, CRON_SECRET exigé avant tout accès à la base) des comptes dont la suppression a été demandée il y a
+      // 30 jours ou plus et jamais annulée — 28/12/2026. Opération système par nature : elle traite TOUS les comptes échus (fichiers,
+      // puis compte, puis e-mail, voir src/lib/suppressionCompte/), aucun utilisateur précis à filtrer. Le test était déjà rouge sur main.
+      "src/app/api/cron/purge-deleted-accounts/route.js",
     ]);
 
     const unscoped = files.filter((f) => {
