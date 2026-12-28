@@ -461,6 +461,10 @@ test.describe("Invariants de sécurité", () => {
       // src/lib/webhookOrange.js, donc exactement les mêmes protections que les deux webhooks ci-dessus (jeton propre à la commande ou
       // secret global, journal d'idempotence, confirmation d'Orange de la référence ET du montant avant tout achat). Aucune session à exiger.
       "src/app/api/pay/cv-achat-webhook/route.js",
+      // Webhook des commandes de services FStore — 28/12/2026 : adaptateur (src/lib/paiement/orangeDirect.js) du même traitement commun src/lib/webhookOrange.js,
+      // donc mêmes protections (jeton propre à la commande ou secret global, journal d'idempotence, confirmation d'Orange de la référence, du montant ET de la devise
+      // avant tout passage à « payée »). Appelé par Orange, aucune session à exiger ; volontairement hors de l'interrupteur FStore.
+      "src/app/api/pay/fstore-webhook/route.js",
     ]);
 
     const unprotected = [...serverActionFiles, ...routeHandlerFiles].filter((f) => {

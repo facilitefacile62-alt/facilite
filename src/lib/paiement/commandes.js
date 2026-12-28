@@ -45,7 +45,7 @@ export async function creerCommande(admin, { userId, service, montants, fourniss
 export async function lireCommandeDeUtilisateur(admin, commandeId, userId) {
   const { data, error } = await admin
     .from(TABLE_COMMANDES)
-    .select(`${COLONNES_PUBLIQUES}, total_xof, user_id`)
+    .select(`${COLONNES_PUBLIQUES}, user_id`)
     .eq("id", commandeId)
     .eq("user_id", userId)
     .maybeSingle();
