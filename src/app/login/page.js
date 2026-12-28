@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState, useEffect } from "react";
+import { APPLE_WEB_ACTIF } from "@/lib/appleWeb";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -515,18 +516,20 @@ export default function LoginPage() {
               </svg>
               <span>{oauthLoading ? "Redirection..." : "Continuer avec Google"}</span>
             </button>
-
             {/* 1 bis. BOUTON APPLE — même route /auth/callback que Google. Le fournisseur « Apple » doit être activé dans Supabase
                 (Authentication → Providers) : tant qu'il ne l'est pas, le toucher affiche un message clair au lieu d'échouer en silence. */}
-            <button
-              type="button"
-              onClick={() => handleOAuthLogin("apple")}
-              disabled={oauthLoading}
-              className="w-full py-2.5 px-3.5 bg-black hover:bg-gray-900 border border-black text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#085041]/20 focus-visible:border-[#085041]"
-            >
-              <i className="fa-brands fa-apple text-base leading-none flex-shrink-0" aria-hidden="true"></i>
-              <span>{oauthLoading ? "Redirection..." : "Continuer avec Apple"}</span>
-            </button>
+
+            {APPLE_WEB_ACTIF && (
+              <button
+                type="button"
+                onClick={() => handleOAuthLogin("apple")}
+                disabled={oauthLoading}
+                className="w-full py-2.5 px-3.5 bg-black hover:bg-gray-900 border border-black text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#085041]/20 focus-visible:border-[#085041]"
+              >
+                <i className="fa-brands fa-apple text-base leading-none flex-shrink-0" aria-hidden="true"></i>
+                <span>{oauthLoading ? "Redirection..." : "Continuer avec Apple"}</span>
+              </button>
+            )}
 
             {/* 2. SÉPARATEUR OU AU CENTRE */}
             <div className="flex items-center justify-center my-2">

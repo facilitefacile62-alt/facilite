@@ -65,3 +65,24 @@ test("Apple : l'adresse est préparée SANS partir, vérifiée, puis suivie — 
   expect(h).toContain("return false;"); // erreur 4xx lisible = mal réglé
   expect(h).toContain("return null;"); // on ne sait pas = on laisse la connexion suivre son cours
 });
+
+test("interrupteur : le bouton « Continuer avec Apple » du site est CACHÉ tant que NEXT_PUBLIC_APPLE_WEB_ACTIF n'est pas « true » (connexion et inscription)", () => {
+  const interrupteur = lire("src/lib/appleWeb.js");
+  expect(interrupteur).toContain('export const APPLE_WEB_ACTIF = process.env.NEXT_PUBLIC_APPLE_WEB_ACTIF === "true";');
+  for (const page of ["src/app/login/page.js", "src/app/register/page.js"]) {
+    const c = lire(page);
+    expect(c, page).toContain('import { APPLE_WEB_ACTIF } from "@/lib/appleWeb";');
+    const i = c.indexOf("{APPLE_WEB_ACTIF && (");
+    expect(i, page).toBeGreaterThan(-1);
+    // le bouton Apple est DANS la condition, et rien d'autre n'affiche le texte Apple en dehors
+    const fin = c.indexOf(")}", i);
+    expect(c.slice(i, fin)).toContain("Continuer avec Apple");
+    expect(c.split("Continuer avec Apple").length - 1, page).toBe(1);
+  }
+});
+
+test("interrupteur : éteint par défaut (aucune valeur dans .env.example ne l'allume) et l'app iPhone ne le lit pas", () => {
+  const exemple = lire(".env.example");
+  expect(exemple).not.toMatch(/NEXT_PUBLIC_APPLE_WEB_ACTIF\s*=\s*true/);
+  expect(fs.existsSync(path.join(racine, "mobile/src/lib/appleWeb.js"))).toBe(false);
+});

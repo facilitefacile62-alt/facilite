@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { autorisationOauthPossible } from "@/lib/autorisationOauth";
+import { APPLE_WEB_ACTIF } from "@/lib/appleWeb";
 import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -231,15 +232,17 @@ function RegisterForm() {
               <span>{oauthLoading ? "Redirection..." : "Continuer avec Google"}</span>
             </button>
             {/* Bouton Apple — même route /auth/callback que Google ; le fournisseur doit être activé dans Supabase. */}
-            <button
-              type="button"
-              onClick={() => handleOAuthSignUp("apple")}
-              disabled={oauthLoading}
-              className="w-full py-3 px-4 bg-black border border-black hover:bg-gray-900 text-white font-bold text-sm rounded-xl transition flex items-center justify-center space-x-2.5 shadow-xs cursor-pointer disabled:opacity-60"
-            >
-              <i className="fa-brands fa-apple text-base leading-none" aria-hidden="true"></i>
-              <span>{oauthLoading ? "Redirection..." : "Continuer avec Apple"}</span>
-            </button>
+            {APPLE_WEB_ACTIF && (
+              <button
+                type="button"
+                onClick={() => handleOAuthSignUp("apple")}
+                disabled={oauthLoading}
+                className="w-full py-3 px-4 bg-black border border-black hover:bg-gray-900 text-white font-bold text-sm rounded-xl transition flex items-center justify-center space-x-2.5 shadow-xs cursor-pointer disabled:opacity-60"
+              >
+                <i className="fa-brands fa-apple text-base leading-none" aria-hidden="true"></i>
+                <span>{oauthLoading ? "Redirection..." : "Continuer avec Apple"}</span>
+              </button>
+            )}
   {erreurOauth && (
     <p role="alert" className="text-xs font-semibold text-red-500 bg-red-50 p-2.5 rounded-lg border border-red-100">
       ⚠️ {erreurOauth}
