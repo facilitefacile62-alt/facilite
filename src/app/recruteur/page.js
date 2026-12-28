@@ -2410,8 +2410,10 @@ export default function RecruteurDashboardPage() {
         )}
 
         {activeTab === "candidatures" && (
-          {estGratuit && <CandidaturesVerrouillees nbAnciennes={myApplications.length} />}
-          <BoiteReception onEntretien={handleStartInterview} entretienEnCoursId={startingInterviewId} toast={triggerToast} />
+          <>
+            {estGratuit && <CandidaturesVerrouillees nbAnciennes={myApplications.length} />}
+            <BoiteReception onEntretien={handleStartInterview} entretienEnCoursId={startingInterviewId} toast={triggerToast} />
+          </>
         )}
 
         {activeTab === "cvtheque" && (
