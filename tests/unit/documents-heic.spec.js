@@ -158,3 +158,18 @@ test.describe("branchement dans l'application", () => {
     expect(src).toMatch(/if \(estPhotoHeic\(fichier\.name, fichier\.mimeType\)\) \{\s*fichier = await convertirHeicEnJpeg\(fichier\);/);
   });
 });
+
+test.describe("accord avec le serveur et le site", () => {
+  test("les formats acceptés par l'application (hors HEIC, converti) sont exactement ceux que le serveur accepte, texte brut en plus", () => {
+    const source = lire("src/lib/validation.js");
+    const bloc = /ALLOWED_MIME_TYPES = new Set\(\[([\s\S]*?)\]\);/.exec(source);
+    const serveur = new Set([...bloc[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+    serveur.delete("text/plain");
+    const { EXTENSIONS_ACCEPTEES } = logique();
+    const MIME = { pdf: "application/pdf", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+    const app = new Set(EXTENSIONS_ACCEPTEES.filter((e) => e !== "heic" && e !== "heif").map((e) => MIME[e]));
+    expect([...app].sort()).toEqual([...serveur].sort());
+    // le HEIC n'est accepté que pour être converti
+    expect(EXTENSIONS_ACCEPTEES).toEqual(expect.arrayContaining(["heic", "heif"]));
+  });
+});
