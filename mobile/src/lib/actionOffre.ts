@@ -22,12 +22,17 @@ export type ChampsActionOffre = {
   applicationEmail?: string;
   contactEmail?: string;
   contactWhatsapp?: string;
+  // Formule Gratuit du recruteur (11/12/2026) : false = cette offre ne reçoit AUCUNE candidature dans Facilité, seulement son contact externe.
+  // Absent ou true = comportement inchangé (offres importées, serveur pas encore à jour).
+  candidaturesDansFacilite?: boolean | null;
 };
 
 export type ActionOffre =
   | { type: 'facilite'; email: string | null; libelle: string }
   | { type: 'externe'; url: string; libelle: string }
-  | { type: 'whatsapp'; url: string; libelle: string };
+  | { type: 'whatsapp'; url: string; libelle: string }
+  | { type: 'courriel'; url: string; libelle: string } // mailto: — contact externe seul
+  | { type: 'aucun'; url: string; libelle: string }; // aucun contact renseigné : bouton indisponible
 
 const LIBELLE_FACILITE = 'Postuler via Facilité';
 const LIBELLE_SITE = 'Postuler sur le site officiel';
@@ -88,7 +93,7 @@ function lienWhatsapp(telephone: string, o: ChampsActionOffre): string {
 
 const MOTS_PORTAIL = ['vacancy', 'sigof', 'mirador', 'forms', 'jobs', 'tzportal', 'lnkd.in', 'youthmedia', 'opportunites', 'apply'];
 
-export function resoudreActionOffre(o: ChampsActionOffre): ActionOffre {
+function resoudreActionOffreBase(o: ChampsActionOffre): ActionOffre {
   const lien = (o.externalLink ?? '').trim();
   const email = (o.applicationEmail || o.contactEmail || '').trim();
   const urlCandidature = (o.applicationUrl ?? '').trim();
@@ -126,4 +131,27 @@ export function resoudreActionOffre(o: ChampsActionOffre): ActionOffre {
 
   // 6. Candidature interne Facilité par défaut (sans adresse : la route applique son repli).
   return { type: 'facilite', email: null, libelle: LIBELLE_FACILITE };
+}
+
+export const LIBELLE_ECRIRE_EMAIL = 'Écrire par e-mail';
+export const LIBELLE_ECRIRE_WHATSAPP = 'Écrire sur WhatsApp';
+export const LIBELLE_CONTACT_NON_RENSEIGNE = 'Contact non renseigné';
+
+/**
+ * Que fait le bouton « Postuler » ? Même décision que le site (resolveOfferAction), avec la règle de la formule Gratuit : si l'offre est fermée aux
+ * candidatures dans Facilité (candidaturesDansFacilite === false), JAMAIS la feuille « Candidature Rapide » : seulement le contact externe
+ * (e-mail, WhatsApp, lien), ou « Contact non renseigné » (bouton indisponible). Le site officiel et WhatsApp ne passaient déjà pas par Facilité.
+ */
+export function resoudreActionOffre(o: ChampsActionOffre): ActionOffre {
+  const action = resoudreActionOffreBase(o);
+  if (o.candidaturesDansFacilite !== false || action.type !== 'facilite') return action;
+
+  const tel = detecterWhatsapp(o);
+  if (tel) return { type: 'whatsapp', url: lienWhatsapp(tel, o), libelle: LIBELLE_ECRIRE_WHATSAPP };
+  const courriel = (action.email || o.applicationEmail || o.contactEmail || '').trim();
+  if (courriel.includes('@')) {
+    const sujet = encodeURIComponent('Candidature - ' + (o.titre || "Offre d'emploi"));
+    return { type: 'courriel', url: 'mailto:' + courriel + '?subject=' + sujet, libelle: LIBELLE_ECRIRE_EMAIL };
+  }
+  return { type: 'aucun', url: '', libelle: LIBELLE_CONTACT_NON_RENSEIGNE };
 }

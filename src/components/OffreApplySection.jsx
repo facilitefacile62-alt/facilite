@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import ApplyModal from "@/components/ApplyModal";
-import { resolveOfferAction, extractOfferContactMethods } from "@/lib/offerContact";
+import { resolveOfferAction, extractOfferContactMethods, candidaturesFermeesDansFacilite } from "@/lib/offerContact";
+import ContactExterneSeul from "@/components/ContactExterneSeul";
 import { chargerNiveauxEtudes, comparerNiveaux } from "@/lib/niveauxEtudes";
 import { isOfferExpired } from "@/lib/offerExpiration";
 import Link from "next/link";
@@ -146,6 +147,15 @@ export default function OffreApplySection({ offer }) {
   const buttonColorClass = offerAction.buttonColorClass || "bg-blue-600 hover:bg-blue-700 text-white";
   const buttonIconClass = offerAction.iconClass || "fa-solid fa-arrow-up-right-from-square";
   const buttonLabel = offerAction.label || "Postuler via Facilité";
+
+  // Recruteur en formule Gratuit : AUCUNE candidature dans Facilité (ni bouton, ni formulaire, ni compteur « ont postulé via Facilité »), seulement son contact externe.
+  if (candidaturesFermeesDansFacilite(offer) && !expiree) {
+    return (
+      <div className="w-full">
+        <ContactExterneSeul offer={offer} />
+      </div>
+    );
+  }
 
   return (
     <>

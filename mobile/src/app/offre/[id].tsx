@@ -51,6 +51,7 @@ export default function FicheOffreScreen() {
         externalLink: offre.externalLink,
         applicationUrl: offre.applicationUrl,
         applicationEmail: offre.applicationEmail,
+        candidaturesDansFacilite: offre.candidaturesDansFacilite,
         contactEmail: offre.contactEmail,
         contactWhatsapp: offre.contactWhatsapp,
       })
@@ -174,10 +175,13 @@ export default function FicheOffreScreen() {
                 <Text className="text-[13px] font-black" style={{ color: TEXTE }}>{offre.posted}</Text>
                 <Text className="text-[11px] mt-0.5" style={{ color: TEXTE_DOUX }}>Publiée</Text>
               </View>
-              <View className="flex-1 rounded-2xl p-3 items-center" style={{ backgroundColor: BEIGE }}>
-                <Text className="text-[13px] font-black" style={{ color: '#047857' }}>{offre.applicantsCount}</Text>
-                <Text className="text-[11px] mt-0.5" style={{ color: TEXTE_DOUX }}>Candidats</Text>
-              </View>
+              {/* Offre d'un recruteur Gratuit : aucune candidature n'arrive dans Facilité, un compteur « 0 » n'aurait aucun sens (même règle que le site). */}
+              {offre.candidaturesDansFacilite !== false && (
+                <View className="flex-1 rounded-2xl p-3 items-center" style={{ backgroundColor: BEIGE }}>
+                  <Text className="text-[13px] font-black" style={{ color: '#047857' }}>{offre.applicantsCount}</Text>
+                  <Text className="text-[11px] mt-0.5" style={{ color: TEXTE_DOUX }}>Candidats</Text>
+                </View>
+              )}
             </View>
 
             {/* Visuel de l'offre : « Agrandir » en haut à droite, « ffacilite.com » en bas */}
@@ -220,16 +224,16 @@ export default function FicheOffreScreen() {
           </Pressable>
           <Pressable
             onPress={() => (action && action.type !== 'facilite' ? Linking.openURL(action.url).catch(() => {}) : setFeuilleOuverte(true))}
-            disabled={postulee}
+            disabled={postulee || action?.type === 'aucun'}
             accessibilityRole="button"
             className="flex-1 flex-row items-center justify-center gap-2 rounded-full"
             style={{
               height: 44,
               paddingHorizontal: 8,
-              backgroundColor: postulee ? '#D5F5E6' : action && action.type === 'whatsapp' ? '#25D366' : '#2563EB',
+              backgroundColor: postulee ? '#D5F5E6' : action && action.type === 'whatsapp' ? '#25D366' : action && action.type === 'aucun' ? '#D4D0C4' : '#2563EB',
             }}>
             <Ionicons
-              name={postulee ? 'checkmark-circle' : action && action.type === 'whatsapp' ? 'logo-whatsapp' : action && action.type === 'externe' ? 'open-outline' : 'paper-plane'}
+              name={postulee ? 'checkmark-circle' : action && action.type === 'whatsapp' ? 'logo-whatsapp' : action && action.type === 'externe' ? 'open-outline' : action && action.type === 'courriel' ? 'mail' : action && action.type === 'aucun' ? 'information-circle' : 'paper-plane'}
               size={16}
               color={postulee ? '#047857' : '#FFFFFF'}
             />

@@ -63,6 +63,7 @@ const NAV_SECTIONS = [
       { type: "link", href: "/admin/banque-donnees", icon: "🗃️", label: "Banque d'information" },
       { type: "link", href: "/admin/signalements", icon: "🚩", label: "Signalements Marketplace" },
       { type: "tab", id: "tarification", icon: "💳", label: "Tarification" },
+      { type: "link", href: "/admin/formules-recruteurs", icon: "🏷️", label: "Formules recruteurs" },
       { type: "link", href: "/admin/dashboard", icon: "💰", label: "Facturation & Transactions" },
       { type: "link", href: "/admin/commandes-agent", icon: "🧑‍💼", label: "Commandes Agent" },
     ],

@@ -35,6 +35,8 @@ export const COLONNES_LISTE_OFFRES = [
   "view_count",
   // La page Offres la transmet à la candidature (recruiterId de la modale).
   "recruiter_id",
+  // false = recruteur en formule Gratuit : seulement le contact de l'offre, plus « Postuler via Facilité » (migration 20261211100000).
+  "candidatures_dans_facilite",
 ];
 
 export const SELECT_LISTE_OFFRES = COLONNES_LISTE_OFFRES.join(", ");
@@ -66,6 +68,7 @@ export const COLONNES_FICHE_OFFRE = [
   "status",
   "is_active",
   "listing_type",
+  "candidatures_dans_facilite",
 ];
 
 export const SELECT_FICHE_OFFRE = COLONNES_FICHE_OFFRE.join(", ");

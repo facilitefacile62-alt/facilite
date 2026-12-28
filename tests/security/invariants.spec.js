@@ -261,6 +261,12 @@ test.describe("Invariants de sécurité", () => {
       // 20260903150000_banque_cv_quota.sql. Même doctrine que banque_cv :
       // aucune policy, service_role uniquement.
       "banque_cv_usage_daily",
+      // Formules recruteur (Gratuit / Essentiel / Pro) — 07/12/2026 : formule active d'un recruteur et demandes « Choisir cette formule ».
+      // Aucune policy, aucun droit pour anon/authenticated : lecture ET écriture exclusivement par les routes /api/recruteur/formule
+      // (filtrée sur user.id) et /api/admin/formules-recruteurs (isCallerAdmin), via trois fonctions SECURITY DEFINER réservées à
+      // service_role. Voir 20261207100000_formules_recruteurs.sql.
+      "recruiter_plans",
+      "recruiter_plan_requests",
       // Journal brut des battements de présence (fréquentation site web,
       // /admin/sessions) : jamais lu ni écrit directement depuis le client,
       // seulement via enregistrer_presence_heartbeat() (écriture) et

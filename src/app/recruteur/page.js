@@ -29,6 +29,7 @@ import CandidatsPotentielsOffre from "@/components/CandidatsPotentielsOffre";
 import BoiteReception from "@/components/recruteur/BoiteReception";
 import { infoStatut } from "@/lib/statutsCandidature";
 import { competencesReelles } from "@/lib/valeursExemple";
+import { contactSuffisant, MESSAGE_CONTACT_OBLIGATOIRE } from "@/lib/contactObligatoire";
 
 const EMPTY_OFFER = {
   title: "",
@@ -182,6 +183,10 @@ export default function RecruteurDashboardPage() {
       setStartingInterviewId(null);
     }
   };
+  // Formule du recruteur (« gratuit », « essentiel » ou « pro » ; null tant qu'elle n'est pas chargée). Gratuit : on publie sans payer, mais les candidatures
+  // ne sont pas reçues dans Facilité et les filtres sont fermés (décision du 11/12/2026). Inconnue = on ne bloque rien.
+  const [formuleRecruteur, setFormuleRecruteur] = useState(null);
+  const estGratuit = formuleRecruteur === "gratuit";
 
   // --- Onglet CVthèque ---
   const [candidates, setCandidates] = useState([]);
@@ -518,6 +523,22 @@ export default function RecruteurDashboardPage() {
     }
     load();
   }, [activeTab, userSession?.user?.id]);
+
+  // Formule du recruteur : route serveur (les tables de formules sont fermées au navigateur).
+  useEffect(() => {
+    const jeton = userSession?.access_token;
+    if (!jeton) return;
+    let annule = false;
+    fetch("/api/recruteur/formule", { headers: { Authorization: `Bearer ${jeton}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!annule && json?.formule) setFormuleRecruteur(json.formule);
+      })
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, [userSession?.access_token]);
 
   // Synchronisation Realtime sur les offres du recruteur
   useEffect(() => {
@@ -963,6 +984,11 @@ export default function RecruteurDashboardPage() {
 
       const finalEmail = (currentOfferData.contact_email || currentOfferData.application_email || "").trim();
 
+      if (estGratuit && !contactSuffisant({ email: finalEmail, applicationEmail: currentOfferData.application_email, applicationUrl: currentOfferData.application_url, externalLink, phoneDigits })) {
+        triggerToast(MESSAGE_CONTACT_OBLIGATOIRE);
+        return;
+      }
+
       {
         const problemes = problemesReferencement({ ...currentOfferData, company: currentOfferData.company || recruiterProfileForm.company_name });
         if (problemes.length) {
@@ -1048,6 +1074,11 @@ export default function RecruteurDashboardPage() {
       }
 
       const finalEmail = (offerForm.contact_email || offerForm.application_email || "").trim();
+
+      if (estGratuit && !contactSuffisant({ email: finalEmail, applicationEmail: offerForm.application_email, applicationUrl: offerForm.application_url, externalLink, phoneDigits })) {
+        triggerToast(MESSAGE_CONTACT_OBLIGATOIRE);
+        return;
+      }
 
       {
         const problemes = problemesReferencement({ ...offerForm, company: offerForm.company || recruiterProfileForm.company_name });
@@ -2939,6 +2970,11 @@ export default function RecruteurDashboardPage() {
               Pour protéger les données de nos candidats, la publication et la CVthèque nécessitent une accréditation
               d&apos;entreprise vérifiée. Les candidatures reçues sur vos offres déjà approuvées restent accessibles
               ci-dessous.
+            </p>
+            <p className="-mt-5 mb-8 text-xs font-bold">
+              <Link href="/devenir-recruteur" className="text-emerald-700 underline underline-offset-2 hover:text-emerald-800">
+                Voir les étapes et ce que comprend l&apos;espace recruteur
+              </Link>
             </p>
 
             {pendingBadgeRequest?.status === "pending" ? (

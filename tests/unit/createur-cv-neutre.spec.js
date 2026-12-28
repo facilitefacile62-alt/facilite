@@ -7,7 +7,7 @@ const path = require("path");
  * avant de télécharger, payer ou imprimer tant que le nom ou le téléphone sont ceux d'un exemple.
  */
 const charger = () => import("../../src/lib/exempleCreateurCv.js");
-const lire = (p) => fs.readFileSync(path.join(__dirname, "../..", p), "utf8");
+const lire = (p) => fs.readFileSync(path.join(__dirname, "../..", p), "utf8").replace(/\r\n/g, "\n");
 
 // Fragments de l'ancienne identité (écrits ici seulement pour vérifier qu'ils ont disparu du code).
 const ANCIENNE_IDENTITE = [/macoumba/i, /samake/i, /azma/i, /cefas/i, /k[ée]b[ée]mer/i, /77 ?140 ?08 ?32/, /771400832/, /facilitefacile/i, /facilite-digital/i, /entrepreneure|g[ée]rante/i, /d[ée]l[ée]gu[ée]e m[ée]dicale/i];

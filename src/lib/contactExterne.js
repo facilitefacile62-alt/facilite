@@ -2,7 +2,7 @@
 //
 // Ces modes de candidature ne sont pas, en eux-mêmes, un signe de fraude : beaucoup de petites structures sérieuses recrutent ainsi. Mais Facilité ne peut pas
 // les vérifier, et un lien raccourci masque sa destination. La fiche affiche donc une PRUDENCE neutre (jamais une accusation), sauf si le recruteur est vérifié.
-import { resolveOfferAction } from "./offerContact.js";
+import { resolveOfferAction, candidaturesFermeesDansFacilite } from "./offerContact.js";
 
 export const MESSAGE_CONTACT_EXTERNE =
   "Contact externe, non vérifié par Facilité. Ne payez jamais pour postuler et ne communiquez pas d'informations bancaires.";
@@ -88,6 +88,7 @@ export function contactExterneNonVerifie(offre) {
  * Sert à JobPosting.directApply, qui ne doit valoir true que si c'est vrai.
  */
 export function candidatureDansFacilite(offre) {
+  if (candidaturesFermeesDansFacilite(offre)) return false; // formule Gratuit du recruteur : plus aucune candidature dans Facilité
   const action = resolveOfferAction(offre || {});
   return action.type === "internal" || action.type === "email";
 }

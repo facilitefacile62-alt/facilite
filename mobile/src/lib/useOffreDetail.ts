@@ -21,6 +21,8 @@ export type OffreDetail = {
   externalLink?: string;
   applicationUrl?: string;
   applicationEmail?: string;
+  /** false = le recruteur est en formule Gratuit : aucune candidature dans Facilité (colonne ajoutée aux lectures avec la migration). */
+  candidaturesDansFacilite?: boolean;
   contactWhatsapp?: string;
   deadline?: string;
   applicantsCount: number;
@@ -67,7 +69,7 @@ export function useOffreDetail(id: string | undefined) {
         const [{ data, error }, compteur] = await Promise.all([
           supabase
             .from('job_offers')
-            .select('id, title, company, location, contract_type, salary_range, description, contact_email, contact_phone, contact_whatsapp, external_link, application_url, application_email, deadline, image_url, audio_url, created_at')
+            .select('id, title, company, location, contract_type, salary_range, description, contact_email, contact_phone, contact_whatsapp, external_link, application_url, application_email, deadline, image_url, audio_url, created_at, candidatures_dans_facilite')
             .eq('id', id)
             .single(),
           // Compteur réel via la fonction du site : la RLS de candidatures
@@ -101,6 +103,7 @@ export function useOffreDetail(id: string | undefined) {
             externalLink: data.external_link || undefined,
             applicationUrl: data.application_url || undefined,
             applicationEmail: data.application_email || undefined,
+            candidaturesDansFacilite: data.candidatures_dans_facilite === false ? false : undefined,
             contactWhatsapp: data.contact_whatsapp || undefined,
             deadline: data.deadline || undefined,
             applicantsCount: (compteur.data as Array<{ nombre: number }> | null)?.[0]?.nombre ?? 0,
