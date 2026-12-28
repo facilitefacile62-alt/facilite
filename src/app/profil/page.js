@@ -22,6 +22,7 @@ import InformationsPersonnellesContent from "@/components/InformationsPersonnell
 import { openFaciliteWhatsApp, getFaciliteWhatsAppUrl } from "@/lib/whatsappHelp";
 import { chargerNiveauxEtudes, trouverNiveau, deduireNiveauDepuisFormations } from "@/lib/niveauxEtudes";
 import { extensionSure, messageEnvoiFichierEchoue, messageEnregistrementEchoue } from "@/lib/documents/stockage";
+import { accepter, controlerFormat, EXTENSIONS_DOCUMENT, EXTENSIONS_WORD_PDF } from "@/lib/documents/formats";
 import SelecteurMetier from "@/components/SelecteurMetier";
 
 /**
@@ -1428,6 +1429,14 @@ export default function ProfilPage() {
     const file = e.target.files[0];
     if (!file || !userSession?.user) return;
 
+    // Même liste que l'application et que le serveur : un format refusé est dit tout de suite, avant l'envoi (HEIC d'iPhone, AVIF, etc.).
+    const format = controlerFormat(file.name, file.type);
+    if (!format.ok) {
+      triggerToast(format.message, "fa-triangle-exclamation", "error");
+      if (aiCvFileInputRef.current) aiCvFileInputRef.current.value = "";
+      return;
+    }
+
     setIsParsingCv(true);
     triggerToast("🔍 Analyse du contenu réel du document...", "fa-expand fa-spin");
 
@@ -1736,6 +1745,13 @@ export default function ProfilPage() {
   const handleCvFileChange = async (e) => {
     const file = e.target.files[0];
     if (!file || !userSession?.user) return;
+
+    const format = controlerFormat(file.name, file.type, EXTENSIONS_WORD_PDF);
+    if (!format.ok) {
+      triggerToast(format.message, "fa-triangle-exclamation", "error");
+      if (cvFileInputRef.current) cvFileInputRef.current.value = "";
+      return;
+    }
 
     // Limite de 5 documents IMPORTÉS maximum par candidat —
     // les CV créés avec l'éditeur (file_url null) ne comptent jamais dans
@@ -3239,7 +3255,7 @@ export default function ProfilPage() {
                     type="file"
                     ref={aiCvFileInputRef}
                     onChange={handleImportAndParseCv}
-                    accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.avif,.webp"
+                    accept={accepter(EXTENSIONS_DOCUMENT)}
                     className="hidden"
                   />
                   <button
@@ -4171,7 +4187,7 @@ export default function ProfilPage() {
                       type="file"
                       ref={cvFileInputRef}
                       onChange={handleCvFileChange}
-                      accept=".pdf,.doc,.docx"
+                      accept={accepter(EXTENSIONS_WORD_PDF)}
                       className="hidden"
                     />
 
