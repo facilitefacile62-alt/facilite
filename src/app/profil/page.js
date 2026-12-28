@@ -1678,7 +1678,10 @@ export default function ProfilPage() {
         // renvoie le chemin Storage associé, s'il existe — la suppression du
         // fichier lui-même passe par l'API Storage (pas par un DELETE SQL
         // direct sur storage.objects, bloqué par la plateforme Supabase).
-        const { data: filePath } = await supabase.rpc("delete_own_resume", { resume_id: docId });
+        const { data: filePath, error: deleteError } = await supabase.rpc("delete_own_resume", { resume_id: docId });
+        // Si la suppression échoue (réseau, session expirée, droits), le document est ENCORE là : on le dit, et on ne
+        // touche ni à la liste affichée ni à l'aperçu (avant : il disparaissait de l'écran avec un message de réussite).
+        if (deleteError) throw deleteError;
         if (filePath) {
           const { error: removeError } = await supabase.storage.from("resumes").remove([filePath]);
           // La ligne resumes est déjà supprimée à ce stade : un échec ici
@@ -1725,7 +1728,7 @@ export default function ProfilPage() {
       triggerToast(`Document "${docTitle || "supprimé"}" retiré avec succès !`, "fa-trash-can");
     } catch (err) {
       console.error("Erreur suppression document:", err);
-      triggerToast("Erreur lors de la suppression du document", "fa-triangle-exclamation");
+      triggerToast("Le document n'a pas été supprimé : il est toujours dans votre liste. Vérifiez votre connexion puis réessayez.", "fa-triangle-exclamation");
     }
   };
 

@@ -98,3 +98,22 @@ test.describe("câblage dans le site", () => {
     expect(profil).toContain('fetch("/api/documents/classify"');
   });
 });
+
+test.describe("suppression d'un document : un échec est dit, la liste n'est pas modifiée", () => {
+  test("handleDeleteDocument lit l'erreur de delete_own_resume et sort AVANT de toucher à la liste affichée", () => {
+    const profil = lire("src/app/profil/page.js");
+    const debut = profil.indexOf("const handleDeleteDocument");
+    const fin = profil.indexOf("// Téléversement & Enregistrement du fichier CV");
+    const corps = profil.slice(debut, fin);
+    expect(corps).toContain('const { data: filePath, error: deleteError } = await supabase.rpc("delete_own_resume"');
+    expect(corps).toContain("if (deleteError) throw deleteError;");
+    // L'erreur est levée AVANT la mise à jour de la liste locale (sinon le document disparaît de l'écran alors qu'il existe encore).
+    expect(corps.indexOf("if (deleteError) throw deleteError;")).toBeLessThan(corps.indexOf("setUserDocuments(updatedDocs)"));
+    expect(corps).toContain("il est toujours dans votre liste");
+  });
+
+  test("l'ancienne version ignorait l'erreur (preuve de l'écart)", () => {
+    const ancienne = 'const { data: filePath } = await supabase.rpc("delete_own_resume", { resume_id: docId });';
+    expect(lire("src/app/profil/page.js")).not.toContain(ancienne);
+  });
+});
