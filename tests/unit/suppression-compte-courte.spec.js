@@ -246,8 +246,9 @@ test.describe("demande sur la page et annulation", () => {
     expect(page).toContain("<SupprimerIci />");
     expect(page).toContain("vous reconnecter seul n&apos;annule rien");
     expect(page).not.toContain("annulée automatiquement");
-    const conf = lire("src/app/confidentialite/ConfidentialiteContenu.jsx");
+    const conf = lire("src/app/confidentialite/page.js");
     expect(conf).toContain("Les fichiers que vous avez envoyés sont effacés avec le compte");
     expect(conf).not.toContain("la demande s&apos;annule si vous revenez");
+    expect(conf).toContain("Annuler la suppression");
   });
 });

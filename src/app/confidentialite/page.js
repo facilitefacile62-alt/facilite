@@ -371,7 +371,7 @@ export default function ConfidentialitePage() {
                   Vos données sont conservées aussi longtemps que votre compte reste actif. En cas d&apos;inactivité prolongée supérieure à 24 mois sans connexion, ou sur simple demande de suppression de votre part, vos données personnelles et CVs sont intégralement et définitivement effacés de nos serveurs.
                 </p>
                 <p>
-                  La suppression se demande dans l&apos;application ou sur ffacilite.com (page « Supprimer mon compte »), ou par e-mail si vous n&apos;avez plus accès à votre compte. L&apos;effacement a lieu 30 jours plus tard ; vous pouvez l&apos;annuler avant avec le bouton « Annuler la suppression » (vous reconnecter seul n&apos;annule rien). La procédure complète, ce qui est effacé et ce que la loi nous impose de conserver, figure sur la page{" "}
+                  La suppression se demande dans l&apos;application ou sur ffacilite.com (page « Supprimer mon compte »), ou par e-mail si vous n&apos;avez plus accès à votre compte. L&apos;effacement a lieu 30 jours plus tard ; vous pouvez l&apos;annuler avant avec le bouton « Annuler la suppression » (vous reconnecter seul n&apos;annule rien). Les fichiers que vous avez envoyés sont effacés avec le compte. La procédure complète, ce qui est effacé et ce que la loi nous impose de conserver, figure sur la page{" "}
                   <Link href="/suppression-compte" className="font-extrabold text-emerald-700 dark:text-[#10E688] underline underline-offset-2">
                     Supprimer mon compte
                   </Link>
