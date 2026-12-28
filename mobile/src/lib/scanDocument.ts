@@ -4,6 +4,7 @@ import { mapperChampsExtraits, type DonneesExtraites } from '@/lib/scanLogique';
 export type { DonneesExtraites, ExperienceExtraite, FormationExtraite, LangueExtraite } from '@/lib/scanLogique';
 import { supabase } from '@/lib/supabase';
 import { ajouterFichier } from './fichierFormData';
+import { avecAnnulation, classerErreurDocument, DELAIS_OPERATION_MS } from './documentsOperationsLogique';
 
 // Client mobile pour les deux endpoints réels déjà utilisés par
 // src/app/profil/page.js (handleImportAndParseCv) côté web — aucune route
@@ -35,11 +36,19 @@ async function enteteAuth(): Promise<Record<string, string> | undefined> {
   return token ? { Authorization: `Bearer ${token}` } : undefined;
 }
 
-async function construireFormData(uri: string, nomFichier: string, type: string): Promise<FormData> {
-  const formData = new FormData();
-  // Blob (web et natif) : le fetch d'Expo SDK 57 refuse la forme { uri, name, type }.
-  await ajouterFichier(formData, 'file', { uri, nom: nomFichier, type });
-  return formData;
+/**
+ * Envoie le fichier à la route du site, avec un délai maximum de 90 s : à l'échéance, la lecture du fichier (iCloud non téléchargé) et la requête sont
+ * ANNULÉES et une phrase claire est renvoyée au lieu d'un cercle qui tourne sans fin. Le fetch d'Expo SDK 57 refuse la forme { uri, name, type } : Blob.
+ */
+async function envoyerPourAnalyse(chemin: string, uri: string, nomFichier: string, type: string): Promise<{ ok: boolean; resultat: any }> {
+  return avecAnnulation(DELAIS_OPERATION_MS.analyse, 'analyse', async (signal) => {
+    const headers = await enteteAuth();
+    const formData = new FormData();
+    await ajouterFichier(formData, 'file', { uri, nom: nomFichier, type }, signal);
+    const reponse = await fetch(`${SITE_URL}${chemin}`, { method: 'POST', headers, body: formData, signal });
+    const resultat = await reponse.json().catch(() => ({}));
+    return { ok: reponse.ok, resultat };
+  });
 }
 
 export async function scannerPieceIdentite(
@@ -47,17 +56,13 @@ export async function scannerPieceIdentite(
   nomFichier: string,
   type: string
 ): Promise<ResultatScanIdentite> {
-  const headers = await enteteAuth();
-  const reponse = await fetch(`${SITE_URL}/api/profil/scan-identity-document`, {
-    method: 'POST',
-    headers,
-    body: await construireFormData(uri, nomFichier, type),
-  });
-  const resultat = await reponse.json().catch(() => ({}));
-  if (!reponse.ok) {
-    return { isIdentityDocument: false, error: resultat?.error || "Erreur lors de l'analyse du document." };
+  try {
+    const { ok, resultat } = await envoyerPourAnalyse('/api/profil/scan-identity-document', uri, nomFichier, type);
+    if (!ok) return { isIdentityDocument: false, error: resultat?.error || "Erreur lors de l'analyse du document." };
+    return resultat;
+  } catch (e) {
+    return { isIdentityDocument: false, error: classerErreurDocument(e, 'analyse').message };
   }
-  return resultat;
 }
 
 export async function analyserDocument(
@@ -65,19 +70,17 @@ export async function analyserDocument(
   nomFichier: string,
   type: string
 ): Promise<{ ok: true; donnees: DonneesExtraites } | { ok: false; erreur: string }> {
-  const headers = await enteteAuth();
-  const reponse = await fetch(`${SITE_URL}/api/parse-document`, {
-    method: 'POST',
-    headers,
-    body: await construireFormData(uri, nomFichier, type),
-  });
-  const resultat = await reponse.json().catch(() => ({}));
-  if (!reponse.ok || resultat?.success === false) {
-    return {
-      ok: false,
-      erreur: resultat?.error || "L'analyse du document a échoué. Réessayez ou saisissez vos informations manuellement.",
-    };
+  try {
+    const { ok, resultat } = await envoyerPourAnalyse('/api/parse-document', uri, nomFichier, type);
+    if (!ok || resultat?.success === false) {
+      return {
+        ok: false,
+        erreur: resultat?.error || "L'analyse du document a échoué. Réessayez ou saisissez vos informations manuellement.",
+      };
+    }
+    const fields = (resultat.fields || resultat.data || {}) as Record<string, unknown>;
+    return { ok: true, donnees: { ...mapperChampsExtraits(fields), degrade: Boolean(resultat.degraded) } };
+  } catch (e) {
+    return { ok: false, erreur: classerErreurDocument(e, 'analyse').message };
   }
-  const fields = (resultat.fields || resultat.data || {}) as Record<string, unknown>;
-  return { ok: true, donnees: { ...mapperChampsExtraits(fields), degrade: Boolean(resultat.degraded) } };
 }

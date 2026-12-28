@@ -7,7 +7,7 @@
 // cause courte (sans donnée personnelle) avec un code, pour qu'une capture d'écran suffise à diagnostiquer.
 import { ErreurImport, nettoyerTexte } from './importDocumentLogique';
 
-export type OperationDocument = 'liste' | 'ouverture' | 'telechargement' | 'suppression' | 'candidature' | 'piece-jointe';
+export type OperationDocument = 'liste' | 'ouverture' | 'telechargement' | 'suppression' | 'candidature' | 'piece-jointe' | 'analyse';
 
 /** Délai maximum de chaque opération, en millisecondes. */
 export const DELAIS_OPERATION_MS: Record<OperationDocument, number> = {
@@ -17,6 +17,7 @@ export const DELAIS_OPERATION_MS: Record<OperationDocument, number> = {
   suppression: 20_000,
   candidature: 120_000,
   'piece-jointe': 45_000,
+  analyse: 90_000,
 };
 
 const DEBUT: Record<OperationDocument, string> = {
@@ -26,6 +27,7 @@ const DEBUT: Record<OperationDocument, string> = {
   suppression: "Le document n'a pas pu être supprimé",
   candidature: "La candidature n'a pas pu être envoyée",
   'piece-jointe': "Le fichier n'a pas pu être joint",
+  analyse: "Le document n'a pas pu être analysé",
 };
 
 const RAISON_DELAI: Record<OperationDocument, string> = {
@@ -34,6 +36,7 @@ const RAISON_DELAI: Record<OperationDocument, string> = {
   telechargement: "le document n'a pas répondu à temps. Vérifiez votre connexion internet puis réessayez.",
   suppression: "la suppression n'a pas répondu à temps. Regardez dans Profil > Documents si le document est encore là, puis réessayez.",
   candidature: "l'envoi a pris trop de temps. Vérifiez votre connexion internet, regardez si votre candidature n'est pas déjà partie (onglet Messages), puis réessayez.",
+  analyse: "l'analyse a pris trop de temps. Vérifiez votre connexion internet puis réessayez, ou remplissez vos informations à la main. Si le fichier est dans iCloud et pas encore téléchargé, ouvrez-le d'abord dans l'application Fichiers.",
   'piece-jointe': "le fichier n'a pas pu être lu à temps. S'il est dans iCloud et pas encore téléchargé, ouvrez-le d'abord dans l'application Fichiers (il se télécharge), puis réessayez.",
 };
 

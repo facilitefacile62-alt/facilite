@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { permissionGalerie } from '@/lib/galerie';
+import { choisirDansFichiers } from '@/lib/importDocumentFlux';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -83,8 +84,8 @@ export default function ScannerDocumentScreen() {
         return;
       }
       setEtat({ phase: 'revue', donnees: resultat.donnees });
-    } catch {
-      setEtat({ phase: 'erreur', message: "Erreur réseau pendant l'analyse. Réessayez." });
+    } catch (e) {
+      setEtat({ phase: 'erreur', message: e instanceof Error && e.message ? e.message : "Erreur pendant l'analyse. Réessayez." });
     } finally {
       clearTimeout(relaisPatience);
     }
@@ -120,20 +121,12 @@ export default function ScannerDocumentScreen() {
   }
 
   async function choisirFichier() {
-    const resultat = await DocumentPicker.getDocumentAsync({
-      type: [
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'image/png',
-        'image/jpeg',
-        'image/webp',
-      ],
-      copyToCacheDirectory: true,
-    });
-    const asset = resultat.assets?.[0];
-    if (!resultat.canceled && asset) {
-      await traiterFichier(asset.uri, asset.name, asset.mimeType || 'application/octet-stream');
+    try {
+      // Liste de types d'abord ; si iOS la refuse, nouvel essai avec « tous les types » (choisirDansFichiers contrôle taille et extension).
+      const fichier = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }));
+      if (fichier) await traiterFichier(fichier.uri, fichier.name || 'document', fichier.mimeType || 'application/octet-stream');
+    } catch (e) {
+      Alert.alert('Fichier non lu', e instanceof Error ? e.message : "Ce fichier n'a pas pu être ouvert. Choisissez-en un autre.");
     }
   }
 

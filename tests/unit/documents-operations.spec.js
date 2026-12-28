@@ -36,10 +36,11 @@ test.describe("délais : plus jamais d'attente sans fin", () => {
 
   test("les délais existent pour chaque opération et la candidature a le plus long (2 min)", () => {
     const { DELAIS_OPERATION_MS } = op();
-    expect(Object.keys(DELAIS_OPERATION_MS).sort()).toEqual(["candidature", "liste", "ouverture", "piece-jointe", "suppression", "telechargement"]);
+    expect(Object.keys(DELAIS_OPERATION_MS).sort()).toEqual(["analyse", "candidature", "liste", "ouverture", "piece-jointe", "suppression", "telechargement"]);
     for (const v of Object.values(DELAIS_OPERATION_MS)) expect(v).toBeGreaterThan(0);
     expect(DELAIS_OPERATION_MS.candidature).toBe(120_000);
     expect(DELAIS_OPERATION_MS["piece-jointe"]).toBe(45_000);
+    expect(DELAIS_OPERATION_MS.analyse).toBe(90_000);
     expect(DELAIS_OPERATION_MS.liste).toBeLessThanOrEqual(30_000);
   });
 
