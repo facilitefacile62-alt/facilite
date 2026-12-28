@@ -10,6 +10,7 @@
     "ios": {
       "icon": "./assets/images/icon-ios.png",
       "version": "1.0",
+      "buildNumber": "2",
       "bundleIdentifier": "com.ffacilite.mobile",
       "supportsTablet": false,
       "infoPlist": {
