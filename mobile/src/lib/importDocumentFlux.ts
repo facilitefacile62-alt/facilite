@@ -14,6 +14,7 @@ import {
   classerErreur,
   DELAIS_IMPORT_MS,
   ErreurImport,
+  estPhotoHeic,
   TYPES_SELECTEUR_DOCUMENT,
   verifierTypeFichier,
   type EtapeImport,
@@ -41,7 +42,13 @@ export function controlerFichierChoisi(fichier: FichierChoisi): void {
  */
 export async function choisirDansFichiers(
   ouvrir: (types: string[] | string) => Promise<ResultatSelecteur>,
-  options: { types?: string[]; extensions?: string[]; libelle?: string } = {}
+  options: {
+    types?: string[];
+    extensions?: string[];
+    libelle?: string;
+    /** Convertit une photo HEIC/HEIF en JPEG (fournie par l'application : expo-image-manipulator). Sans elle, le fichier est rendu tel quel. */
+    convertir?: (fichier: FichierChoisi) => Promise<FichierChoisi>;
+  } = {}
 ): Promise<FichierChoisi | null> {
   let resultat: ResultatSelecteur;
   try {
@@ -50,8 +57,13 @@ export async function choisirDansFichiers(
     resultat = await ouvrir('*/*');
   }
   if (resultat.canceled || !resultat.assets?.length) return null;
-  const fichier = resultat.assets[0];
+  let fichier = resultat.assets[0];
   controlerFichierChoisi(fichier);
+  // Photo d'iPhone au format HEIC : convertie en JPEG tout de suite, donc acceptée partout où le JPEG l'est (et lue par le site, qui ne connaît pas le HEIC).
+  if (options.convertir && estPhotoHeic(fichier.name, fichier.mimeType)) {
+    fichier = await options.convertir(fichier);
+    controlerFichierChoisi(fichier);
+  }
   // Usage plus strict que « PDF, Word ou photo » (ex. candidature : PDF ou Word) : l'extension est contrôlée par nous, même après le repli sur « tous les types ».
   if (options.extensions) {
     const { extension } = verifierTypeFichier(fichier.name, fichier.mimeType);
@@ -88,6 +100,10 @@ export async function importerFichier<Doc>(userId: string, fichier: FichierChois
     deps.surEtape?.(e);
   };
   try {
+    // Filet de sécurité : un HEIC non converti ne part JAMAIS au stockage (le site ne sait pas le lire).
+    if (estPhotoHeic(fichier.name, fichier.mimeType)) {
+      throw new ErreurImport('selection', 'selection-heic', "cette photo est au format HEIC, que le site ne lit pas. Choisissez-la de nouveau : elle sera convertie en JPEG.", 'heic non converti');
+    }
     const { extension, contentType } = verifierTypeFichier(fichier.name, fichier.mimeType);
 
     passerA('liste');

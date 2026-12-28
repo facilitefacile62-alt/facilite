@@ -4,6 +4,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import type { FichierLocal } from '@/lib/candidature';
 import { avecAnnulation, classerErreurDocument, DELAIS_OPERATION_MS, ErreurDocument } from '@/lib/documentsOperationsLogique';
 import { choisirDansFichiers } from '@/lib/importDocumentFlux';
+import { convertirHeicEnJpeg } from '@/lib/convertirPhoto';
 import { ajouterFichier } from './fichierFormData';
 
 // « Écrire un e-mail » : envoi par la route /api/envoyer-email du site, qui
@@ -24,6 +25,7 @@ export async function choisirPieceJointe(): Promise<FichierLocal | null> {
       ],
       extensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
       libelle: 'PDF, Word ou photo JPEG/PNG',
+      convertir: convertirHeicEnJpeg,
     });
     if (!f) return null;
     return { uri: f.uri, nom: f.name || 'document', type: f.mimeType || 'application/octet-stream' };

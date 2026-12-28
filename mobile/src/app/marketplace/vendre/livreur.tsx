@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { choisirDansFichiers } from '@/lib/importDocumentFlux';
+import { convertirHeicEnJpeg } from '@/lib/convertirPhoto';
 import { extensionPropre } from '@/lib/importDocumentLogique';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -61,6 +62,7 @@ function FormulaireDemande({
         types: TYPES_DOCUMENT,
         extensions: EXTENSIONS_DOCUMENT,
         libelle: 'PDF ou photo',
+        convertir: convertirHeicEnJpeg,
       });
       if (fichier) setPieceJointe({ uri: fichier.uri, nom: fichier.name || 'document', type: fichier.mimeType || 'application/octet-stream' });
     } catch (e) {

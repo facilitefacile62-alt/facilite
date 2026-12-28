@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { permissionGalerie } from '@/lib/galerie';
 import { choisirDansFichiers } from '@/lib/importDocumentFlux';
+import { convertirHeicEnJpeg } from '@/lib/convertirPhoto';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 
@@ -102,7 +103,7 @@ function RemplissageRapideContenu({ onRempli }: { onRempli: (infos: InfosScannee
     if (enCours) return;
     try {
       // Liste de types d'abord ; si iOS la refuse, nouvel essai avec « tous les types » (taille et extension contrôlées).
-      const f = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }));
+      const f = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }), { convertir: convertirHeicEnJpeg });
       if (f) await analyser(f.uri, f.name || 'document', f.mimeType || 'application/octet-stream');
     } catch (e) {
       Alert.alert('Fichier non lu', e instanceof Error ? e.message : "Ce fichier n'a pas pu être ouvert. Choisissez-en un autre.");

@@ -45,6 +45,7 @@ import { versionBoutique } from '@/lib/featureFlagsLogique';
 import { supabase } from '@/lib/supabase';
 import { envoyerPieceJointeChat, urlPieceJointeSignee, type TypePieceJointe } from '@/lib/chatAttachments';
 import { choisirDansFichiers } from '@/lib/importDocumentFlux';
+import { convertirHeicEnJpeg } from '@/lib/convertirPhoto';
 import { useChatThread } from '@/lib/useChatThread';
 import { useBlocage } from '@/lib/blocage';
 import type { ChatMessage } from '@/lib/messages';
@@ -359,7 +360,7 @@ export default function ChatDetailScreen() {
     setMenuJointOuvert(false);
     try {
       // Liste de types d'abord ; si iOS la refuse, nouvel essai avec « tous les types » (taille et extension contrôlées par choisirDansFichiers).
-      const fichier = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }));
+      const fichier = await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true }), { convertir: convertirHeicEnJpeg });
       if (fichier) await envoyerFichierChoisi(fichier.uri, fichier.name || `document_${Date.now()}`, fichier.mimeType || 'application/octet-stream', fichier.size ?? undefined);
     } catch (e) {
       Alert.alert('Fichier non joint', e instanceof Error ? e.message : "Ce fichier n'a pas pu être ouvert. Choisissez-en un autre.");

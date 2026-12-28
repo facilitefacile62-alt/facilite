@@ -4,7 +4,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { documentDejaPresent } from '@/lib/doublonDocumentLogique';
 import { permissionGalerie } from '@/lib/galerie';
 import { choisirDansFichiers, controlerFichierChoisi, importerFichier, type FichierChoisi } from '@/lib/importDocumentFlux';
-import { avecDelai, classerErreur, DELAIS_IMPORT_MS, nouvelEtatImport, type EtapeImport, type EtatImport } from '@/lib/importDocumentLogique';
+import { convertirHeicEnJpeg } from '@/lib/convertirPhoto';
+import { avecDelai, classerErreur, DELAIS_IMPORT_MS, estPhotoHeic, nouvelEtatImport, type EtapeImport, type EtatImport } from '@/lib/importDocumentLogique';
 import { avecDelaiDocument, DELAIS_OPERATION_MS, ErreurDocument } from '@/lib/documentsOperationsLogique';
 
 import { supabase } from '@/lib/supabase';
@@ -184,11 +185,16 @@ export async function choisirFichierDocument(source: SourceDocument = 'pdf'): Pr
           : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
       if (choix.canceled || !choix.assets?.length) return null;
       const photo = choix.assets[0];
-      const fichier: FichierChoisi = { uri: photo.uri, name: photo.fileName, size: photo.fileSize, mimeType: photo.mimeType ?? 'image/jpeg' };
+      let fichier: FichierChoisi = { uri: photo.uri, name: photo.fileName, size: photo.fileSize, mimeType: photo.mimeType ?? 'image/jpeg' };
       controlerFichierChoisi(fichier);
+      // Une photo de la galerie peut arriver en HEIC (le format par défaut de l'iPhone) : convertie en JPEG avant l'envoi, que le site lit.
+      if (estPhotoHeic(fichier.name, fichier.mimeType)) {
+        fichier = await convertirHeicEnJpeg(fichier);
+        controlerFichierChoisi(fichier);
+      }
       return fichier;
     }
-    return await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: false }));
+    return await choisirDansFichiers((types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: false }), { convertir: convertirHeicEnJpeg });
   } catch (e) {
     throw classerErreur(e, 'selection');
   }

@@ -218,6 +218,24 @@ export function verifierTypeFichier(nom: string | null | undefined, mime: string
   return { extension, contentType: MIME_PAR_EXTENSION[extension] };
 }
 
+/**
+ * Photo HEIC / HEIF (le format par défaut des photos d'iPhone). Le site et ses routes (stockage, analyse, candidature) ne lisent QUE PDF, Word, JPEG, PNG
+ * et WebP, et un navigateur ou un téléphone Android n'affiche pas un HEIC : une telle photo est donc convertie en JPEG AVANT tout envoi, jamais stockée telle quelle.
+ */
+export function estPhotoHeic(nom: string | null | undefined, mime: string | null | undefined): boolean {
+  const extension = extensionPropre(nom, mime);
+  return extension === 'heic' || extension === 'heif';
+}
+
+/** Nom d'un fichier HEIC une fois converti : « IMG_0001.HEIC » devient « IMG_0001.jpg » ; sans nom, « photo.jpg ». */
+export function nomEnJpeg(nom: string | null | undefined): string {
+  const base = String(nom ?? '').trim().replace(/\.(heic|heif)$/i, '');
+  return `${base || 'photo'}.jpg`;
+}
+
+/** Formats acceptés EN ENVOI, identiques sur le site : PDF, Word, JPEG, PNG, WebP (le HEIC de l'iPhone est converti en JPEG avant). */
+export const FORMATS_ENVOI_TEXTE = 'PDF, Word, JPEG, PNG ou WebP (les photos HEIC de l\'iPhone sont converties en JPEG)';
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** UUID version 4 à partir de 16 octets aléatoires (fournis par l'appelant : expo-crypto sur le téléphone, une doublure dans les tests). */

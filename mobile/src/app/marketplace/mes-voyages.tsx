@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { choisirDansFichiers } from '@/lib/importDocumentFlux';
+import { convertirHeicEnJpeg } from '@/lib/convertirPhoto';
 import { extensionPropre } from '@/lib/importDocumentLogique';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
@@ -88,6 +89,7 @@ function DemandeChauffeurCarte({ userId, demande, onEnvoyee }: { userId: string;
         types: TYPES_DOCUMENT,
         extensions: EXTENSIONS_DOCUMENT,
         libelle: 'PDF ou photo',
+        convertir: convertirHeicEnJpeg,
       });
       if (f) setDocs((d) => [...d, { uri: f.uri, nom: f.name || 'document', type: f.mimeType || 'application/octet-stream' }].slice(0, 5));
     } catch (e) {
