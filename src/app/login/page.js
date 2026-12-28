@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { notifierConnexion } from "@/lib/confirmerConnexion";
 import PhoneAuthForm from "@/components/PhoneAuthForm";
+import { autorisationOauthPossible } from "@/lib/autorisationOauth";
 import { useConnexionTelephoneOuverte } from "@/lib/connexionTelephoneInterrupteur";
 
 // L'onglet Téléphone est commandé par l'interrupteur feat_connexion_telephone (table feature_flags, lisible sans connexion, FERMÉ par défaut et en cas de doute) :
@@ -276,11 +277,22 @@ export default function LoginPage() {
       // Pas de /bienvenue forcé ici : /auth/callback l'ajoute lui-même, mais SEULEMENT pour un compte qui vient
       // d'être créé. Avant, chaque connexion Google — même d'un ancien compte avec boutique — repassait par le choix
       // Facilité / Facilité Business puis Visiteur / Vendeur (signalé le 24/09/2026).
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeRedirect)}`;
+      if (provider === "apple") {
+        // Apple : on prépare l'adresse SANS partir, on vérifie qu'elle répond (sinon le navigateur tomberait sur une page JSON brute), puis on y va.
+        const { data, error: erreurApple } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo, skipBrowserRedirect: true } });
+        if (erreurApple) throw erreurApple;
+        if (data?.url && (await autorisationOauthPossible(data.url)) === false) {
+          setErrorMessage("La connexion avec Apple n'est pas encore disponible. Utilisez Google ou votre e-mail.");
+          setOauthLoading(false);
+          return;
+        }
+        if (data?.url) window.location.assign(data.url);
+        return;
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: provider,
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeRedirect)}`,
-        },
+        options: { redirectTo },
       });
 
       if (error) throw error;
@@ -502,6 +514,18 @@ export default function LoginPage() {
                 />
               </svg>
               <span>{oauthLoading ? "Redirection..." : "Continuer avec Google"}</span>
+            </button>
+
+            {/* 1 bis. BOUTON APPLE — même route /auth/callback que Google. Le fournisseur « Apple » doit être activé dans Supabase
+                (Authentication → Providers) : tant qu'il ne l'est pas, le toucher affiche un message clair au lieu d'échouer en silence. */}
+            <button
+              type="button"
+              onClick={() => handleOAuthLogin("apple")}
+              disabled={oauthLoading}
+              className="w-full py-2.5 px-3.5 bg-black hover:bg-gray-900 border border-black text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-2xs cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#085041]/20 focus-visible:border-[#085041]"
+            >
+              <i className="fa-brands fa-apple text-base leading-none flex-shrink-0" aria-hidden="true"></i>
+              <span>{oauthLoading ? "Redirection..." : "Continuer avec Apple"}</span>
             </button>
 
             {/* 2. SÉPARATEUR OU AU CENTRE */}
