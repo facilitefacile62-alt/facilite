@@ -4,7 +4,7 @@ import { TABLE_COMMANDES } from "./commandes.js";
 // Suivi ADMIN des commandes FStore : liste, remise d'un service fait à la main, remboursement fait à la main. Chaque fonction reçoit le
 // client admin ; l'appelant (route) a déjà vérifié que la personne est administratrice. Aucune empreinte de jeton n'est jamais lue ici.
 
-const COLONNES_ADMIN = "id, user_id, service_id, service_libelle, total_xof, devise, statut, livraison_statut, fournisseur, details, paye_le, livree_le, rembourse_le, note_admin, created_at";
+const COLONNES_ADMIN = "id, user_id, service_id, service_libelle, montant_xof, frais_xof, total_xof, devise, statut, livraison_statut, fournisseur, reference_fournisseur, transaction_fournisseur_id, details, paye_le, livree_le, rembourse_le, note_admin, created_at";
 const LOT_MAX = 200;
 
 const nettoyerNote = (note) => {

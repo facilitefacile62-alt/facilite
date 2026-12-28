@@ -550,6 +550,14 @@ test.describe("Invariants de sécurité", () => {
       // 30 jours ou plus et jamais annulée — 28/12/2026. Opération système par nature : elle traite TOUS les comptes échus (fichiers,
       // puis compte, puis e-mail, voir src/lib/suppressionCompte/), aucun utilisateur précis à filtrer. Le test était déjà rouge sur main.
       "src/app/api/cron/purge-deleted-accounts/route.js",
+      // Traitement commun des notifications des fournisseurs de paiement FStore (SasPay) — 28/12/2026. Même nature que src/lib/webhookOrange.js : il agit sur
+      // UNE seule commande, identifiée par la référence de la notification, authentifiée par signature (si le fournisseur en documente une) ET par le jeton
+      // propre à la commande (ou le secret global) ; le statut, la référence, le montant et la devise sont redemandés à l'API du fournisseur avant tout passage
+      // à « payée », par une transition atomique (commandes.js). Aucun utilisateur précis à filtrer côté notification.
+      "src/lib/paiement/notificationFournisseur.js",
+      // Lecture seule des POURCENTAGES de frais (table paiement_reglages_frais, réservée au serveur) pour afficher la page /fstore — 28/12/2026. Ces valeurs ne
+      // concernent aucune personne : il n'y a aucun utilisateur à filtrer, et ajouter un faux marqueur user_id pour passer ce test serait malhonnête.
+      "src/lib/paiement/offresServeur.js",
     ]);
 
     const unscoped = files.filter((f) => {

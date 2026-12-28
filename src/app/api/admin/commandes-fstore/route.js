@@ -4,8 +4,19 @@ import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { isCallerAdmin } from "@/lib/rbac";
 import { listerCommandesAdmin, marquerLivree, marquerRemboursee } from "@/lib/paiement/adminCommandes";
+import { enregistrerReglageFrais, lireReglagesFrais } from "@/lib/paiement/reglagesFrais";
+import { POURCENTAGE_FRAIS_MAX } from "@/lib/paiement/catalogueServices";
 
 export const runtime = "nodejs";
+
+// Frais d'UN moyen de paiement : « ajoutes » (le client paie prix + frais, nous recevons le prix entier) ou « inclus » (le prix affiché contient déjà les frais).
+const fraisSchema = z
+  .object({
+    fournisseur: z.string().min(2).max(40),
+    mode: z.enum(["ajoutes", "inclus"]),
+    pourcentage: z.number().min(0).max(POURCENTAGE_FRAIS_MAX),
+  })
+  .strict();
 
 const actionSchema = z
   .object({
@@ -32,7 +43,27 @@ export async function GET(req) {
     if (erreur) return erreur;
     const { erreur: erreurLecture, aLivrer, recentes } = await listerCommandesAdmin(admin);
     if (erreurLecture) return NextResponse.json({ error: "Lecture impossible." }, { status: 500 });
-    return NextResponse.json({ aLivrer, recentes });
+    return NextResponse.json({ aLivrer, recentes, frais: await lireReglagesFrais(admin) });
+  } catch (error) {
+    console.error("[Admin Commandes FStore API Error]", error);
+    return NextResponse.json({ error: "Une erreur interne est survenue." }, { status: 500 });
+  }
+}
+
+/** Règle des frais d'un moyen de paiement, effective immédiatement pour les NOUVELLES commandes (celles déjà créées gardent leur montant). */
+export async function PUT(req) {
+  try {
+    const { erreur, user, admin } = await verifierAdmin(req);
+    if (erreur) return erreur;
+    const analyse = fraisSchema.safeParse(await req.json().catch(() => ({})));
+    if (!analyse.success) return NextResponse.json({ error: "Données invalides." }, { status: 400 });
+    const { fournisseur, mode, pourcentage } = analyse.data;
+    const { ok, erreur: erreurEnregistrement } = await enregistrerReglageFrais(admin, fournisseur, { mode, pourcentage }, user.id);
+    if (!ok) {
+      console.error("[Admin Commandes FStore] Réglage des frais impossible :", erreurEnregistrement?.message);
+      return NextResponse.json({ error: "Réglage impossible (moyen de paiement inconnu, valeur invalide, ou table des réglages absente)." }, { status: 400 });
+    }
+    return NextResponse.json({ ok: true, frais: await lireReglagesFrais(admin) });
   } catch (error) {
     console.error("[Admin Commandes FStore API Error]", error);
     return NextResponse.json({ error: "Une erreur interne est survenue." }, { status: 500 });

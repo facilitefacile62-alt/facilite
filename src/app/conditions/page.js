@@ -18,6 +18,7 @@ export default function ConditionsPage() {
     { id: "resiliation", title: "8. Suspension & Suppression de Compte", icon: "fa-ban" },
     { id: "droit-applicable", title: "9. Droit Applicable & Litiges", icon: "fa-gavel" },
     { id: "contact", title: "10. Contact & Assistance", icon: "fa-envelope" },
+    { id: "vente-fstore", title: "11. Vente des services FStore", icon: "fa-store" },
   ];
 
   return (
@@ -69,7 +70,7 @@ export default function ConditionsPage() {
             Les présentes Conditions régissent l&apos;accès et l&apos;utilisation de la plateforme <strong>Facilité</strong> (ffacilite.com) pour la conception de CV, la candidature aux offres d&apos;emploi et nos services numériques.
           </p>
           <div className="mt-4 flex items-center justify-center gap-4 text-xs font-bold text-gray-500 dark:text-gray-400 flex-wrap">
-            <span><i className="fa-regular fa-calendar-check mr-1.5 text-blue-600"></i> Dernière mise à jour : 17 Août 2026</span>
+            <span><i className="fa-regular fa-calendar-check mr-1.5 text-blue-600"></i> Dernière mise à jour : 28 Décembre 2026</span>
             <span>•</span>
             <span><i className="fa-solid fa-stamp mr-1.5 text-blue-600"></i> Version 2.5</span>
           </div>
@@ -332,6 +333,38 @@ export default function ConditionsPage() {
                     <div className="text-blue-700 dark:text-blue-400 font-bold text-xs">facilitefacile@gmail.com</div>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            {/* Section 11 : Conditions de vente des services FStore (site web uniquement) */}
+            <section id="vente-fstore" className="bg-white dark:bg-gray-900 p-6 sm:p-8 rounded-3xl border border-gray-200/80 dark:border-gray-800 shadow-sm space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 flex items-center justify-center font-black">
+                  11
+                </div>
+                <h2 className="text-lg sm:text-xl font-extrabold text-gray-900 dark:text-white">
+                  Conditions de vente des services FStore
+                </h2>
+              </div>
+              <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed space-y-3">
+                <p>
+                  <strong>Services concernés.</strong> CV, lettres de motivation, demandes écrites et traductions, rédigés pour vous par Facilité et commandés sur le site internet.
+                </p>
+                <p>
+                  <strong>Prix.</strong> Les prix sont indiqués en Francs CFA (FCFA), toutes taxes comprises. Le montant total à payer, frais de paiement compris, est affiché avant le paiement : vous ne payez jamais un montant que vous n&apos;avez pas vu.
+                </p>
+                <p>
+                  <strong>Paiement.</strong> Vous payez avec l&apos;un des moyens proposés sur la page de commande (par exemple Orange Money, Wave ou carte bancaire, selon ce qui est disponible). Une commande n&apos;est prise en compte que lorsque le paiement est confirmé par le fournisseur de paiement ; revenir sur le site après avoir payé ne suffit pas à le prouver.
+                </p>
+                <p>
+                  <strong>Délai de livraison.</strong> Il est indiqué sur chaque service (sous 24 heures ou sous 48 heures) et court à partir de la confirmation du paiement. Nous vous contactons avec les coordonnées de votre compte pour vous remettre le document.
+                </p>
+                <p>
+                  <strong>Remboursement.</strong> Si le service n&apos;est pas remis dans le délai annoncé, ou si vous avez payé deux fois la même commande, écrivez-nous : le remboursement est traité à la main, vers le moyen de paiement utilisé.
+                </p>
+                <p>
+                  <strong>Contact et réclamations.</strong> Par WhatsApp au <a href="https://wa.me/221771400832" className="underline font-bold" rel="noopener noreferrer">77 140 08 32</a>, ou à l&apos;adresse indiquée à la section 10.
+                </p>
               </div>
             </section>
 

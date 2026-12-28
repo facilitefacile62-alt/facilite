@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { lancerCommande } from "@/lib/paiement/parcours";
+import { lireReglagesFrais } from "@/lib/paiement/reglagesFrais";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 
 export const runtime = "nodejs";
@@ -35,7 +36,10 @@ export async function POST(req) {
     if (!analyse.success) return NextResponse.json({ error: "Données invalides." }, { status: 400 });
 
     // Rôle serveur : la table est fermée aux applications ; la personne est déjà authentifiée ci-dessus et la commande est créée pour user.id.
-    const { http, corps: reponse } = await lancerCommande({ admin: getSupabaseAdmin(), userId: user.id, entree: analyse.data });
+    const admin = getSupabaseAdmin();
+    // Frais de chaque moyen de paiement : réglés en base par un administrateur (valeurs de départ du code si la table est absente).
+    const reglagesFrais = await lireReglagesFrais(admin);
+    const { http, corps: reponse } = await lancerCommande({ admin, userId: user.id, entree: analyse.data, reglagesFrais });
     return NextResponse.json(reponse, { status: http });
   } catch (error) {
     console.error("[FStore Commandes API Error]", error);

@@ -104,6 +104,7 @@ const NAV_SECTIONS = [
       { type: "tab", id: "dashboard", icon: "📊", label: "Statistiques" },
       { type: "link", href: "/admin/sessions", icon: "🕒", label: "Fréquentation du site web" },
       { type: "link", href: "/admin/commandes-orange", icon: "🧾", label: "Commandes Orange Money" },
+      { type: "link", href: "/admin/commandes-fstore", icon: "📦", label: "Commandes FStore (à livrer)" },
     ],
   },
 ];
