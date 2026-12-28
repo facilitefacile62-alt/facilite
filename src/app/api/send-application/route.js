@@ -5,6 +5,7 @@ import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { SendApplicationPayloadSchema, validateUploadedFile } from "@/lib/validation";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { extractAndEmbedResume } from "@/lib/resumeEmbedding";
+import { nomPourCle } from "@/lib/documents/stockage";
 
 export const runtime = "nodejs";
 // Même contrainte que /api/process-resume : l'extraction du CV importé ici
@@ -111,7 +112,7 @@ export async function POST(req) {
 
         // Enregistrer automatiquement dans les resumes du candidat pour réutilisation future
         try {
-          const storagePath = `${user.id}/cvs/${Date.now()}_${file.name}`;
+          const storagePath = `${user.id}/cvs/${Date.now()}_${nomPourCle(file.name)}`;
           const { error: uploadError } = await supabase.storage
             .from("resumes")
             .upload(storagePath, buffer, { contentType: file.type, duplex: "half" });

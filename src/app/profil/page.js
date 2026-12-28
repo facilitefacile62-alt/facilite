@@ -21,6 +21,7 @@ import SecurityTabContent from "@/components/SecurityTabContent";
 import InformationsPersonnellesContent from "@/components/InformationsPersonnellesContent";
 import { openFaciliteWhatsApp, getFaciliteWhatsAppUrl } from "@/lib/whatsappHelp";
 import { chargerNiveauxEtudes, trouverNiveau, deduireNiveauDepuisFormations } from "@/lib/niveauxEtudes";
+import { extensionSure, messageEnvoiFichierEchoue, messageEnregistrementEchoue } from "@/lib/documents/stockage";
 import SelecteurMetier from "@/components/SelecteurMetier";
 
 /**
@@ -1480,7 +1481,7 @@ export default function ProfilPage() {
         return;
       }
 
-      const ext = file.name.split('.').pop().toLowerCase();
+      const ext = extensionSure(file.name, file.type) || "pdf";
       // Uniquement exécuté au clic (jamais pendant le rendu) : react-hooks/purity
       // ne peut pas le déduire statiquement pour une fonction définie dans le
       // corps du composant.
@@ -1745,7 +1746,7 @@ export default function ProfilPage() {
     setIsUploadingCv(true);
     triggerToast("Analyse et vérification du document par l'IA...", "fa-spinner fa-spin");
 
-    const ext = file.name.split('.').pop().toLowerCase();
+    const ext = extensionSure(file.name, file.type) || "pdf";
     const type = ext === "pdf" ? "pdf" : (ext === "doc" || ext === "docx" ? "doc" : "pdf");
 
     try {
@@ -1802,6 +1803,10 @@ export default function ProfilPage() {
       if (!uploadError) {
         // Bucket privé : on conserve le chemin, signé à la demande à l'affichage
         finalCvUrl = filePath;
+      } else {
+        // Avant le 28/12/2026 cette erreur était avalée : l'écran disait « ajouté » alors que seule la copie de secours (base64) existait.
+        console.error("Erreur d'envoi du document au stockage:", uploadError.message);
+        triggerToast(messageEnvoiFichierEchoue(uploadError), "fa-triangle-exclamation", "error");
       }
 
       // 2. Format Base64 de secours
@@ -1835,7 +1840,7 @@ export default function ProfilPage() {
       // déclenche l'analyse sémantique (extraction + embedding) : une lettre
       // de motivation n'a pas vocation à être matchée contre des offres.
       const isCv = docCategory === "CV";
-      const { data: insertedDoc } = await supabase
+      const { data: insertedDoc, error: insertError } = await supabase
         .from("resumes")
         .insert({
           user_id: userSession.user.id,
@@ -1849,6 +1854,16 @@ export default function ProfilPage() {
         })
         .select()
         .single();
+
+      // Avant le 28/12/2026 l'erreur était ignorée : un faux document (identifiant = l'heure) s'affichait puis disparaissait au rechargement.
+      // Maintenant l'échec est dit, avec sa cause, et rien n'est affiché à tort.
+      if (insertError) {
+        console.error("Erreur d'enregistrement du document dans le profil:", insertError.message);
+        setIsUploadingCv(false);
+        if (cvFileInputRef.current) cvFileInputRef.current.value = "";
+        triggerToast(messageEnregistrementEchoue(insertError), "fa-triangle-exclamation", "error");
+        return;
+      }
 
       const newDocument = insertedDoc || {
         // Uniquement exécuté au clic (jamais pendant le rendu) : react-hooks/purity

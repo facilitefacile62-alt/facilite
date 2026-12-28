@@ -10,6 +10,7 @@ import UnreadBadge from "@/components/UnreadBadge";
 import { useUnreadMessagesBadge } from "@/lib/useUnreadMessages";
 import { openFaciliteWhatsApp, getFaciliteWhatsAppUrl } from "@/lib/whatsappHelp";
 import AuthRequiredModal from "@/components/AuthRequiredModal";
+import { extensionSure } from "@/lib/documents/stockage";
 
 const translations = {
   FR: {
@@ -523,7 +524,7 @@ export default function ImporterCvPage() {
       let fileUrl = null;
 
       if (session?.user && file) {
-        const storagePath = `${session.user.id}/cvs/${Date.now()}.${file.name.split(".").pop().toLowerCase()}`;
+        const storagePath = `${session.user.id}/cvs/${Date.now()}.${extensionSure(file.name, file.type) || "pdf"}`;
 
         const { error: uploadError } = await supabase.storage
           .from("resumes")

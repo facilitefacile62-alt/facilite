@@ -7,6 +7,7 @@ import { validateUploadedFile } from "@/lib/validation";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { extractAndEmbedResume } from "@/lib/resumeEmbedding";
 import { competencesReelles } from "@/lib/valeursExemple";
+import { nomPourCle } from "@/lib/documents/stockage";
 
 export const runtime = "nodejs";
 // Même contrainte que /api/process-resume : l'extraction d'un CV importé
@@ -261,7 +262,8 @@ export async function POST(req) {
       }
 
       const timestamp = Date.now() + Math.floor(Math.random() * 1000);
-      const storagePath = `${user.id}/cvs/${timestamp}_${cvFile.name}`;
+      // Le nom d'origine (accents, espaces, parenthèses) est nettoyé dans la clé ; il reste intact dans « title » et dans l'e-mail.
+      const storagePath = `${user.id}/cvs/${timestamp}_${nomPourCle(cvFile.name)}`;
       
       const { error: uploadError } = await supabase.storage
         .from("resumes")
