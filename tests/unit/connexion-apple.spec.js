@@ -75,7 +75,7 @@ test("interrupteur : le bouton « Continuer avec Apple » du site est CACHÉ tan
     const i = c.indexOf("{APPLE_WEB_ACTIF && (");
     expect(i, page).toBeGreaterThan(-1);
     // le bouton Apple est DANS la condition, et rien d'autre n'affiche le texte Apple en dehors
-    const fin = c.indexOf(")}", i);
+    const fin = c.indexOf("</button>", i);
     expect(c.slice(i, fin)).toContain("Continuer avec Apple");
     expect(c.split("Continuer avec Apple").length - 1, page).toBe(1);
   }
