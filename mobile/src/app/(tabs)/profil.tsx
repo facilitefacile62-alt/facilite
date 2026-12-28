@@ -17,12 +17,13 @@ import { usePaiementsAutorises } from '@/lib/biensNumeriques';
 import {
   badgeDocument,
   estDocumentWord,
-  chargerMesDocuments,
+  chargerMesDocumentsBorne,
   dateLisible,
   supprimerDocument,
-  urlDocument,
+  urlSigneeDocument,
   type DocumentProfil,
 } from '@/lib/documents';
+import { classerErreurDocument, ErreurDocument } from '@/lib/documentsOperationsLogique';
 import { useFonctionnalite, useFonctionnalites } from '@/lib/featureFlags';
 import { marquerLivraisonsLues } from '@/lib/notifications';
 import { OUTILS } from '@/lib/outils';
@@ -73,7 +74,9 @@ export default function ProfilScreen() {
   const { width: largeurEcran } = useWindowDimensions();
   const rangeeOnglets = useRef<ScrollView>(null);
   const [documents, setDocuments] = useState<DocumentProfil[] | null>(null);
-  const [erreur, setErreur] = useState(false);
+  // Message d'erreur de la LISTE (avec la cause et un code), ou null. « tentative » relance le chargement avec le bouton Réessayer.
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [tentative, setTentative] = useState(0);
   const { ouvrir: importer, occupe: envoiEnCours, etape: etapeImport, feuille: feuilleImport } = useImportDocument((nouveau) =>
     setDocuments((liste) => [nouveau, ...(liste ?? [])])
   );
@@ -82,12 +85,13 @@ export default function ProfilScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!userId) return;
+      void tentative; // change à chaque « Réessayer » : relance ce chargement
       let annule = false;
-      chargerMesDocuments(userId)
+      chargerMesDocumentsBorne(userId)
         .then((d) => {
           if (annule) return;
           setDocuments(d);
-          setErreur(false);
+          setErreur(null);
           // Chaque retour sur Profil (liste Documents affichée) : les documents livrés par un administrateur depuis la dernière visite sont VUS, la pastille de l'onglet retombe. Avant le
           // 15/11/2026 cela ne se faisait qu'à la toute première ouverture de la liste : une livraison reçue ensuite laissait la pastille allumée même après avoir vu le document.
           if (ongletAffiche.current === 'documents') {
@@ -98,8 +102,8 @@ export default function ProfilScreen() {
               .catch(() => {});
           }
         })
-        .catch(() => {
-          if (!annule) setErreur(true);
+        .catch((e) => {
+          if (!annule) setErreur(classerErreurDocument(e, 'liste').message);
         });
       chargerMesBoutiques(userId)
         .then((liste) => {
@@ -109,7 +113,7 @@ export default function ProfilScreen() {
       return () => {
         annule = true;
       };
-    }, [userId])
+    }, [userId, tentative])
   );
 
   // La liste de Profil > Documents est affichée : les documents déposés par un administrateur sont vus, la pastille de l'onglet Profil retombe (la décision « remplacer ou refuser », quand
@@ -124,30 +128,50 @@ export default function ProfilScreen() {
       .catch(() => {});
   }, [userId, documentsAffiches]);
 
-  const ouvrirDocument = async (d: DocumentProfil) => {
-    const url = await urlDocument(d.chemin);
-    if (!url) {
-      Alert.alert('Document indisponible', "Ce document n'a pas pu être ouvert.");
-      return;
+  // Ouvrir / Télécharger : le lien signé est demandé au serveur (jusqu'à 20 s au pire). Pendant ce temps un voile avec un cercle montre que ça travaille, les
+  // touchers répétés sont ignorés, et un échec dit POURQUOI (réseau, session, fichier absent du stockage) avec un code, au lieu de ne rien faire.
+  const [actionEnCours, setActionEnCours] = useState(false);
+  const actionRef = useRef(false);
+  const lancerAction = async (
+    titreErreur: string,
+    operation: 'ouverture' | 'telechargement',
+    d: DocumentProfil,
+    suite: (url: string) => void | Promise<void>
+  ) => {
+    if (actionRef.current) return;
+    actionRef.current = true;
+    setActionEnCours(true);
+    try {
+      await suite(await urlSigneeDocument(d.chemin, operation));
+    } catch (e) {
+      Alert.alert(titreErreur, classerErreurDocument(e, operation).message);
+    } finally {
+      actionRef.current = false;
+      setActionEnCours(false);
     }
-    if (estDocumentWord(d)) {
-      Linking.openURL(url).catch(() => Alert.alert('Ouverture impossible', "Aucune application n'a pu ouvrir ce document Word."));
-      return;
-    }
-    router.push(`/document?url=${encodeURIComponent(url)}&titre=${encodeURIComponent(d.titre)}&image=${d.estImage ? '1' : '0'}`);
   };
+
+  const ouvrirDocument = (d: DocumentProfil) =>
+    lancerAction('Document indisponible', 'ouverture', d, async (url) => {
+      if (estDocumentWord(d)) {
+        // Ni l'aperçu ni la visionneuse (faits pour les PDF) ne savent afficher un fichier Word : on le confie à l'application du téléphone.
+        await Linking.openURL(url).catch(() => {
+          throw new ErreurDocument('ouverture', 'ouverture-aucune-app', "aucune application n'a pu ouvrir ce document Word.");
+        });
+        return;
+      }
+      router.push(`/document?url=${encodeURIComponent(url)}&titre=${encodeURIComponent(d.titre)}&image=${d.estImage ? '1' : '0'}`);
+    });
 
   // « Télécharger » : on ouvre l'URL signée hors de l'app, c'est le
   // téléchargeur du téléphone qui prend le relais (aucun module de
   // téléchargement natif n'est installé, on ne simule rien).
-  const telechargerDocument = async (d: DocumentProfil) => {
-    const url = await urlDocument(d.chemin);
-    if (!url) {
-      Alert.alert('Document indisponible', "Ce document n'a pas pu être récupéré.");
-      return;
-    }
-    Linking.openURL(url).catch(() => Alert.alert('Téléchargement impossible', "Aucune application n'a pu ouvrir ce fichier."));
-  };
+  const telechargerDocument = (d: DocumentProfil) =>
+    lancerAction('Téléchargement impossible', 'telechargement', d, async (url) => {
+      await Linking.openURL(url).catch(() => {
+        throw new ErreurDocument('telechargement', 'telechargement-aucune-app', "aucune application n'a pu ouvrir ce fichier.");
+      });
+    });
 
   const confirmerSuppression = (d: DocumentProfil) => {
     Alert.alert('Supprimer ce document ?', d.titre, [
@@ -158,7 +182,7 @@ export default function ProfilScreen() {
         onPress: () => {
           supprimerDocument(d.id)
             .then(() => setDocuments((liste) => (liste ?? []).filter((x) => x.id !== d.id)))
-            .catch((e: Error) => Alert.alert('Suppression impossible', e.message));
+            .catch((e: unknown) => Alert.alert('Suppression impossible', classerErreurDocument(e, 'suppression').message));
         },
       },
     ]);
@@ -302,9 +326,18 @@ export default function ProfilScreen() {
                 erreur ? (
                   <View className="py-12 px-6 items-center">
                     <Ionicons name="cloud-offline-outline" size={32} color="rgba(0,0,0,0.25)" />
-                    <Text className="text-[13px] text-black/50 text-center mt-2">
-                      {t('Impossible de charger vos documents pour le moment.')}
-                    </Text>
+                    <Text className="text-[13px] text-black/50 text-center mt-2">{erreur}</Text>
+                    <Pressable
+                      onPress={() => {
+                        setErreur(null);
+                        setTentative((n) => n + 1);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('Réessayer')}
+                      className="mt-4 rounded-full px-5 py-2.5"
+                      style={{ backgroundColor: BLEU }}>
+                      <Text className="text-white text-[13px] font-bold">{t('Réessayer')}</Text>
+                    </Pressable>
                   </View>
                 ) : (
                   <View className="py-12 items-center">
@@ -348,6 +381,11 @@ export default function ProfilScreen() {
           ) : null}
         </ScrollView>
       </SafeAreaView>
+      {actionEnCours ? (
+        <View className="absolute inset-0 items-center justify-center" style={{ backgroundColor: 'rgba(255,255,255,0.55)' }} accessibilityLabel={t('Ouverture du document…')}>
+          <ActivityIndicator color={BLEU} size="large" />
+        </View>
+      ) : null}
     </View>
   );
 }

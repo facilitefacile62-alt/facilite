@@ -16,9 +16,11 @@ export default function ApercuDocument({ document }: { document: DocumentProfil 
 
   useEffect(() => {
     let annule = false;
-    urlDocument(document.chemin).then((u) => {
-      if (!annule) setUrl(u);
-    });
+    urlDocument(document.chemin)
+      .then((u) => {
+        if (!annule) setUrl(u);
+      })
+      .catch(() => {}); // la vignette reste l'icône du document : jamais d'erreur affichée pour un simple aperçu
     return () => {
       annule = true;
     };

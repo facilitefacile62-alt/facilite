@@ -1,6 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
 
+import { avecAnnulation, classerErreurDocument, DELAIS_OPERATION_MS, erreurServeurCandidature } from '@/lib/documentsOperationsLogique';
 import { versionBoutique } from '@/lib/featureFlagsLogique';
+import { choisirDansFichiers } from '@/lib/importDocumentFlux';
 import { supabase } from '@/lib/supabase';
 import { SITE_URL } from '@/lib/webEcrans';
 import { ajouterFichier } from './fichierFormData';
@@ -80,25 +82,27 @@ export async function dejaPostule(userId: string, offreId: string): Promise<bool
 
 export type FichierLocal = { uri: string; nom: string; type: string };
 
-const TAILLE_MAX_O = 10 * 1024 * 1024; // PDF, DOCX jusqu'à 10 Mo, comme la maquette
-
-/** Sélecteur de fichier PDF / Word. Renvoie null si l'utilisateur ferme sans choisir. */
+/** Sélecteur de fichier PDF / Word. Renvoie null si l'utilisateur ferme sans choisir. Même durcissement que l'import du profil (liste de types puis repli « tous types »,
+ *  extension et taille contrôlées par l'application) ; les erreurs sont des ErreurDocument qui disent POURQUOI. */
 export async function choisirFichierCv(): Promise<FichierLocal | null> {
-  const choix = await DocumentPicker.getDocumentAsync({
-    type: [
-      'application/pdf',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ],
-    copyToCacheDirectory: true,
-    multiple: false,
-  });
-  if (choix.canceled || !choix.assets?.length) return null;
-  const f = choix.assets[0];
-  if (typeof f.size === 'number' && f.size > TAILLE_MAX_O) {
-    throw new Error('Fichier trop lourd : 10 Mo maximum.');
+  try {
+    const f = await choisirDansFichiers(
+      (types) => DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: false }),
+      {
+        types: [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ],
+        extensions: ['pdf', 'doc', 'docx'],
+        libelle: 'PDF ou Word',
+      }
+    );
+    if (!f) return null;
+    return { uri: f.uri, nom: f.name || 'cv.pdf', type: f.mimeType || 'application/pdf' };
+  } catch (e) {
+    throw classerErreurDocument(e, 'piece-jointe');
   }
-  return { uri: f.uri, nom: f.name || 'cv.pdf', type: f.mimeType || 'application/pdf' };
 }
 
 export async function envoyerCandidature(champs: {
@@ -129,27 +133,26 @@ export async function envoyerCandidature(champs: {
   if (versionBoutique()) formData.append('sans_ia', '1');
 
   champs.cvExistantsIds.forEach((id) => formData.append('existingCvIds', id));
-  // Les fichiers partent en Blob : le fetch d'Expo SDK 57 refuse la forme { uri, name, type }.
-  for (const f of champs.nouveauxFichiers) await ajouterFichier(formData, 'cvFiles', f);
+  // Les fichiers partent en Blob : le fetch d'Expo SDK 57 refuse la forme { uri, name, type }. Chaque lecture a son délai (45 s) et est ANNULÉE à l'échéance :
+  // un fichier iCloud non téléchargé ne fait plus tourner le bouton « Envoyer » sans fin.
+  for (const f of champs.nouveauxFichiers) {
+    await avecAnnulation(DELAIS_OPERATION_MS['piece-jointe'], 'piece-jointe', (signal) => ajouterFichier(formData, 'cvFiles', f, signal));
+  }
   // Compatibilité avec les anciens champs au singulier lus par la route.
   if (champs.cvExistantsIds.length > 0) formData.append('existingCvId', champs.cvExistantsIds[0]);
   if (champs.nouveauxFichiers.length > 0) {
-    await ajouterFichier(formData, 'cvFile', champs.nouveauxFichiers[0]);
+    await avecAnnulation(DELAIS_OPERATION_MS['piece-jointe'], 'piece-jointe', (signal) => ajouterFichier(formData, 'cvFile', champs.nouveauxFichiers[0], signal));
   }
 
-  const reponse = await fetch(`${SITE_URL}/api/postuler`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${jeton}` },
-    body: formData,
+  // L'envoi a un délai maximum de 2 minutes ; au-delà, un message clair (« regardez si votre candidature n'est pas déjà partie ») et non plus un bouton qui tourne.
+  await avecAnnulation(DELAIS_OPERATION_MS.candidature, 'candidature', async (signal) => {
+    const reponse = await fetch(`${SITE_URL}/api/postuler`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${jeton}` },
+      body: formData,
+      signal,
+    });
+    const resultat = await reponse.json().catch(() => ({}));
+    if (!reponse.ok || !resultat?.success) throw erreurServeurCandidature(reponse.status, resultat);
   });
-  const resultat = await reponse.json().catch(() => ({}));
-
-  if (!reponse.ok || !resultat?.success) {
-    const err = resultat?.error;
-    const message =
-      typeof err === 'object' && err !== null
-        ? err.message || "Une erreur est survenue lors de l'envoi."
-        : err || "Une erreur est survenue lors de l'envoi.";
-    throw new Error(String(message));
-  }
 }

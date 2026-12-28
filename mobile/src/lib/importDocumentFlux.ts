@@ -39,16 +39,26 @@ export function controlerFichierChoisi(fichier: FichierChoisi): void {
  * Choix d'un fichier dans « Fichiers ». Liste de types d'abord ; si iOS la refuse (erreur du sélecteur), nouvel essai avec « tous les types » et
  * contrôle de l'extension par nous. Renvoie null si la personne a fermé le sélecteur. Aucun délai : elle prend son temps.
  */
-export async function choisirDansFichiers(ouvrir: (types: string[] | string) => Promise<ResultatSelecteur>): Promise<FichierChoisi | null> {
+export async function choisirDansFichiers(
+  ouvrir: (types: string[] | string) => Promise<ResultatSelecteur>,
+  options: { types?: string[]; extensions?: string[]; libelle?: string } = {}
+): Promise<FichierChoisi | null> {
   let resultat: ResultatSelecteur;
   try {
-    resultat = await ouvrir(TYPES_SELECTEUR_DOCUMENT);
+    resultat = await ouvrir(options.types ?? TYPES_SELECTEUR_DOCUMENT);
   } catch {
     resultat = await ouvrir('*/*');
   }
   if (resultat.canceled || !resultat.assets?.length) return null;
   const fichier = resultat.assets[0];
   controlerFichierChoisi(fichier);
+  // Usage plus strict que « PDF, Word ou photo » (ex. candidature : PDF ou Word) : l'extension est contrôlée par nous, même après le repli sur « tous les types ».
+  if (options.extensions) {
+    const { extension } = verifierTypeFichier(fichier.name, fichier.mimeType);
+    if (!options.extensions.includes(extension)) {
+      throw new ErreurImport('selection', 'selection-type', `ce type de fichier n'est pas accepté ici (${options.libelle ?? options.extensions.join(', ')}).`, `extension .${extension}`);
+    }
+  }
   return fichier;
 }
 

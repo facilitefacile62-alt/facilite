@@ -1,3 +1,4 @@
+import { avecAnnulation, DELAIS_OPERATION_MS } from '@/lib/documentsOperationsLogique';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -56,16 +57,18 @@ export async function envoyerPieceJointeChat({
   const nomSain = (fileName || 'fichier').replace(/[^a-zA-Z0-9._-]/g, '_');
   const chemin = `${userId}/${Date.now()}_${nomSain}`;
 
-  const reponse = await fetch(uri);
-  const blob = await reponse.blob();
+  // Lecture (45 s, annulée à l'échéance) puis envoi (2 min) : un fichier iCloud non téléchargé ou un réseau coupé donnent un message clair, jamais une pièce jointe « en cours » sans fin.
+  const blob = await avecAnnulation(DELAIS_OPERATION_MS['piece-jointe'], 'piece-jointe', async (signal) => (await fetch(uri, { signal })).blob());
   if (blob.size > MAX_CHAT_FILE_BYTES) {
     throw new Error('Fichier trop volumineux (15 Mo maximum).');
   }
 
-  const { error } = await supabase.storage.from('chat-attachments').upload(chemin, blob, {
-    contentType: mimeType || undefined,
-    upsert: false,
-  });
+  const { error } = await avecAnnulation(DELAIS_OPERATION_MS.candidature, 'piece-jointe', () =>
+    supabase.storage.from('chat-attachments').upload(chemin, blob, {
+      contentType: mimeType || undefined,
+      upsert: false,
+    })
+  );
   if (error) throw new Error(`Envoi du fichier impossible : ${error.message}`);
 
   return {

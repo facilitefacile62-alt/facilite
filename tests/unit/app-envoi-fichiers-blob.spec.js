@@ -14,6 +14,7 @@ function charger() {
     .replace(/export type [^\n]*\n/, "")
     .replace("export async function", "async function")
     .replace(/formData: FormData, champ: string, f: FichierAjoutable/, "formData, champ, f")
+    .replace(/, signal\?: AbortSignal/, ", signal")
     .replace("): Promise<void>", ")");
   return new Function(`${src}; return ajouterFichier;`)();
 }

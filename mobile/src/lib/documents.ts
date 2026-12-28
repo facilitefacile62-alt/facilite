@@ -5,6 +5,7 @@ import { documentDejaPresent } from '@/lib/doublonDocumentLogique';
 import { permissionGalerie } from '@/lib/galerie';
 import { choisirDansFichiers, controlerFichierChoisi, importerFichier, type FichierChoisi } from '@/lib/importDocumentFlux';
 import { avecDelai, classerErreur, DELAIS_IMPORT_MS, nouvelEtatImport, type EtapeImport, type EtatImport } from '@/lib/importDocumentLogique';
+import { avecDelaiDocument, DELAIS_OPERATION_MS, ErreurDocument } from '@/lib/documentsOperationsLogique';
 
 import { supabase } from '@/lib/supabase';
 
@@ -110,7 +111,37 @@ export async function urlDocument(chemin: string | null): Promise<string | null>
   return data.signedUrl;
 }
 
-export async function supprimerDocument(id: string): Promise<void> {
+/** La liste du profil, bornée par un délai : sans lui, le cercle de chargement pouvait tourner sans fin si le réseau ne répondait plus. */
+export function chargerMesDocumentsBorne(userId: string): Promise<DocumentProfil[]> {
+  return avecDelaiDocument(chargerMesDocuments(userId), DELAIS_OPERATION_MS.liste, 'liste');
+}
+
+/**
+ * URL signée pour OUVRIR ou TÉLÉCHARGER un document. Contrairement à `urlDocument` (qui renvoie null sans explication), elle est bornée par un délai et
+ * dit POURQUOI elle échoue : document sans fichier, fichier absent du stockage, session expirée, réseau coupé.
+ */
+export async function urlSigneeDocument(chemin: string | null, operation: 'ouverture' | 'telechargement'): Promise<string> {
+  if (!chemin) {
+    throw new ErreurDocument(operation, `${operation}-sans-fichier`, "ce document n'a pas de fichier enregistré. Supprimez-le puis ajoutez-le de nouveau.");
+  }
+  if (/^(https?:|data:)/.test(chemin)) return chemin;
+  return avecDelaiDocument(
+    (async () => {
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(chemin, DUREE_URL_SIGNEE_S);
+      if (error || !data?.signedUrl) throw new Error(error?.message || 'Object not found');
+      return data.signedUrl;
+    })(),
+    DELAIS_OPERATION_MS[operation],
+    operation
+  );
+}
+
+/** Supprime un document du profil (ligne puis fichier), borné par un délai : une erreur dit pourquoi, au lieu d'attendre sans fin. */
+export function supprimerDocument(id: string): Promise<void> {
+  return avecDelaiDocument(supprimerDocumentSansDelai(id), DELAIS_OPERATION_MS.suppression, 'suppression');
+}
+
+async function supprimerDocumentSansDelai(id: string): Promise<void> {
   const { data: chemin, error } = await supabase.rpc('delete_own_resume', { resume_id: id });
   if (error) throw new Error(error.message);
   if (typeof chemin === 'string' && chemin && !/^(https?:|data:)/.test(chemin)) {

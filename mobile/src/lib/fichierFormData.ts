@@ -7,8 +7,9 @@
 // avec son nom et son type MIME.
 export type FichierAjoutable = { uri: string; nom: string; type: string };
 
-export async function ajouterFichier(formData: FormData, champ: string, f: FichierAjoutable): Promise<void> {
-  const reponse = await fetch(f.uri);
+// `signal` : annulé par l'appelant (avecAnnulation) quand le délai de lecture est dépassé — un fichier iCloud non téléchargé ne bloque plus l'envoi sans fin.
+export async function ajouterFichier(formData: FormData, champ: string, f: FichierAjoutable, signal?: AbortSignal): Promise<void> {
+  const reponse = await fetch(f.uri, signal ? { signal } : undefined);
   const lu = await reponse.blob();
   // Le type lu depuis un file:// peut être vide : on impose celui du sélecteur.
   const blob = lu.type === f.type ? lu : new Blob([lu], { type: f.type });
