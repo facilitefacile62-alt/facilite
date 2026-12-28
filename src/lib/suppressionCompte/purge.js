@@ -4,10 +4,13 @@
  */
 import { doitEffacer, effacerFichiersCompte } from "./fichiers.js";
 
-export async function purgerComptesDus({ admin, mode, envoyerEmail, maintenant = new Date(), journal = console }) {
+// Si Apple ne répond pas, on réessaie chaque jour ; au bout d'une semaine le compte est supprimé quand même.
+const DELAI_ABANDON_APPLE_MS = 7 * 24 * 3600 * 1000;
+
+export async function purgerComptesDus({ admin, mode, envoyerEmail, revoquerApple, variablesAppleManquantes = [], maintenant = new Date(), journal = console }) {
   const { data: dus, error } = await admin
     .from("profiles")
-    .select("id, is_test_account")
+    .select("id, is_test_account, deleted_at")
     .not("deleted_at", "is", null)
     .lte("deleted_at", maintenant.toISOString());
   if (error) throw new Error(`lecture des comptes à purger : ${error.message}`);
@@ -25,11 +28,30 @@ export async function purgerComptesDus({ admin, mode, envoyerEmail, maintenant =
   if (erreurRoles) throw new Error(`lecture des rôles : ${erreurRoles.message}`);
   const administrateurs = new Set((admins || []).map((a) => a.user_id));
 
+  // Sans les variables Apple, les comptes sont supprimés quand même (comme avant) : on le dit dans le journal, noms de variables seulement.
+  if (!revoquerApple) {
+    journal.warn(`[Purge Comptes] « Se connecter avec Apple » non révoqué : ${variablesAppleManquantes.length ? "variables absentes " + variablesAppleManquantes.join(", ") : "Apple non configuré"}.`);
+  }
+
   for (const compte of comptes) {
     if (administrateurs.has(compte.id)) {
       journal.warn(`[Purge Comptes] Compte administrateur non purgé (${compte.id}).`);
       bilan.skipped += 1;
       continue;
+    }
+
+    // Apple avant tout le reste : si la révocation échoue, rien n'est encore effacé.
+    if (revoquerApple) {
+      try {
+        await revoquerApple(compte.id);
+      } catch (erreur) {
+        const abandon = maintenant - new Date(compte.deleted_at) > DELAI_ABANDON_APPLE_MS;
+        journal.error(`[Purge Comptes] Apple non révoqué (${compte.id})${abandon ? ", suppression quand même" : ""} :`, erreur.message);
+        if (!abandon) {
+          bilan.errors += 1;
+          continue;
+        }
+      }
     }
 
     const maintenantIso = maintenant.toISOString();

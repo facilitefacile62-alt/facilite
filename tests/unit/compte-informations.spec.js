@@ -464,7 +464,7 @@ test.describe("aucune écriture directe depuis un client", () => {
     const routes = [];
     const parcourir = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? parcourir(path.join(d, e.name)) : e.name === "route.js" && routes.push(path.join(d, e.name))));
     parcourir(dossier);
-    expect(routes.length).toBe(7);
+    expect(routes.length).toBe(8);
     for (const r of routes) expect(fs.readFileSync(r, "utf8"), r).toMatch(/requireUser\(req/);
   });
 });

@@ -1,0 +1,186 @@
+const { test, expect } = require("@playwright/test");
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+
+/**
+ * Révocation de « Se connecter avec Apple » à la suppression du compte. Aucun appel à Apple ni à la base : clés fabriquées ici, appels simulés.
+ */
+const jetons = () => import("../../src/lib/apple/jetons.js");
+const purge = () => import("../../src/lib/suppressionCompte/purge.js");
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+const ENV = {
+  APPLE_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).replace(/\n/g, "\\n"),
+  APPLE_KEY_ID: "CLEDESSAI0",
+  APPLE_TEAM_ID: "EQUIPE0000",
+};
+const lireJwt = (partie) => JSON.parse(Buffer.from(partie, "base64url").toString("utf8"));
+const reponse = (status, corps) => ({ ok: status === 200, status, json: async () => corps });
+const idToken = (sub) => `x.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.y`;
+const personne = { id: A, identities: [{ provider: "apple", identity_data: { sub: "apple-de-A" } }] };
+
+function baseJetons(lignes = {}) {
+  return {
+    lignes,
+    from: () => ({
+      upsert: async (l) => ((lignes[l.user_id] = l), { error: null }),
+      select: () => ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: lignes[id] || null, error: null }) }) }),
+    }),
+  };
+}
+
+test("sans les trois variables, ou avec une clé illisible, rien n'est configuré ; les noms manquants sont listés sans valeur", async () => {
+  const j = await jetons();
+  expect(j.configurationApple({})).toBeNull();
+  expect(j.variablesAppleManquantes({})).toEqual(["APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"]);
+  for (const nom of Object.keys(ENV)) {
+    expect(j.configurationApple({ ...ENV, [nom]: "" })).toBeNull();
+    expect(j.variablesAppleManquantes({ ...ENV, [nom]: "  " })).toEqual([nom]);
+  }
+  expect(j.configurationApple({ ...ENV, APPLE_PRIVATE_KEY: "pas-une-cle" })).toBeNull();
+  expect(j.configurationApple({ ...ENV, APPLE_TOKEN_ENCRYPTION_KEY: "court" })).toBeNull();
+  expect(j.variablesAppleManquantes(ENV)).toEqual([]);
+});
+
+test("la clé collée dans Vercel est acceptée avec des « \\n », avec de vraies lignes ou sans en-tête ; la clé de chiffrement en découle", async () => {
+  const j = await jetons();
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+  const sansEntete = pem.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "");
+  const reference = j.configurationApple(ENV);
+  expect(reference.cle).toHaveLength(32);
+  for (const valeur of [pem, pem.replace(/\n/g, "\\n"), sansEntete]) {
+    const config = j.configurationApple({ ...ENV, APPLE_PRIVATE_KEY: valeur });
+    expect(config).not.toBeNull();
+    expect(config.cle.equals(reference.cle)).toBe(true);
+  }
+  const autre = j.configurationApple({ ...ENV, APPLE_TOKEN_ENCRYPTION_KEY: crypto.randomBytes(32).toString("base64") });
+  expect(autre.cle.equals(reference.cle)).toBe(false);
+});
+
+test("le secret client est signé par la clé Apple, pour l'application iPhone, et expire vite", async () => {
+  const j = await jetons();
+  const [entete, corps, signature] = j.secretClient(j.configurationApple(ENV)).split(".");
+  expect(lireJwt(entete)).toEqual({ alg: "ES256", kid: "CLEDESSAI0" });
+  const c = lireJwt(corps);
+  expect(c).toMatchObject({ iss: "EQUIPE0000", sub: "com.ffacilite.mobile", aud: "https://appleid.apple.com" });
+  expect(c.exp - c.iat).toBeLessThanOrEqual(300);
+  expect(crypto.verify("sha256", Buffer.from(`${entete}.${corps}`), { key: publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"))).toBe(true);
+});
+
+test("le jeton est chiffré, lié au compte, et refuse toute modification", async () => {
+  const j = await jetons();
+  const { cle } = j.configurationApple(ENV);
+  const paquet = j.chiffrer("jeton-secret", cle, A);
+  expect(paquet).not.toContain("jeton-secret");
+  expect(j.dechiffrer(paquet, cle, A)).toBe("jeton-secret");
+  expect(() => j.dechiffrer(paquet, cle, B)).toThrow();
+  expect(() => j.dechiffrer(paquet.slice(0, -2) + "AA", cle, A)).toThrow();
+});
+
+test("à la connexion : le code est échangé et seul le jeton chiffré est gardé ; le code d'une autre personne est refusé", async () => {
+  const j = await jetons();
+  const config = j.configurationApple(ENV);
+  const base = baseJetons();
+  const envois = [];
+  const appel = (sub) => async (url, options) => (envois.push([url, new URLSearchParams(options.body)]), reponse(200, { refresh_token: "rafraichir", id_token: idToken(sub) }));
+
+  expect(await j.enregistrerJetonApple({ admin: base, config, user: personne, code: "c1", appel: appel("quelqu-un-d-autre") })).toBe(false);
+  expect(await j.enregistrerJetonApple({ admin: base, config, user: { id: A, identities: [] }, code: "c1", appel: appel("apple-de-A") })).toBe(false);
+  expect(base.lignes).toEqual({});
+  expect(await j.enregistrerJetonApple({ admin: base, config, user: personne, code: "c2", appel: appel("apple-de-A") })).toBe(true);
+  expect(base.lignes[A].jeton_chiffre).not.toContain("rafraichir");
+  const [url, champs] = envois.at(-1);
+  expect(url).toBe("https://appleid.apple.com/auth/token");
+  expect(champs.get("grant_type")).toBe("authorization_code");
+  expect(champs.get("code")).toBe("c2");
+});
+
+test("à la suppression : le jeton gardé est révoqué ; sans jeton, aucun appel ; un refus d'Apple est une erreur", async () => {
+  const j = await jetons();
+  const config = j.configurationApple(ENV);
+  const base = baseJetons({ [A]: { jeton_chiffre: j.chiffrer("rafraichir", config.cle, A) } });
+  const envois = [];
+  const appel = async (url, options) => (envois.push([url, new URLSearchParams(options.body)]), reponse(200, {}));
+
+  expect(await j.revoquerJetonApple({ admin: base, config, userId: B, appel })).toBe(false);
+  expect(envois).toHaveLength(0);
+  expect(await j.revoquerJetonApple({ admin: base, config, userId: A, appel })).toBe(true);
+  expect(envois[0][0]).toBe("https://appleid.apple.com/auth/revoke");
+  expect(envois[0][1].get("token")).toBe("rafraichir");
+  expect(envois[0][1].get("token_type_hint")).toBe("refresh_token");
+  await expect(j.revoquerJetonApple({ admin: base, config, userId: A, appel: async () => reponse(400, { error: "invalid_client" }) })).rejects.toThrow(/invalid_client/);
+});
+
+/** Juste ce qu'il faut de base et de stockage pour la tâche de purge. */
+function basePurge(deletedAt, supprimes) {
+  const table = (nom) => {
+    const reponses = { profiles: [{ id: A, is_test_account: false, deleted_at: deletedAt }] };
+    const chaine = new Proxy({}, { get: (_c, cle) => (cle === "then" ? (ok) => ok({ data: reponses[nom] || [], error: null }) : () => chaine) });
+    return chaine;
+  };
+  return {
+    from: table,
+    storage: { from: () => ({ list: async () => ({ data: [], error: null }) }), listBuckets: async () => ({ data: [], error: null }) },
+    rpc: async () => ({ error: null }),
+    auth: { admin: { getUserById: async () => ({ data: {} }), deleteUser: async (id) => (supprimes.push(id), { error: null }) } },
+  };
+}
+const silence = { warn() {}, error() {}, log() {} };
+const panne = async () => {
+  throw new Error("Apple injoignable");
+};
+
+test("Apple injoignable : le compte est gardé et réessayé, puis supprimé après une semaine", async () => {
+  const { purgerComptesDus } = await purge();
+  const maintenant = new Date("2026-12-20T00:00:00Z");
+  for (const [echeance, attendus] of [["2026-12-19T00:00:00Z", []], ["2026-12-01T00:00:00Z", [A]]]) {
+    const supprimes = [];
+    const bilan = await purgerComptesDus({ admin: basePurge(echeance, supprimes), mode: "simulation", revoquerApple: panne, maintenant, journal: silence });
+    expect(supprimes).toEqual(attendus);
+    expect(bilan.purged).toBe(attendus.length);
+  }
+});
+
+test("Apple est révoqué AVANT la suppression du compte, et la route n'écrit que pour la personne connectée", async () => {
+  const { purgerComptesDus } = await purge();
+  const ordre = [];
+  const admin = basePurge("2026-12-19T00:00:00Z", ordre);
+  await purgerComptesDus({ admin, mode: "simulation", revoquerApple: async (id) => ordre.push(`apple:${id}`), maintenant: new Date("2026-12-20T00:00:00Z"), journal: silence });
+  expect(ordre).toEqual([`apple:${A}`, A]);
+  const route = fs.readFileSync(path.join(__dirname, "../../src/app/api/compte/apple/route.js"), "utf8");
+  expect(route.indexOf("requireUser(req")).toBeLessThan(route.indexOf("getSupabaseAdmin()"));
+  expect(route).not.toMatch(/corps\??\.(user|userId|user_id)/);
+});
+
+test("sans variables Apple : les comptes sont supprimés quand même, un avertissement est journalisé avec les NOMS seulement", async () => {
+  const { purgerComptesDus } = await purge();
+  const supprimes = [];
+  const messages = [];
+  const journal = { warn: (...m) => messages.push(m.join(" ")), error() {}, log() {} };
+  const bilan = await purgerComptesDus({
+    admin: basePurge("2026-12-19T00:00:00Z", supprimes),
+    mode: "simulation",
+    revoquerApple: null,
+    variablesAppleManquantes: ["APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"],
+    maintenant: new Date("2026-12-20T00:00:00Z"),
+    journal,
+  });
+  expect(supprimes).toEqual([A]);
+  expect(bilan.purged).toBe(1);
+  expect(messages.join("\n")).toContain("variables absentes APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY");
+  expect(messages.join("\n")).not.toContain("BEGIN");
+});
+
+test("la route et la tâche planifiée n'écrivent jamais de valeur secrète dans le journal", () => {
+  const route = fs.readFileSync(path.join(__dirname, "../../src/app/api/compte/apple/route.js"), "utf8");
+  const cron = fs.readFileSync(path.join(__dirname, "../../src/app/api/cron/purge-deleted-accounts/route.js"), "utf8");
+  expect(route).toContain("variablesAppleManquantes(process.env)");
+  expect(cron).toContain("variablesAppleManquantes(process.env)");
+  for (const code of [route, cron]) {
+    expect(code).not.toMatch(/console\.(log|warn|error)\([^)]*process\.env\.APPLE/);
+    expect(code).not.toMatch(/clePrivee|APPLE_PRIVATE_KEY\b[^;]*console/);
+  }
+});

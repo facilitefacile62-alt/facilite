@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { configurationApple, revoquerJetonApple, variablesAppleManquantes } from "@/lib/apple/jetons";
 import { modeEffacement } from "@/lib/suppressionCompte/fichiers";
 import { SUJET_COMPTE_SUPPRIME, gabaritCompteSupprime, purgerComptesDus } from "@/lib/suppressionCompte/purge";
 
@@ -65,7 +66,15 @@ export async function GET(req) {
     : null;
 
   try {
-    const bilan = await purgerComptesDus({ admin, mode: modeEffacement(process.env.EFFACEMENT_FICHIERS_COMPTE), envoyerEmail });
+    const apple = configurationApple(process.env);
+    const revoquerApple = apple ? (userId) => revoquerJetonApple({ admin, config: apple, userId }) : null;
+    const bilan = await purgerComptesDus({
+      admin,
+      mode: modeEffacement(process.env.EFFACEMENT_FICHIERS_COMPTE),
+      envoyerEmail,
+      revoquerApple,
+      variablesAppleManquantes: variablesAppleManquantes(process.env),
+    });
     return NextResponse.json(bilan);
   } catch (erreur) {
     console.error("[Cron Purge Comptes] Purge interrompue :", erreur.message);
