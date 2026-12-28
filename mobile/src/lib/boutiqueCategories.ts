@@ -13,7 +13,7 @@ export const METIERS_SERVICE = [
 ];
 
 export const CATEGORIES_ETABLISSEMENT: { id: string; label: string }[] = [
-  { id: 'point_wave', label: 'Point Wave' },
+  { id: 'point_wave', label: "Point de transfert d'argent" },
   { id: 'pharmacie', label: 'Pharmacie' },
   { id: 'clinique', label: 'Clinique' },
   { id: 'restaurant', label: 'Restaurant' },

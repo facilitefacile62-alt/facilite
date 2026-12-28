@@ -60,8 +60,8 @@ const TUILES_FACILITE: Tuile[] = [
 
 const TUILES_LOCAUX: Tuile[] = [
   { id: 'marketplace', emoji: '🏬', teinte: '#DCE8FD', titre: 'Marketplace', sous: 'Sélection du jour & Ventes', tag: { texte: 'NOUVEAU', fond: '#DCE8FD', couleur: '#1E3A8A' }, route: '/marketplace', interrupteur: 'nav_marketplace' },
-  { id: 'activite', emoji: '💧', teinte: '#D7F2EA', titre: 'Mon activité', sous: 'Point Wave, pharmacie, clinique', tag: { texte: 'NOUVEAU', fond: '#D7F2EA', couleur: '#0d3b34' }, route: '/web/mon-activite', interrupteur: 'nav_marketplace' },
-  { id: 'etablissements', emoji: '🏥', teinte: '#DCE8FD', titre: 'Établissements ouverts', sous: 'Points Wave, pharmacies, cliniques', tag: { texte: 'NOUVEAU', fond: '#DCE8FD', couleur: '#1E3A8A' }, route: '/web/etablissements', interrupteur: 'nav_marketplace' },
+  { id: 'activite', emoji: '💧', teinte: '#D7F2EA', titre: 'Mon activité', sous: 'Pharmacie, clinique, point de transfert', tag: { texte: 'NOUVEAU', fond: '#D7F2EA', couleur: '#0d3b34' }, route: '/web/mon-activite', interrupteur: 'nav_marketplace' },
+  { id: 'etablissements', emoji: '🏥', teinte: '#DCE8FD', titre: 'Établissements ouverts', sous: 'Pharmacies, cliniques, points de transfert', tag: { texte: 'NOUVEAU', fond: '#DCE8FD', couleur: '#1E3A8A' }, route: '/web/etablissements', interrupteur: 'nav_marketplace' },
 ];
 
 // Menu ☰ de Locaux réduit à « Réglages » : « Marketplace », « Mon activité », « Établissements ouverts » et l'espace vendeur (« Mes annonces »,
