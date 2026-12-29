@@ -16,7 +16,8 @@ export const runtime = "nodejs";
 // (ajoutée ici pour qu'un nouveau CV téléversé au moment de postuler
 // devienne aussi exploitable par le score de similarité) peut basculer sur
 // l'OCR, potentiellement lent.
-export const maxDuration = 55;
+// Couvre aussi le travail fait après la réponse (after) : messagerie et e-mails d'abord, analyse du CV en dernier.
+export const maxDuration = 60;
 
 const resend = new Resend(process.env.RESEND_API_KEY || "re_dummy_key");
 
@@ -578,7 +579,8 @@ export async function POST(req) {
       });
 
       // Aucune adresse valide : rien ne part, ni vers un employeur ni en confirmation « transmise » au candidat.
-      if (finalRecruiterEmail && allAttachments.length > 0) {
+      // Chaque e-mail a son propre filet : un échec est journalisé et n'empêche ni l'autre e-mail, ni le message, ni l'analyse.
+      if (finalRecruiterEmail && allAttachments.length > 0) try {
         const { error } = await resend.emails.send({
           // E-mail présenté comme un message écrit par le candidat (objet, nom, corps, signature sans mention de la plateforme ; « Répondre » écrit au candidat).
           ...emailRecruteur,
@@ -589,8 +591,11 @@ export async function POST(req) {
         if (error) {
           console.error("[Resend] Échec e-mail recruteur (candidature déjà enregistrée) :", handleResendError(error));
         }
+      } catch (errEnvoi) {
+        console.error("[Resend] Échec e-mail recruteur (candidature déjà enregistrée) :", errEnvoi?.message);
       }
 
+      try {
       const { error } = !finalRecruiterEmail ? { error: null } : await resend.emails.send({
         from: candidateSender,
         to: finalCandidateEmail,
@@ -611,6 +616,9 @@ export async function POST(req) {
 
       if (error) {
         console.error("[Resend] Échec e-mail candidat (candidature déjà enregistrée) :", handleResendError(error));
+      }
+      } catch (errEnvoi) {
+        console.error("[Resend] Échec e-mail candidat (candidature déjà enregistrée) :", errEnvoi?.message);
       }
 
       // 7. Enregistrement automatique de l'e-mail dans la messagerie interne Supabase (messages)

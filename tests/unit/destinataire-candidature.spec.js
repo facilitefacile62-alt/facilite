@@ -36,7 +36,7 @@ test("la route ignore l'adresse du navigateur, n'a plus de repli et n'envoie rie
   expect(route).not.toContain("facilite.sn");
   expect(route).toContain("destinataireDepuisOffre(offreDestinataire)");
   expect(route).toContain("const finalRecruiterEmail = destinataire ? testRecipient || destinataire : null;");
-  expect(route).toContain("if (finalRecruiterEmail && allAttachments.length > 0) {");
+  expect(route).toContain("if (finalRecruiterEmail && allAttachments.length > 0) try {");
   expect(route).toContain('envoi: finalRecruiterEmail ? "email" : "aucune_adresse"');
   // Une seule déclaration d'UUID_RE : une seconde, plus bas, cassait la lecture en amont.
   expect(route.match(/const UUID_RE\b/g)).toHaveLength(1);
