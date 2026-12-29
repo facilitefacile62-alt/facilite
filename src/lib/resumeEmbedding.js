@@ -47,6 +47,7 @@ export async function extractAndEmbedResume({ supabase, resumeId, buffer, filena
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ action: "embed", text: truncatedText }),
+    signal: AbortSignal.timeout(20000),
   });
   const embedResult = await embedResponse.json().catch(() => null);
 

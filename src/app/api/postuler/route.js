@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { construireEmailRecruteur } from "@/lib/emailCandidature";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
@@ -110,6 +110,8 @@ export async function POST(req) {
     if (uploadedFiles.length === 0 && formData.get("cvFile") && formData.get("cvFile").size > 0) {
       uploadedFiles.push(formData.get("cvFile"));
     }
+    // « sans_ia » : envoyé par l'application des boutiques, qui ne transmet aucun CV à une IA.
+    const sansIA = formData.get("sans_ia") === "1";
     const existingIds = formData.getAll("existingCvIds").filter(Boolean);
     if (existingIds.length === 0 && formData.get("existingCvId")) {
       existingIds.push(formData.get("existingCvId"));
@@ -201,6 +203,15 @@ export async function POST(req) {
     // candidat à l'e-mail non confirmé).
     const jobOfferId = UUID_RE.test(String(jobId)) ? String(jobId) : null;
 
+    // Idempotence : une candidature déjà enregistrée pour cette offre répond tout de suite, avant tout fichier. Un renvoi (bouton retouché,
+    // réponse perdue) ne crée ni CV en double ni second e-mail. La base reste le dernier verrou (trg_candidature_unique_par_offre).
+    if (jobOfferId) {
+      const { data: dejaLa } = await supabase.from("candidatures").select("id").eq("user_id", user.id).eq("job_offer_id", jobOfferId).limit(1);
+      if (dejaLa?.length) {
+        return NextResponse.json({ error: "Vous avez déjà postulé à cette offre.", code: "candidature_doublon" }, { status: 409 });
+      }
+    }
+
     let cvMatchScore = null;
     let offerRecruiterId = explicitRecruiterId || null;
 
@@ -269,6 +280,7 @@ export async function POST(req) {
     const allAttachments = [];
     const allCvUrls = [];
     const allCvNames = [];
+    const aAnalyser = [];
 
     // Traitement des nouveaux fichiers importés
     for (const cvFile of uploadedFiles) {
@@ -311,25 +323,9 @@ export async function POST(req) {
       if (resumeError) {
         console.error("Erreur création entrée resume:", resumeError.message);
       } else {
-        // Attendu (pas fire-and-forget) : une fonction serverless peut être
-        // gelée dès la réponse renvoyée, un appel non attendu risquerait de
-        // ne jamais aboutir. Best-effort seulement au sens erreur : un échec
-        // ici ne doit jamais faire échouer l'envoi de la candidature — un CV
-        // importé au moment de postuler doit aussi devenir exploitable par
-        // le score de similarité (resume_offer_similarity) pour les
-        // candidatures futures, pas seulement celle en cours.
-        try {
-          await extractAndEmbedResume({
-            supabase,
-            resumeId: insertedResume.id,
-            buffer,
-            filename: cvFile.name,
-            mimeType: cvFile.type,
-            token,
-          });
-        } catch (err) {
-          console.error("Erreur extraction/embedding CV (postuler):", err?.message);
-        }
+        // Analyse du CV (texte puis vecteur) : utile aux candidatures SUIVANTES seulement. Elle prend parfois plus d'une minute (CV
+        // scanné), elle ne retient donc plus la réponse : elle tourne après, avec after().
+        if (!sansIA) aAnalyser.push({ resumeId: insertedResume.id, buffer, filename: cvFile.name, mimeType: cvFile.type });
       }
 
       allCvUrls.push(storagePath);
@@ -443,213 +439,225 @@ export async function POST(req) {
     const finalRecruiterEmail = destinataire ? testRecipient || destinataire : null;
     const finalCandidateEmail = testRecipient || email;
 
-    // Auto-création d'une conversation et d'un message 'OFFRE' dans Supabase,
-    // uniquement pour une vraie offre recruteur (le flux historique n'a pas
-    // de destinataire interne connu — il repose uniquement sur l'e-mail).
-    // Cas sans recruteur identifié : aucun message n'est créé (décision
-    // explicite du Point 1 — pas d'auto-message ni de conversation de
-    // repli vers un admin). conversationId déclaré ICI (hors du try, avant
-    // toute condition) pour rester accessible au second bloc d'insertion
-    // plus bas : une régression précédente le déclarait à l'intérieur du
-    // bloc try, provoquant un ReferenceError silencieux (avalé par le
-    // try/catch du second bloc) à chaque candidature avec recruteur identifié.
-    let conversationId = null;
-    // Seul un recruteur vérifié reçoit la candidature dans sa messagerie ; tout autre publieur (et l'administrateur) la reçoit
-    // uniquement par e-mail : ni conversation ni message ne sont créés (décision du 23/10/2026, voir la migration
-    // 20261023150000_publieur_recoit_candidatures.sql).
-    let publieurRecoitMessages = false;
-    if (offerRecruiterId) {
-      const { data: recoit } = await supabase.rpc("publieur_recoit_les_candidatures", { p_publieur_id: offerRecruiterId });
-      publieurRecoitMessages = recoit === true;
-    }
-    try {
-      if (publieurRecoitMessages) {
-        conversationId = await findOrCreateConversationServer(supabase, user.id, offerRecruiterId);
+    // La candidature est enregistrée : on répond maintenant. Le reste (messagerie, pièce jointe du fil, e-mails, analyse du CV) ne doit
+    // jamais faire attendre le candidat, ni faire croire à un échec.
+    const apresReponse = async () => {
+      // Auto-création d'une conversation et d'un message 'OFFRE' dans Supabase,
+      // uniquement pour une vraie offre recruteur (le flux historique n'a pas
+      // de destinataire interne connu — il repose uniquement sur l'e-mail).
+      // Cas sans recruteur identifié : aucun message n'est créé (décision
+      // explicite du Point 1 — pas d'auto-message ni de conversation de
+      // repli vers un admin). conversationId déclaré ICI (hors du try, avant
+      // toute condition) pour rester accessible au second bloc d'insertion
+      // plus bas : une régression précédente le déclarait à l'intérieur du
+      // bloc try, provoquant un ReferenceError silencieux (avalé par le
+      // try/catch du second bloc) à chaque candidature avec recruteur identifié.
+      let conversationId = null;
+      // Seul un recruteur vérifié reçoit la candidature dans sa messagerie ; tout autre publieur (et l'administrateur) la reçoit
+      // uniquement par e-mail : ni conversation ni message ne sont créés (décision du 23/10/2026, voir la migration
+      // 20261023150000_publieur_recoit_candidatures.sql).
+      let publieurRecoitMessages = false;
+      if (offerRecruiterId) {
+        const { data: recoit } = await supabase.rpc("publieur_recoit_les_candidatures", { p_publieur_id: offerRecruiterId });
+        publieurRecoitMessages = recoit === true;
+      }
+      try {
+        if (publieurRecoitMessages) {
+          conversationId = await findOrCreateConversationServer(supabase, user.id, offerRecruiterId);
 
-        const primaryAttachment = allAttachments[0] || null;
-        let chatAttachmentPath = null;
-        let attachmentType = null;
+          const primaryAttachment = allAttachments[0] || null;
+          let chatAttachmentPath = null;
+          let attachmentType = null;
 
-        if (primaryAttachment) {
-          const safeName = sanitizeAttachmentName(primaryAttachment.filename);
-          chatAttachmentPath = `${user.id}/${Date.now()}_${safeName}`;
-          const classification = classifyCvAttachment(primaryAttachment.filename);
-          attachmentType = classification.type;
+          if (primaryAttachment) {
+            const safeName = sanitizeAttachmentName(primaryAttachment.filename);
+            chatAttachmentPath = `${user.id}/${Date.now()}_${safeName}`;
+            const classification = classifyCvAttachment(primaryAttachment.filename);
+            attachmentType = classification.type;
 
-          const { error: chatUploadError } = await supabase.storage
-            .from("chat-attachments")
-            .upload(chatAttachmentPath, primaryAttachment.content, {
-              contentType: classification.contentType,
-              upsert: false,
-            });
+            const { error: chatUploadError } = await supabase.storage
+              .from("chat-attachments")
+              .upload(chatAttachmentPath, primaryAttachment.content, {
+                contentType: classification.contentType,
+                upsert: false,
+              });
 
-          if (chatUploadError) {
-            console.error("Erreur upload CV vers chat-attachments (candidature):", chatUploadError.message);
-            chatAttachmentPath = null;
-            attachmentType = null;
+            if (chatUploadError) {
+              console.error("Erreur upload CV vers chat-attachments (candidature):", chatUploadError.message);
+              chatAttachmentPath = null;
+              attachmentType = null;
+            }
+          }
+
+          let messageContent = `💼 Candidature envoyée pour le poste : ${customSubject || jobTitle} (${company})\n📧 Destinataire : ${destinataire || "boîte de réception de l'offre sur Facilité"}\n📊 Score CV : ${cvMatchScore || 0}%`;
+          if (coverLetter && coverLetter.trim()) {
+            messageContent += `\n\n💬 Message du candidat :\n${coverLetter.trim()}`;
+          }
+
+          const { error: applyMsgError } = await supabase.from("messages").insert({
+            sender_id: user.id,
+            receiver_id: offerRecruiterId,
+            conversation_id: conversationId,
+            content: messageContent,
+            type_discussion: "OFFRE",
+            job_offer_id: jobOfferId,
+            attachment_url: chatAttachmentPath,
+            attachment_type: attachmentType,
+            file_name: primaryAttachment?.filename || null,
+            file_size: primaryAttachment ? formatAttachmentSize(primaryAttachment.content.length) : null,
+            created_at: new Date().toISOString(),
+          });
+
+          if (applyMsgError) {
+            console.error("Erreur création message de candidature:", applyMsgError.message);
+          }
+
+          if (conversationId) {
+            await supabase
+              .from("conversations")
+              .update({ last_message: messageContent.slice(0, 200), updated_at: new Date().toISOString() })
+              .eq("id", conversationId);
           }
         }
+      } catch (msgSyncErr) {
+        console.error("Erreur non-bloquante création message / conversation:", msgSyncErr?.message);
+      }
 
-        let messageContent = `💼 Candidature envoyée pour le poste : ${customSubject || jobTitle} (${company})\n📧 Destinataire : ${destinataire || "boîte de réception de l'offre sur Facilité"}\n📊 Score CV : ${cvMatchScore || 0}%`;
-        if (coverLetter && coverLetter.trim()) {
-          messageContent += `\n\n💬 Message du candidat :\n${coverLetter.trim()}`;
+      const handleResendError = (err) => {
+        if (err) {
+          const msg = err.message || "";
+          const isRestriction = 
+            msg.includes("verify") || 
+            msg.includes("domain") || 
+            msg.includes("restriction") || 
+            msg.includes("onboarding") || 
+            (err.name && err.name.includes("validation_error"));
+          
+          if (isRestriction) {
+            return {
+              name: "resend_restriction",
+              message: "En mode test (onboarding@resend.dev), Resend restreint l'envoi d'e-mails aux adresses de test vérifiées de votre compte. Veuillez configurer la variable d'environnement RESEND_TEST_RECIPIENT avec votre adresse vérifiée."
+            };
+          }
         }
+        return err;
+      };
 
-        const { error: applyMsgError } = await supabase.from("messages").insert({
-          sender_id: user.id,
-          receiver_id: offerRecruiterId,
-          conversation_id: conversationId,
-          content: messageContent,
-          type_discussion: "OFFRE",
-          job_offer_id: jobOfferId,
-          attachment_url: chatAttachmentPath,
-          attachment_type: attachmentType,
-          file_name: primaryAttachment?.filename || null,
-          file_size: primaryAttachment ? formatAttachmentSize(primaryAttachment.content.length) : null,
-          created_at: new Date().toISOString(),
+      // La candidature (étape 3 ci-dessus) est déjà enregistrée en base à ce
+      // stade : un échec d'envoi d'e-mail à partir d'ici ne doit JAMAIS faire
+      // échouer toute la requête. Constaté en conditions réelles (test E2E,
+      // clé Resend absente en environnement de dev) : la candidature était
+      // bien créée, mais l'API renvoyait quand même une erreur 500 au
+      // candidat, qui voyait un message d'échec alors que sa candidature avait
+      // réussi — au mieux déroutant, au pire l'incitant à recandidater en
+      // double. L'envoi d'e-mail reste tenté (log de l'erreur) mais devient
+      // "best effort" : la réponse reflète l'état réel (la candidature), pas
+      // la disponibilité du service d'e-mail.
+
+      // Téléphone et ville du candidat (son propre profil), pour sa signature : facultatifs, jamais bloquants.
+      let telephoneCandidat = "";
+      let villeCandidat = "";
+      try {
+        const { data: profilCandidat } = await supabase.from("profiles").select("phone, city").eq("id", user.id).maybeSingle();
+        telephoneCandidat = typeof profilCandidat?.phone === "string" ? profilCandidat.phone : "";
+        villeCandidat = typeof profilCandidat?.city === "string" ? profilCandidat.city : "";
+      } catch {
+        // Profil illisible : l'e-mail part sans téléphone ni ville.
+      }
+
+      const emailRecruteur = construireEmailRecruteur({
+        telephone: telephoneCandidat,
+        ville: villeCandidat,
+        nomCandidat: fullName,
+        emailCandidat: email,
+        poste: customSubject || jobTitle,
+        entreprise: company,
+        message: coverLetter,
+        nomsPieces: allCvNames,
+        expediteur: recruiterSender,
+      });
+
+      // Aucune adresse valide : rien ne part, ni vers un employeur ni en confirmation « transmise » au candidat.
+      if (finalRecruiterEmail && allAttachments.length > 0) {
+        const { error } = await resend.emails.send({
+          // E-mail présenté comme un message écrit par le candidat (objet, nom, corps, signature sans mention de la plateforme ; « Répondre » écrit au candidat).
+          ...emailRecruteur,
+          to: finalRecruiterEmail,
+          attachments: allAttachments,
         });
 
-        if (applyMsgError) {
-          console.error("Erreur création message de candidature:", applyMsgError.message);
-        }
-
-        if (conversationId) {
-          await supabase
-            .from("conversations")
-            .update({ last_message: messageContent.slice(0, 200), updated_at: new Date().toISOString() })
-            .eq("id", conversationId);
+        if (error) {
+          console.error("[Resend] Échec e-mail recruteur (candidature déjà enregistrée) :", handleResendError(error));
         }
       }
-    } catch (msgSyncErr) {
-      console.error("Erreur non-bloquante création message / conversation:", msgSyncErr?.message);
-    }
 
-    const handleResendError = (err) => {
-      if (err) {
-        const msg = err.message || "";
-        const isRestriction = 
-          msg.includes("verify") || 
-          msg.includes("domain") || 
-          msg.includes("restriction") || 
-          msg.includes("onboarding") || 
-          (err.name && err.name.includes("validation_error"));
-        
-        if (isRestriction) {
-          return {
-            name: "resend_restriction",
-            message: "En mode test (onboarding@resend.dev), Resend restreint l'envoi d'e-mails aux adresses de test vérifiées de votre compte. Veuillez configurer la variable d'environnement RESEND_TEST_RECIPIENT avec votre adresse vérifiée."
-          };
-        }
-      }
-      return err;
-    };
-
-    // La candidature (étape 3 ci-dessus) est déjà enregistrée en base à ce
-    // stade : un échec d'envoi d'e-mail à partir d'ici ne doit JAMAIS faire
-    // échouer toute la requête. Constaté en conditions réelles (test E2E,
-    // clé Resend absente en environnement de dev) : la candidature était
-    // bien créée, mais l'API renvoyait quand même une erreur 500 au
-    // candidat, qui voyait un message d'échec alors que sa candidature avait
-    // réussi — au mieux déroutant, au pire l'incitant à recandidater en
-    // double. L'envoi d'e-mail reste tenté (log de l'erreur) mais devient
-    // "best effort" : la réponse reflète l'état réel (la candidature), pas
-    // la disponibilité du service d'e-mail.
-    let emailDelivered = true;
-
-    // Téléphone et ville du candidat (son propre profil), pour sa signature : facultatifs, jamais bloquants.
-    let telephoneCandidat = "";
-    let villeCandidat = "";
-    try {
-      const { data: profilCandidat } = await supabase.from("profiles").select("phone, city").eq("id", user.id).maybeSingle();
-      telephoneCandidat = typeof profilCandidat?.phone === "string" ? profilCandidat.phone : "";
-      villeCandidat = typeof profilCandidat?.city === "string" ? profilCandidat.city : "";
-    } catch {
-      // Profil illisible : l'e-mail part sans téléphone ni ville.
-    }
-
-    const emailRecruteur = construireEmailRecruteur({
-      telephone: telephoneCandidat,
-      ville: villeCandidat,
-      nomCandidat: fullName,
-      emailCandidat: email,
-      poste: customSubject || jobTitle,
-      entreprise: company,
-      message: coverLetter,
-      nomsPieces: allCvNames,
-      expediteur: recruiterSender,
-    });
-
-    if (!finalRecruiterEmail) {
-      // Aucune adresse valide : rien ne part, ni vers un employeur ni en confirmation « transmise » au candidat.
-      emailDelivered = false;
-    } else if (allAttachments.length > 0) {
-      const { error } = await resend.emails.send({
-        // E-mail présenté comme un message écrit par le candidat (objet, nom, corps, signature sans mention de la plateforme ; « Répondre » écrit au candidat).
-        ...emailRecruteur,
-        to: finalRecruiterEmail,
-        attachments: allAttachments,
+      const { error } = !finalRecruiterEmail ? { error: null } : await resend.emails.send({
+        from: candidateSender,
+        to: finalCandidateEmail,
+        subject: `Confirmation de votre candidature : ${customSubject || jobTitle} chez ${company}`,
+        html: `
+          <div style="font-family: sans-serif; line-height: 1.5; color: #333;">
+            <h2 style="color: #10E688;">Bonjour ${fullName},</h2>
+            <p>Nous vous confirmons que votre candidature pour le poste de <strong>${customSubject || jobTitle}</strong> chez <strong>${company}</strong> a bien été transmise avec succès (avec ${allAttachments.length} pièce(s) jointe(s)).</p>
+            <p>Le recruteur étudiera votre profil avec la plus grande attention. Vous serez recontacté(e) directement par e-mail si votre candidature est retenue.</p>
+            <br/>
+            <p style="border-top: 1px solid #eee; padding-top: 15px; font-size: 12px; color: #777;">
+              Cordialement,<br/>
+              L'équipe de recrutement Facilite
+            </p>
+          </div>
+        `,
       });
 
       if (error) {
-        console.error("[Resend] Échec e-mail recruteur (candidature déjà enregistrée) :", handleResendError(error));
-        emailDelivered = false;
+        console.error("[Resend] Échec e-mail candidat (candidature déjà enregistrée) :", handleResendError(error));
       }
-    }
 
-    const { error } = !finalRecruiterEmail ? { error: null } : await resend.emails.send({
-      from: candidateSender,
-      to: finalCandidateEmail,
-      subject: `Confirmation de votre candidature : ${customSubject || jobTitle} chez ${company}`,
-      html: `
-        <div style="font-family: sans-serif; line-height: 1.5; color: #333;">
-          <h2 style="color: #10E688;">Bonjour ${fullName},</h2>
-          <p>Nous vous confirmons que votre candidature pour le poste de <strong>${customSubject || jobTitle}</strong> chez <strong>${company}</strong> a bien été transmise avec succès (avec ${allAttachments.length} pièce(s) jointe(s)).</p>
-          <p>Le recruteur étudiera votre profil avec la plus grande attention. Vous serez recontacté(e) directement par e-mail si votre candidature est retenue.</p>
-          <br/>
-          <p style="border-top: 1px solid #eee; padding-top: 15px; font-size: 12px; color: #777;">
-            Cordialement,<br/>
-            L'équipe de recrutement Facilite
-          </p>
-        </div>
-      `,
-    });
-
-    if (error) {
-      console.error("[Resend] Échec e-mail candidat (candidature déjà enregistrée) :", handleResendError(error));
-      emailDelivered = false;
-    }
-
-    // 7. Enregistrement automatique de l'e-mail dans la messagerie interne Supabase (messages)
-    // Décision explicite : sans recruteur identifié, aucun message n'est créé
-    // (ni ici ni au point 4 ci-dessus) — l'ancien fallback sender_id :
-    // offerRecruiterId || user.id envoyait un message du candidat à lui-même
-    // dans ce cas, un bug que ce garde corrige.
-    if (publieurRecoitMessages) {
-      try {
-        const emailContentText = finalRecruiterEmail
-          ? `📧 [E-mail de confirmation] Candidature transmise avec succès pour le poste de ${jobTitle} chez ${company}.\n\nLe recruteur (${finalRecruiterEmail}) étudiera votre profil avec attention.`
-          : `Candidature enregistrée pour le poste de ${jobTitle} chez ${company}. Elle est dans la boîte de réception de l'offre sur Facilité ; aucun e-mail n'a été envoyé.`;
-        const { error: confirmMsgError } = await supabase.from("messages").insert({
-          sender_id: offerRecruiterId,
-          receiver_id: user.id,
-          conversation_id: conversationId,
-          content: emailContentText,
-          type_discussion: "OFFRE",
-          job_offer_id: jobOfferId || null,
-          created_at: new Date().toISOString()
-        });
-        if (confirmMsgError) {
-          console.error("Erreur d'enregistrement du message de confirmation:", confirmMsgError.message);
+      // 7. Enregistrement automatique de l'e-mail dans la messagerie interne Supabase (messages)
+      // Décision explicite : sans recruteur identifié, aucun message n'est créé
+      // (ni ici ni au point 4 ci-dessus) — l'ancien fallback sender_id :
+      // offerRecruiterId || user.id envoyait un message du candidat à lui-même
+      // dans ce cas, un bug que ce garde corrige.
+      if (publieurRecoitMessages) {
+        try {
+          const emailContentText = finalRecruiterEmail
+            ? `📧 [E-mail de confirmation] Candidature transmise avec succès pour le poste de ${jobTitle} chez ${company}.\n\nLe recruteur (${finalRecruiterEmail}) étudiera votre profil avec attention.`
+            : `Candidature enregistrée pour le poste de ${jobTitle} chez ${company}. Elle est dans la boîte de réception de l'offre sur Facilité ; aucun e-mail n'a été envoyé.`;
+          const { error: confirmMsgError } = await supabase.from("messages").insert({
+            sender_id: offerRecruiterId,
+            receiver_id: user.id,
+            conversation_id: conversationId,
+            content: emailContentText,
+            type_discussion: "OFFRE",
+            job_offer_id: jobOfferId || null,
+            created_at: new Date().toISOString()
+          });
+          if (confirmMsgError) {
+            console.error("Erreur d'enregistrement du message de confirmation:", confirmMsgError.message);
+          }
+        } catch (msgErr) {
+          console.error("Erreur de synchronisation de l'e-mail dans la messagerie Supabase:", msgErr?.message);
         }
-      } catch (msgErr) {
-        console.error("Erreur de synchronisation de l'e-mail dans la messagerie Supabase:", msgErr?.message);
       }
-    }
+    };
+    after(async () => {
+      try {
+        await apresReponse();
+      } catch (err) {
+        console.error("Erreur après candidature enregistrée :", err?.message);
+      }
+      for (const cv of aAnalyser) {
+        try {
+          await extractAndEmbedResume({ supabase, token, ...cv });
+        } catch (err) {
+          console.error("Erreur extraction/embedding CV (postuler):", err?.message);
+        }
+      }
+    });
 
     return NextResponse.json({
       success: true,
       candidature,
-      emailDelivered,
       envoi: finalRecruiterEmail ? "email" : "aucune_adresse",
       message: finalRecruiterEmail
         ? undefined
