@@ -117,7 +117,7 @@ test.describe("la page /fstore : interrupteur, montants et statut", () => {
   test("la création de commande lit les frais réglés en base (et ne fait confiance à aucun montant du navigateur)", () => {
     const route = lire("src/app/api/fstore/commandes/route.js");
     expect(route).toContain("lireReglagesFrais(admin)");
-    expect(route).toMatch(/lancerCommande\(\{ admin, userId: user\.id, entree: analyse\.data, reglagesFrais \}\)/);
+    expect(route).toMatch(/lancerCommande\(\{ admin, userId: user\.id, entree: analyse\.data, reglagesFrais, client: \{ email: user\.email, nom: user\.user_metadata\?\.full_name \} \}\)/);
     expect(route).toContain(".strict()");
   });
 });

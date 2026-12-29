@@ -39,7 +39,7 @@ export async function POST(req) {
     const admin = getSupabaseAdmin();
     // Frais de chaque moyen de paiement : réglés en base par un administrateur (valeurs de départ du code si la table est absente).
     const reglagesFrais = await lireReglagesFrais(admin);
-    const { http, corps: reponse } = await lancerCommande({ admin, userId: user.id, entree: analyse.data, reglagesFrais });
+    const { http, corps: reponse } = await lancerCommande({ admin, userId: user.id, entree: analyse.data, reglagesFrais, client: { email: user.email, nom: user.user_metadata?.full_name } });
     return NextResponse.json(reponse, { status: http });
   } catch (error) {
     console.error("[FStore Commandes API Error]", error);

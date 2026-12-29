@@ -1,29 +1,49 @@
-import { genererJetonCallback } from "../orangeMoney.js";
 import { evaluerReponseFournisseur } from "./evaluation.js";
 import { traiterNotificationFournisseur } from "./notificationFournisseur.js";
-import { saspayApiNonDocumentee } from "./saspayApi.js";
+import { controlerAdresse, saspayApi } from "./saspayApi.js";
 
-// Fournisseur « SasPay » (Wave, carte bancaire et autres moyens que SasPay propose sur sa page de paiement) : même interface que Orange direct.
-// Tout ce qui dépend de l'API de SasPay passe par `api` (voir saspayApi.js) ; ici, uniquement la mécanique commune. Derrière DEUX interrupteurs,
-// éteints par défaut : PAIEMENT_FSTORE_ACTIF (tout FStore) et SASPAY_ENABLED (ce moyen de paiement). Site web seulement.
+// Fournisseur « SasPay » (Wave, Orange Money et autres moyens proposés sur sa page de paiement) : même interface que Orange direct.
+// Les échanges avec SasPay sont dans saspayApi.js ; ici, uniquement la mécanique commune. Derrière DEUX interrupteurs, éteints par défaut :
+// PAIEMENT_FSTORE_ACTIF (tout FStore) et SASPAY_ENABLED (ce moyen de paiement). Site web seulement.
 //
 // Variables d'environnement lues ici (NOMS seulement, jamais de valeur dans le code ni dans les journaux) :
-//   SASPAY_ENABLED            « true » pour ouvrir ce moyen de paiement
-//   SASPAY_SANDBOX_SECRET_KEY clé secrète du bac à sable (type Secret dans Vercel)
-//   SASPAY_API_BASE_URL       adresse de base de l'API (bac à sable puis production)
-//   SASPAY_WEBHOOK_SECRET     secret global du rappel, SEULEMENT si SasPay ne permet pas de mettre un jeton dans l'adresse ou en documente un
+//   SASPAY_ENABLED                 « true » pour ouvrir ce moyen de paiement
+//   SASPAY_MODE                    « production » pour l'argent réel ; toute autre valeur (ou absente) = sandbox
+//   SASPAY_BASE_URL                adresse de base de l'API (https://sandbox-api.saspay.me en test)
+//   SASPAY_SANDBOX_SECRET_KEY      clé secrète du compte sandbox (type Secret dans Vercel)
+//   SASPAY_LIVE_SECRET_KEY         clé secrète réelle, lue seulement en mode production
+//   SASPAY_WEBHOOK_SIGNING_SECRET  secret de signature du webhook (affiché une seule fois par SasPay)
 
-function configDepuis(env) {
-  return { baseUrl: env.SASPAY_API_BASE_URL || null, cleSecrete: env.SASPAY_SANDBOX_SECRET_KEY || null, secretWebhook: env.SASPAY_WEBHOOK_SECRET || null };
+export function configDepuis(env) {
+  const production = env.SASPAY_MODE === "production" && env.SASPAY_ENABLED === "true";
+  return {
+    mode: env.SASPAY_MODE === "production" ? "production" : "sandbox",
+    active: env.SASPAY_ENABLED === "true",
+    baseUrl: env.SASPAY_BASE_URL || null,
+    cleSecrete: (production ? env.SASPAY_LIVE_SECRET_KEY : env.SASPAY_SANDBOX_SECRET_KEY) || null,
+    secretSignature: env.SASPAY_WEBHOOK_SIGNING_SECRET || null,
+  };
 }
 
-export function creerFournisseurSaspay({ api = saspayApiNonDocumentee, env = process.env } = {}) {
+/** Vrai seulement si l'adresse, la clé et le secret de signature forment une configuration permise (voir controlerAdresse). */
+function configurationPermise(env) {
+  try {
+    const config = configDepuis(env);
+    controlerAdresse(config);
+    return Boolean(config.secretSignature);
+  } catch {
+    return false;
+  }
+}
+
+export function creerFournisseurSaspay({ api = saspayApi, env = process.env } = {}) {
   const adaptateurNotification = {
     nom: "Webhook SasPay",
     fournisseurId: "saspay",
     lireNotification: (evenement, entetes) => api.lireNotification(evenement, entetes),
     ...(typeof api.verifierSignature === "function" ? { verifierSignature: (corpsBrut, entetes) => api.verifierSignature(corpsBrut, entetes, configDepuis(env)) } : {}),
     verifierPaiement: (commande, dependances) => verifierPaiement(commande, dependances),
+    lireSession: (sessionId) => api.lireSession(sessionId, configDepuis(env)),
   };
 
   async function verifierPaiement(commande, dependances = {}) {
@@ -34,15 +54,13 @@ export function creerFournisseurSaspay({ api = saspayApiNonDocumentee, env = pro
 
   return {
     id: "saspay",
-    libelle: "Wave, carte bancaire et autres",
+    libelle: "Wave, Orange Money et autres",
     description: "Vous êtes redirigé vers la page de paiement sécurisée de SasPay.",
-    /** Ouvert seulement si l'interrupteur, la clé et l'adresse de base sont présents ET que le client SasPay est écrit (jamais tant que la doc n'est pas lue). */
-    actif: (e = env) => e.SASPAY_ENABLED === "true" && Boolean(e.SASPAY_SANDBOX_SECRET_KEY) && Boolean(e.SASPAY_API_BASE_URL) && api.documentee === true,
+    /** Ouvert seulement si l'interrupteur, la clé et l'adresse de base sont présents ET que le client SasPay est écrit et que la configuration est permise. */
+    actif: (e = env) => e.SASPAY_ENABLED === "true" && configurationPermise(e) && api.documentee === true,
 
     async creerPaiement(commande, contexte, dependances = {}) {
       const creer = dependances.creerPaiement ?? ((args) => api.creerPaiement(args, configDepuis(env)));
-      const generer = dependances.genererJetonCallback ?? genererJetonCallback;
-      const { jeton, empreinte } = generer();
       const base = String(contexte.urlSite).replace(/\/+$/, "");
       const paiement = await creer({
         reference: commande.id,
@@ -51,10 +69,10 @@ export function creerFournisseurSaspay({ api = saspayApiNonDocumentee, env = pro
         libelle: commande.service_libelle,
         // Retour de la personne sur le site : la page lit l'état de la commande en base, elle ne prouve rien (voir /fstore).
         urlRetour: `${base}/fstore?commande=${commande.id}`,
-        urlNotification: `${base}/api/pay/saspay-webhook?t=${jeton}`,
+        client: contexte.client ?? null,
       });
       return {
-        empreinteCallback: empreinte,
+        empreinteCallback: null, // SasPay : le webhook est signé, aucun jeton dans une adresse
         referenceFournisseur: paiement.paiementId,
         expireLe: paiement.expireLe ?? null,
         affichage: { urlPaiement: paiement.urlPaiement, validForSeconds: null },

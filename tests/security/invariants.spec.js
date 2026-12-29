@@ -467,8 +467,8 @@ test.describe("Invariants de sécurité", () => {
       // donc mêmes protections (jeton propre à la commande ou secret global, journal d'idempotence, confirmation d'Orange de la référence, du montant ET de la devise
       // avant tout passage à « payée »). Appelé par Orange, aucune session à exiger ; volontairement hors de l'interrupteur FStore.
       "src/app/api/pay/fstore-webhook/route.js",
-      // Webhook SasPay des commandes de services FStore — 28/12/2026 : moteur commun src/lib/paiement/notificationFournisseur.js. Signature du fournisseur vérifiée
-      // dès qu'il en documente une, jeton propre à la commande (ou secret global SASPAY_WEBHOOK_SECRET) exigé, journal d'idempotence, et le statut, la référence,
+      // Webhook SasPay des commandes de services FStore — 28/12/2026 : moteur commun src/lib/paiement/notificationFournisseur.js. Signature HMAC du fournisseur
+      // obligatoire (SASPAY_WEBHOOK_SIGNING_SECRET, horodatage de moins de 5 minutes), journal d'idempotence, et le statut, la référence,
       // le montant ET la devise sont redemandés à l'API de SasPay avant tout passage à « payée ». Appelé par SasPay, aucune session à exiger.
       "src/app/api/pay/saspay-webhook/route.js",
     ]);

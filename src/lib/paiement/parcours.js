@@ -45,7 +45,7 @@ export function urlDuSite(env = process.env) {
  * Crée la commande puis le code de paiement chez le fournisseur choisi.
  * `entree` : { serviceId, fournisseurId, details } venant du navigateur — rien d'autre n'est lu (ni montant, ni devise, ni statut).
  */
-export async function lancerCommande({ admin, userId, entree, env = process.env, registre = FOURNISSEURS, catalogue = CATALOGUE_SERVICES, reglagesFrais = null, maintenant = Date.now(), alerter = alerte }) {
+export async function lancerCommande({ admin, userId, entree, env = process.env, registre = FOURNISSEURS, catalogue = CATALOGUE_SERVICES, reglagesFrais = null, client = null, maintenant = Date.now(), alerter = alerte }) {
   if (!paiementFstoreActif(env, registre)) return erreur(503, "Les services FStore ne sont pas encore ouverts.");
 
   const fournisseur = fournisseurParId(entree?.fournisseurId, registre);
@@ -81,7 +81,7 @@ export async function lancerCommande({ admin, userId, entree, env = process.env,
 
   let paiement;
   try {
-    paiement = await fournisseur.creerPaiement({ id: commande.id, total_xof: commande.total_xof, service_libelle: commande.service_libelle }, { urlSite: urlDuSite(env) });
+    paiement = await fournisseur.creerPaiement({ id: commande.id, total_xof: commande.total_xof, service_libelle: commande.service_libelle }, { urlSite: urlDuSite(env), client });
   } catch (e) {
     console.error("[Parcours FStore] Échec de création du paiement :", e?.message);
     await alerter("[Parcours FStore] Échec de création du paiement", { commandeId: commande.id, message: e?.message, userId });

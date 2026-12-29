@@ -1,26 +1,25 @@
-import { hasherJetonCallback, jetonCallbackValide, secretCallbackGlobalValide } from "../orangeMoney.js";
-import { adaptateurNotificationCommande, TABLE_JOURNAL } from "./commandes.js";
+import { hasherJetonCallback } from "../orangeMoney.js";
+import { adaptateurNotificationCommande, TABLE_COMMANDES, TABLE_JOURNAL } from "./commandes.js";
 import { evaluerReponseFournisseur } from "./evaluation.js";
 
-// Traitement commun des notifications (webhooks) d'un fournisseur de paiement qui n'est PAS Orange direct (celui-ci a son traitement propre,
-// src/lib/webhookOrange.js, inchangé). Règles tenues ici, quel que soit le fournisseur :
+// Traitement des notifications (webhooks) SIGNÉES d'un fournisseur de paiement qui n'est PAS Orange direct (celui-ci garde son traitement,
+// src/lib/webhookOrange.js, inchangé). Règles :
 //
-//   1. une notification n'est qu'un DÉCLENCHEUR : « payée » ne vient jamais du seul contenu reçu. Le statut est redemandé au fournisseur
+//   1. une notification n'est qu'un DÉCLENCHEUR : « payée » ne vient jamais du contenu reçu. Le statut est redemandé au fournisseur
 //      (verifierPaiement) et jugé face à la commande : référence, montant ET devise ;
-//   2. authentification : signature du fournisseur SI le fournisseur en documente une (verifierSignature), puis jeton secret propre à la
-//      commande dans l'adresse de rappel (?t=, empreinte seule en base, comparaison en temps constant) ou secret global (?s=) ;
-//   3. idempotence : le journal des événements (clé UNIQUE) est écrit AVANT le traitement ; le même événement reçu deux fois ne passe la
-//      commande à « payée » qu'une fois (et la transition de la commande est elle-même atomique) ;
-//   4. réponses : 202 = reçu (corps vide), 4xx = refus définitif (jamais de nouvel essai utile), 5xx = problème passager (le fournisseur réessaie) ;
-//   5. aucune valeur sensible (jeton, secret, signature, corps brut) dans les journaux d'exécution.
+//   2. authentification : signature du fournisseur OBLIGATOIRE, contrôlée sur le corps brut avant toute lecture ;
+//   3. la notification désigne une transaction, pas notre commande : on retrouve la commande en demandant au fournisseur quelle session
+//      de paiement porte cette transaction ;
+//   4. idempotence : journal (clé UNIQUE) écrit AVANT le traitement, et transition de la commande atomique ;
+//   5. réponses : 200 = reçu, 4xx = refus définitif, 5xx = problème passager (le fournisseur réessaie) ;
+//   6. aucune valeur sensible (secret, signature, corps brut) dans les journaux d'exécution.
 //
-// `adaptateur` décrit le fournisseur : { nom, fournisseurId, lireNotification(evenement, entetes), verifierSignature?(corpsBrut, entetes),
-// verifierPaiement(commande, dependances) }.
-//   lireNotification retourne { reference, statut, transactionId, montantXof?, devise?, cleIdempotence? } (forme normalisée de evaluation.js) ou null.
+// `adaptateur` : { nom, fournisseurId, verifierSignature(corpsBrut, entetes), lireNotification(evenement, entetes) →
+//   { statut, transactionId, montantXof?, devise? } ou null, lireSession(sessionId) → { transactionId }, verifierPaiement(commande, dependances) }.
 
-const REFERENCE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const COMMANDES_EXAMINEES_MAX = 20;
 const reponse = (statut, corps) => (corps === undefined ? new Response(null, { status: statut }) : new Response(JSON.stringify(corps), { status: statut, headers: { "content-type": "application/json" } }));
-const accepte = () => reponse(202);
+const accepte = () => reponse(200, { recu: true });
 const refusDefinitif = (statut, message) => reponse(statut, { error: message });
 const problemePassager = (statut = 503) => reponse(statut, { error: "Indisponible, réessayez." });
 export const STATUT_PAIEMENT_EN_DOUBLE = "DOUBLE_PAIEMENT";
@@ -42,6 +41,25 @@ async function retirerJournal(admin, cle) {
   }
 }
 
+/** Commande de ce fournisseur liée à la transaction : déjà enregistrée comme payeuse, sinon retrouvée par sa session de paiement. */
+async function trouverCommandeParTransaction(admin, adaptateur, transactionId) {
+  const { data, error } = await admin
+    .from(TABLE_COMMANDES)
+    .select("id, user_id, total_xof, devise, statut, fournisseur, reference_fournisseur, transaction_fournisseur_id")
+    .eq("fournisseur", adaptateur.fournisseurId)
+    .order("created_at", { ascending: false })
+    .limit(COMMANDES_EXAMINEES_MAX);
+  if (error) throw new Error(error.message);
+  const commandes = data ?? [];
+  const connue = commandes.find((c) => c.transaction_fournisseur_id === transactionId);
+  if (connue) return connue;
+  for (const c of commandes) {
+    if (!c.reference_fournisseur) continue;
+    if ((await adaptateur.lireSession(c.reference_fournisseur)).transactionId === transactionId) return c;
+  }
+  return null;
+}
+
 // `dependances` (tests) : { admin, alerter } remplacent la base et l'alerte réelles ; le reste passe au fournisseur (verifierPaiement).
 export async function traiterNotificationFournisseur(req, adaptateur, dependances = {}) {
   const { nom, fournisseurId } = adaptateur;
@@ -51,18 +69,16 @@ export async function traiterNotificationFournisseur(req, adaptateur, dependance
 
   const corpsBrut = await req.text();
 
-  // Signature du fournisseur (seulement s'il en documente une) : contrôlée AVANT toute lecture du contenu.
-  if (typeof adaptateur.verifierSignature === "function") {
-    let valide = false;
-    try {
-      valide = (await adaptateur.verifierSignature(corpsBrut, req.headers)) === true;
-    } catch {
-      valide = false;
-    }
-    if (!valide) {
-      console.error(`[${nom}] Signature absente ou invalide : notification refusée.`);
-      return refusDefinitif(401, "Non autorisé.");
-    }
+  // Signature OBLIGATOIRE, contrôlée sur le corps brut AVANT toute lecture du contenu.
+  let valide = false;
+  try {
+    valide = (await adaptateur.verifierSignature(corpsBrut, req.headers)) === true;
+  } catch {
+    valide = false;
+  }
+  if (!valide) {
+    console.error(`[${nom}] Signature absente ou invalide : notification refusée.`);
+    return refusDefinitif(401, "Non autorisé.");
   }
 
   let evenement;
@@ -79,10 +95,7 @@ export async function traiterNotificationFournisseur(req, adaptateur, dependance
   } catch {
     lu = null;
   }
-  if (!lu || typeof lu.reference !== "string" || !REFERENCE_UUID.test(lu.reference)) {
-    console.error(`[${nom}] Notification sans référence de commande valable.`);
-    return refusDefinitif(404, "Introuvable."); // pas une des nôtres : définitif, sans toucher à la base ni au fournisseur
-  }
+  if (!lu) return accepte(); // événement non suivi (webhook.test, retrait…) : reçu, rien à faire
 
   let admin;
   try {
@@ -94,32 +107,28 @@ export async function traiterNotificationFournisseur(req, adaptateur, dependance
   }
 
   const base = adaptateurNotificationCommande(nom, { alerter });
-  const { commande, erreur: erreurLecture } = await base.trouverCommande(admin, lu.reference);
-  if (erreurLecture) {
-    console.error(`[${nom}] Lecture de la commande impossible :`, erreurLecture.message);
+  let commande;
+  try {
+    commande = await trouverCommandeParTransaction(admin, adaptateur, lu.transactionId);
+  } catch (erreur) {
+    console.error(`[${nom}] Recherche de la commande impossible :`, erreur?.message);
+    return problemePassager(503);
+  }
+  if (!commande) {
+    // Pas (encore) rattachable : le fournisseur réessaie ; la page vérifie aussi de son côté.
+    console.error(`[${nom}] Aucune commande pour cette transaction.`);
     return problemePassager(503);
   }
 
-  // Première barrière : jeton propre à la commande (?t=) ou secret global (?s=). 404 sans détail, et JAMAIS d'appel au fournisseur sans elle.
-  const parametres = new URL(req.url).searchParams;
-  const filtreOk =
-    jetonCallbackValide(parametres.get("t"), commande ? base.empreinteJeton(commande) : null) ||
-    secretCallbackGlobalValide(parametres.get("s"), dependances.secretGlobal ?? process.env.SASPAY_WEBHOOK_SECRET);
-  // Une commande créée pour un AUTRE moyen de paiement ne se règle jamais par la notification de celui-ci.
-  if (!commande || commande.fournisseur !== fournisseurId || !filtreOk) {
-    console.error(`[${nom}] Notification refusée (commande inconnue ou rappel non authentifié).`);
-    return refusDefinitif(404, "Introuvable.");
-  }
-
   // Journal AVANT traitement (idempotence). Clé du fournisseur si elle en fournit une, sinon dérivée de l'événement.
-  const cle = `${fournisseurId}:${lu.cleIdempotence || hasherJetonCallback(`${lu.reference}|${lu.transactionId || ""}|${lu.statut || ""}`)}`;
+  const cle = `${fournisseurId}:${hasherJetonCallback(`${lu.transactionId}|${lu.statut}`)}`;
   const { error: erreurJournal } = await admin.from(TABLE_JOURNAL).insert({
     idempotency_key: cle,
     commande_id: commande.id,
     fournisseur: fournisseurId,
     status: lu.statut || null,
     transaction_fournisseur_id: lu.transactionId || null,
-    reference: lu.reference,
+    reference: commande.id,
     raw_payload: evenement,
   });
   if (erreurJournal) {
@@ -130,8 +139,8 @@ export async function traiterNotificationFournisseur(req, adaptateur, dependance
   }
 
   // Ce que la notification DÉCLARE (montant, devise) doit déjà correspondre à la commande : sinon notification suspecte, rien n'est payé.
-  const montantDeclareFaux = lu.montantXof !== undefined && lu.montantXof !== null && lu.montantXof !== commande.total_xof;
-  const deviseDeclareeFausse = typeof lu.devise === "string" && lu.devise.toUpperCase() !== "XOF";
+  const montantDeclareFaux = lu.statut === "succes" && lu.montantXof !== undefined && lu.montantXof !== commande.total_xof;
+  const deviseDeclareeFausse = lu.statut === "succes" && typeof lu.devise === "string" && lu.devise.toUpperCase() !== "XOF";
   if (montantDeclareFaux || deviseDeclareeFausse) {
     console.error(`[${nom}] Notification incohérente avec la commande (montant ou devise déclarés).`);
     alerter(`[${nom}] Notification incohérente avec la commande`, { commandeId: commande.id, motif: montantDeclareFaux ? "montant" : "devise" });

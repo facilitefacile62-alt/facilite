@@ -361,7 +361,7 @@ test.describe("hygiène : ni secret ni PIN dans la couche paiement", () => {
       const source = fs.readFileSync(path.join(dossier, nom), "utf8");
       expect(source, nom).not.toMatch(/pinCode|PIN_MARCHAND|ORANGE_MONEY_PIN|encryptedPin/i);
       expect(source, nom).not.toMatch(/console\.(log|info|warn|error)\([^)]*(jeton|token|secret|callback_token)/i);
-      expect(source, nom).not.toMatch(/(sk_live|-----BEGIN|eyJ[A-Za-z0-9_-]{20,})/);
+      expect(source, nom).not.toMatch(/(sk_(live|test)_[A-Za-z0-9]{8,}|-----BEGIN|eyJ[A-Za-z0-9_-]{20,})/);
     }
   });
 });
