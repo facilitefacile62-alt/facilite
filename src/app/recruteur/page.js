@@ -23,7 +23,6 @@ import { FORMAT_AFFICHE_PAR_DEFAUT } from "@/lib/formatsAffiche";
 import { parseOfferImages, serializeOfferImages } from "@/lib/offerMedia";
 import { detectWhatsAppNumber, buildWhatsAppLink } from "@/lib/offerContact";
 import { LISTING_TYPE_LABELS, audioAutorise } from "@/lib/listingTypes";
-import { DETAILED_EDUCATION_LEVELS } from "@/lib/eligibility";
 import { useUnreadMessagesBadge } from "@/lib/useUnreadMessages";
 import CandidatsPotentielsOffre from "@/components/CandidatsPotentielsOffre";
 import BoiteReception from "@/components/recruteur/BoiteReception";
@@ -2016,8 +2015,10 @@ export default function RecruteurDashboardPage() {
                           <option value="Temps partiel">Temps partiel</option>
                         </select>
                       </div>
-                      <div className="sm:col-span-2">
+                      <div>
                         <ChampNiveauxOffre
+                          classeLabel="block text-xs font-black text-gray-700 uppercase tracking-wider mb-1.5"
+                          classeChamp="px-4 py-3 rounded-2xl text-xs font-bold shadow-2xs w-full bg-gray-50 border border-gray-200 text-gray-900 focus:outline-none focus:border-emerald-500 focus:bg-white transition cursor-pointer"
                           coches={offerForm.education_levels}
                           precision={offerForm.education_other}
                           ancien={offerForm.min_education_level}

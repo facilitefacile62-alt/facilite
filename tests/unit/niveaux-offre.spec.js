@@ -72,6 +72,59 @@ test.describe("niveaux d'études des offres", () => {
     expect(correspondAuFiltre({ education_levels: ["BAC"] }, "")).toBe(true);
   });
 
+  test("ancienne offre sans code : le texte est lu au moment du filtre ; une offre « Master » n'apparaît pas quand on filtre « Bac »", async () => {
+    const { correspondAuFiltre } = await lib();
+    const master = { min_education_level: "Master", min_education_level_code: null };
+    expect(correspondAuFiltre(master, "BAC")).toBe(false);
+    expect(correspondAuFiltre(master, "BAC5")).toBe(true);
+    const lus = { "Licence": "BAC3", "Bac+2": "BAC2", "BTS": "BAC2", "DEUG": "BAC2", "Master 1": "BAC4", "Ingénieur": "BAC5", "Bac+3 Informatique": "BAC3", "Professionnel / Technique": "PRO", "Primaire": "CEP", "Médecine": "DOCTORAT" };
+    for (const [texte, attendu] of Object.entries(lus)) {
+      for (const choisi of ["CEP", "BFEM", "BAC", "BAC2", "BAC3", "BAC4", "BAC5", "DOCTORAT", "PRO"]) {
+        expect(correspondAuFiltre({ min_education_level: texte }, choisi), texte + " / " + choisi).toBe(choisi === attendu);
+      }
+    }
+  });
+
+  test("texte ambigu : l'offre reste visible dans tous les filtres, même si un code est enregistré", async () => {
+    const { correspondAuFiltre } = await lib();
+    const ambigus = ["Bac / Bac+2 / Licence / Master", "Bac+2 à Bac+5", "Bac+4/5 en Gestion", "Bac minimum + Parfait français", "Baccalauréat exigé, BTS apprécié",
+      "Bac+3 en Comptabilité ou BTS/DUT + 3 ans", "Niveau Secondaire", "Permis de conduire valide", "Aucun exigé (Maîtrise langue Halpular)", "Tous niveaux (Ouvriers, Techniciens, Ingénieurs)", "Selon poste", ""];
+    for (const texte of ambigus) {
+      for (const choisi of ["CEP", "BFEM", "BAC", "BAC5", "PRO"]) {
+        expect(correspondAuFiltre({ min_education_level: texte }, choisi), texte + " / " + choisi).toBe(true);
+      }
+    }
+    expect(correspondAuFiltre({ min_education_level: "Bac+2 à Bac+5", min_education_level_code: "L2" }, "BAC5")).toBe(true);
+  });
+
+  test("les listes du site chargent le texte dont le filtre a besoin", async () => {
+    const { COLONNES_LISTE_OFFRES } = await import("../../src/lib/colonnesOffres.js");
+    expect(COLONNES_LISTE_OFFRES).toContain("min_education_level");
+  });
+
+  test("menu fermé : les niveaux choisis, puis leur nombre au-delà de deux", async () => {
+    const { resumeNiveaux } = await lib();
+    expect(resumeNiveaux([])).toBe("");
+    expect(resumeNiveaux(["BAC2", "BAC"])).toBe("Bac, Bac+2");
+    expect(resumeNiveaux(["AUTRE"])).toBe("Autre");
+    expect(resumeNiveaux(["BAC", "BAC2", "AUTRE"])).toBe("3 niveaux choisis");
+  });
+
+  test("les trois formulaires utilisent le menu à choix multiples, à la place de l'ancienne liste", async () => {
+    for (const f of ["src/app/recruteur/page.js", "src/app/admin/offres/page.js", "src/app/offres/[id]/OffreDetailClient.js"]) {
+      const source = lire(f);
+      expect(source, f).toMatch(/<ChampNiveauxOffre\n[\s\S]{0,80}(libelle|classeLabel)=/);
+      expect(source, f).not.toContain("DETAILED_EDUCATION_LEVELS");
+    }
+  });
+
+  test("le menu : replié par défaut, grandes zones de clic, clavier", async () => {
+    const source = lire("src/components/ChampNiveauxOffre.jsx");
+    for (const attendu of ["useState(false)", "aria-expanded={ouvert}", "min-h-[44px]", '"Escape"', '"ArrowDown"', 'e.key === "Enter" && e.target.type === "checkbox"', "maxLength={LONGUEUR_PRECISION}"]) {
+      expect(source, attendu).toContain(attendu);
+    }
+  });
+
   test("la base accepte exactement les mêmes codes et la même longueur", async () => {
     const { NIVEAUX_OFFRE, LONGUEUR_PRECISION } = await lib();
     const sql = lire(MIGRATION);

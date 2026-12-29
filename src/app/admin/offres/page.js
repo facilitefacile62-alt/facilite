@@ -22,7 +22,6 @@ import { parseOfferImages, serializeOfferImages } from "@/lib/offerMedia";
 import { detectWhatsAppNumber, buildWhatsAppLink, resolveOfferAction } from "@/lib/offerContact";
 import { isOfferActivelySponsored } from "@/lib/sponsoredFeed";
 import { LISTING_TYPE_LABELS, audioAutorise } from "@/lib/listingTypes";
-import { DETAILED_EDUCATION_LEVELS } from "@/lib/eligibility";
 import { TexteAvecLiens } from "@/lib/liens";
 
 const EMPTY_OFFER = {
@@ -1610,8 +1609,10 @@ export default function AdminOffresPage() {
                 </div>
 
                 {/* Exigence Niveau d'étude */}
-                <div className="sm:col-span-2">
+                <div>
                   <ChampNiveauxOffre
+                    classeLabel="block text-xs font-extrabold text-gray-700 mb-1"
+                    classeChamp="px-4 py-2.5 rounded-xl text-sm font-bold w-full bg-gray-50 border border-gray-200 text-gray-900 focus:outline-none focus:border-emerald-500 focus:bg-white transition cursor-pointer"
                     coches={offerForm.education_levels}
                     precision={offerForm.education_other}
                     ancien={offerForm.min_education_level}

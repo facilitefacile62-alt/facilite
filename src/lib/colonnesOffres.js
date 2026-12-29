@@ -28,6 +28,8 @@ export const COLONNES_LISTE_OFFRES = [
   "is_sponsored",
   "sponsor_priority",
   "sponsored_until",
+  // Texte des anciennes offres : lu par le filtre par niveau.
+  "min_education_level",
   "min_education_level_code",
   "education_levels",
   "education_other",

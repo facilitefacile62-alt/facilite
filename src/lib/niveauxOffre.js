@@ -36,6 +36,13 @@ export function nettoyerPrecision(texte) {
   return String(texte ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** Texte du menu fermé : « Bac, Bac+2 », puis « 3 niveaux choisis » au-delà de deux. Vide si rien n'est coché. */
+export function resumeNiveaux(coches) {
+  const choisis = NIVEAUX_OFFRE.filter((n) => liste(coches).includes(n.valeur));
+  if (choisis.length > 2) return `${choisis.length} niveaux choisis`;
+  return choisis.map((n) => n.libelle.replace(/ \(.*\)$/, "")).join(", ");
+}
+
 /** Coche ou décoche une case. « Aucun niveau requis » et les diplômes s'excluent ; « Autre » se combine avec tout. */
 export function basculerNiveau(coches, valeur) {
   const actuels = liste(coches);
@@ -86,12 +93,53 @@ export function texteNiveaux(offre) {
   return ancien && ancien !== "Aucun" ? ancien : "";
 }
 
-/** Filtre candidat. Une offre sans niveau reconnu (ou « Autre » seul, ou « Aucun niveau requis ») n'est jamais écartée. */
+// Anciennes offres : lecture du texte libre au moment du filtre, sans rien écrire en base. Le plus spécifique d'abord : chaque motif reconnu est retiré
+// du texte pour ne pas être compté deux fois (« brevet de technicien supérieur » n'est ni un brevet ni un brevet de technicien).
+const MOTIFS = [
+  [/bac ?\+ ?8|doctorat|\bph\.? ?d\b|medecine/g, "DOCTORAT"],
+  [/bac ?\+ ?4|master ?1|\bm1\b|^maitrise$/g, "BAC4"],
+  [/bac ?\+ ?5|master ?2|\bm2\b|\bmaster\b|ingenieur/g, "BAC5"],
+  [/brevet de technicien superieur|\bbts\b|\bdut\b|\bdts\b|\bdeug\b|bac ?\+ ?2|licence ?2|\bl2\b/g, "BAC2"],
+  [/bac ?\+ ?3|\blicence\b(?! ?[12])|\bbachelor\b|\bl3\b/g, "BAC3"],
+  [/brevet de technicien|\bbt\b/g, "BAC"],
+  [/\bbac(calaureat)?\b(?! ?\+)/g, "BAC"],
+  [/\bbfem\b|\bbepc\b|\bbrevet\b/g, "BFEM"],
+  [/formation professionnelle|\bcap\b|\bbep\b/g, "PRO"],
+  [/\bcfee\b|\bcm2\b|\bcep\b|primaire/g, "CEP"],
+];
+// Tout ce qui nuance, élargit ou détourne le niveau : l'offre reste alors visible dans tous les filtres.
+const NUANCES = /\b(ou|a|et|entre|minimum|mini|min|maximum|plus|moins|partir|equivalent|souhaite|apprecie|ideal|idealement|preferable|tous|toutes|aucun|sans|selon|permis|langue)\b|\/ ?\d|\+ ?$|>/;
+
+function lireTexte(texte) {
+  const brut = String(texte ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  // Formulation exacte de nombreuses offres (décision du 29/12/2026) : formation professionnelle.
+  if (/^professionnel ?\/ ?technique$/.test(brut)) return { niveau: "PRO", ambigu: false };
+  let reste = brut;
+  const trouves = new Set();
+  for (const [motif, valeur] of MOTIFS) {
+    reste = reste.replace(motif, () => {
+      trouves.add(valeur);
+      return " ";
+    });
+  }
+  const ambigu = trouves.size > 1 || (trouves.size === 1 && NUANCES.test(reste));
+  return { niveau: trouves.size === 1 && !ambigu ? [...trouves][0] : null, ambigu };
+}
+
+/** Niveau d'une offre sans cases cochées, ou null quand on ne peut pas trancher. */
+function niveauAncien(offre) {
+  const lu = lireTexte(offre?.min_education_level);
+  // Un texte ambigu l'emporte sur le code enregistré (« Bac+2 à Bac+5 » avait été codé Bac+2).
+  if (lu.ambigu) return null;
+  return DEPUIS_REFERENTIEL[offre?.min_education_level_code] ?? lu.niveau;
+}
+
+/** Filtre candidat. Une offre au niveau incertain (ou « Autre » seul, ou « Aucun niveau requis ») n'est jamais écartée. */
 export function correspondAuFiltre(offre, choisi) {
   if (!choisi) return true;
   let niveaux = liste(offre?.education_levels).filter((v) => v !== "AUTRE");
   if (liste(offre?.education_levels).length === 0) {
-    const ancien = DEPUIS_REFERENTIEL[offre?.min_education_level_code];
+    const ancien = niveauAncien(offre);
     niveaux = ancien ? [ancien] : [];
   }
   return niveaux.length === 0 || niveaux.includes("AUCUN") || niveaux.includes(choisi);

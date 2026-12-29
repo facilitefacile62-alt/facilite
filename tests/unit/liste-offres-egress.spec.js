@@ -21,14 +21,14 @@ const COLONNES_REELLES = [
   "education_levels", "education_other",
 ];
 // Lues par les écrans de liste (voir l'audit dans la description de la PR) : tout le reste est exclu des listes.
-const EXCLUES = ["embedding", "recherche_norm", "additional_info", "updated_at", "status_updated_at", "archived_at", "min_education_level", "is_test_account", "requires_cover_letter"];
+const EXCLUES = ["embedding", "recherche_norm", "additional_info", "updated_at", "status_updated_at", "archived_at", "is_test_account", "requires_cover_letter"];
 const FICHIERS_LISTES = ["src/app/page.js", "src/app/HomeClient.jsx", "src/app/offres/OffresClient.jsx", "src/app/recherche/page.js"];
 
 test.describe("colonnes des listes d'offres", () => {
-  test("29 colonnes, toutes réelles, sans doublon ; ni embedding, ni recherche_norm, ni les six colonnes jamais lues", async () => {
+  test("30 colonnes, toutes réelles, sans doublon ; ni embedding, ni recherche_norm, ni les six colonnes jamais lues", async () => {
     const { COLONNES_LISTE_OFFRES, SELECT_LISTE_OFFRES } = await colonnes();
-    expect(COLONNES_LISTE_OFFRES).toHaveLength(29);
-    expect(new Set(COLONNES_LISTE_OFFRES).size).toBe(29);
+    expect(COLONNES_LISTE_OFFRES).toHaveLength(30);
+    expect(new Set(COLONNES_LISTE_OFFRES).size).toBe(30);
     for (const c of COLONNES_LISTE_OFFRES) expect(COLONNES_REELLES, c).toContain(c);
     for (const c of EXCLUES) expect(COLONNES_LISTE_OFFRES, c).not.toContain(c);
     expect(SELECT_LISTE_OFFRES.split(", ")).toEqual(COLONNES_LISTE_OFFRES);

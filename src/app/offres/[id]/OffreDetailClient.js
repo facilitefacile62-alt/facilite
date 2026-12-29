@@ -378,8 +378,11 @@ export default function OffreDetailClient({ initialOffer }) {
                     </select>
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div>
                     <ChampNiveauxOffre
+                      libelle="Niveau d'étude requis"
+                      classeLabel="block text-xs font-bold text-gray-700 mb-1.5"
+                      classeChamp="px-4 py-2.5 rounded-xl text-sm font-medium w-full bg-gray-50 border border-gray-200 text-gray-900 focus:outline-none focus:border-emerald-500 focus:bg-white transition cursor-pointer"
                       coches={niveaux.education_levels}
                       precision={niveaux.education_other}
                       ancien={minEducationLevel}
