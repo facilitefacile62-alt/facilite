@@ -1,3 +1,4 @@
+import { BUCKETS_PUBLICS, HOTE_STOCKAGE } from "./src/lib/adressePublique.js";
 import { withSentryConfig } from "@sentry/nextjs";
 // BotID (Vercel) — withBotId injecte les rewrites et en-têtes qui font
 // transiter le challenge par notre propre domaine plutôt que par un domaine
@@ -87,6 +88,16 @@ const nextConfig = {
       { protocol: "https", hostname: "flagcdn.com" },
     ],
   },
+  // Fichiers publics servis sous ffacilite.com (voir src/lib/adressePublique.js). Liste blanche de buckets PUBLICS, chemin sans « .. » ni « % » : ce n'est
+  // pas un proxy ouvert, et aucune clé n'est ajoutée à la requête.
+  async rewrites() {
+    return [
+      {
+        source: `/media/:bucket(${BUCKETS_PUBLICS.join("|")})/:chemin((?!.*\\.\\.)[A-Za-z0-9_./-]+)`,
+        destination: `${HOTE_STOCKAGE}/storage/v1/object/public/:bucket/:chemin`,
+      },
+    ];
+  },
   async headers() {
     return [
       // Liens ouvrant l'application iPhone : fichier sans extension, à servir en JSON.
@@ -125,6 +136,15 @@ const nextConfig = {
             key: "Content-Security-Policy",
             value: contentSecurityPolicy,
           },
+        ],
+      },
+      // Après la règle générale : cache long pour les fichiers servis sous /media (limite la bande passante et les lectures au stockage).
+      {
+        source: "/media/:chemin*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=2592000" },
+          { key: "CDN-Cache-Control", value: "public, max-age=31536000" },
+          { key: "x-vercel-enable-rewrite-caching", value: "1" },
         ],
       },
     ];
