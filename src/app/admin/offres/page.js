@@ -9,6 +9,8 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase, handleGlobalSignOut } from "@/lib/supabase";
+import ChampNiveauxOffre from "@/components/ChampNiveauxOffre";
+import { champsNiveaux, erreurNiveaux, texteNiveaux } from "@/lib/niveauxOffre";
 import RoleBadge from "@/components/RoleBadge";
 import SocialShareButtons from "@/components/SocialShareButtons";
 import OfferImageWatermark from "@/components/OfferImageWatermark";
@@ -20,7 +22,6 @@ import { parseOfferImages, serializeOfferImages } from "@/lib/offerMedia";
 import { detectWhatsAppNumber, buildWhatsAppLink, resolveOfferAction } from "@/lib/offerContact";
 import { isOfferActivelySponsored } from "@/lib/sponsoredFeed";
 import { LISTING_TYPE_LABELS, audioAutorise } from "@/lib/listingTypes";
-import { DETAILED_EDUCATION_LEVELS } from "@/lib/eligibility";
 import { TexteAvecLiens } from "@/lib/liens";
 
 const EMPTY_OFFER = {
@@ -30,6 +31,8 @@ const EMPTY_OFFER = {
   contract_type: "",
   salary_range: "",
   min_education_level: "Aucun",
+  education_levels: [],
+  education_other: "",
   description: "",
   image_url: "",
   // Audio facultatif de l'offre (URL publique après envoi) — voir SelecteurAudioOffre.
@@ -529,6 +532,7 @@ export default function AdminOffresPage() {
         status: "approved",
         is_active: true,
         recruiter_id: userSession.user.id,
+        ...champsNiveaux(currentOfferData),
       };
 
       // refreshSession() (pas getSession(), ni userSession — potentiellement
@@ -626,6 +630,13 @@ export default function AdminOffresPage() {
         });
       }
 
+      const erreurNiveau = erreurNiveaux(offerForm.education_levels, offerForm.education_other);
+      if (erreurNiveau) {
+        triggerToast(erreurNiveau, "fa-triangle-exclamation");
+        setSavingOffer(false);
+        return;
+      }
+
       const formEmail = (offerForm.contact_email || offerForm.application_email || "").trim();
 
       const payload = {
@@ -649,6 +660,7 @@ export default function AdminOffresPage() {
         status: "approved",
         is_active: true,
         recruiter_id: userSession.user.id,
+        ...champsNiveaux(offerForm),
       };
 
       // refreshSession() — voir le commentaire du premier appel à
@@ -1431,7 +1443,7 @@ export default function AdminOffresPage() {
                     {
                       titre: "Conditions",
                       champs: [
-                        ["Niveau d'études requis", offerForm.min_education_level],
+                        ["Niveau d'études requis", texteNiveaux(offerForm)],
                         ["Date limite", offerForm.deadline],
                       ],
                     },
@@ -1598,20 +1610,14 @@ export default function AdminOffresPage() {
 
                 {/* Exigence Niveau d'étude */}
                 <div>
-                  <label className="block text-xs font-extrabold text-gray-700 mb-1">
-                    Exigence Niveau d&apos;étude requis
-                  </label>
-                  <select
-                    value={offerForm.min_education_level || "Aucun"}
-                    onChange={(e) => setOfferForm({ ...offerForm, min_education_level: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-gray-900 focus:bg-white focus:outline-none focus:border-emerald-500 transition cursor-pointer"
-                  >
-                    {DETAILED_EDUCATION_LEVELS.map((lvl) => (
-                      <option key={lvl.value} value={lvl.value}>
-                        {lvl.label}
-                      </option>
-                    ))}
-                  </select>
+                  <ChampNiveauxOffre
+                    classeLabel="block text-xs font-extrabold text-gray-700 mb-1"
+                    classeChamp="px-4 py-2.5 rounded-xl text-sm font-bold w-full bg-gray-50 border border-gray-200 text-gray-900 focus:outline-none focus:border-emerald-500 focus:bg-white transition cursor-pointer"
+                    coches={offerForm.education_levels}
+                    precision={offerForm.education_other}
+                    ancien={offerForm.min_education_level}
+                    onChange={(v) => setOfferForm((avant) => ({ ...avant, ...v }))}
+                  />
                 </div>
 
                 {/* Type de publication (point 4) — auto-déterminé par le Scanner IA,
@@ -1777,10 +1783,10 @@ export default function AdminOffresPage() {
                   <span>Opportunité</span>
                   <span>·</span>
                   <span>{offerForm.contract_type || "Contrat non précisé"}</span>
-                  {offerForm.min_education_level && offerForm.min_education_level !== "Aucun" && (
+                  {texteNiveaux(offerForm) && (
                     <>
                       <span>·</span>
-                      <span className="text-emerald-700 font-bold">🎓 {offerForm.min_education_level}</span>
+                      <span className="text-emerald-700 font-bold">🎓 {texteNiveaux(offerForm)}</span>
                     </>
                   )}
                   {offerForm.deadline && (

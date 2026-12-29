@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { problemesReferencement } from "@/lib/validationOffreReferencement";
 import { retirerMarquesCopie } from "@/lib/nettoyerTexteOffre";
+import { champsNiveaux, erreurNiveaux } from "@/lib/niveauxOffre";
 
 export const runtime = "nodejs";
 
@@ -50,8 +51,13 @@ export async function POST(req) {
     if (problemes.length) {
       return NextResponse.json({ success: false, error: problemes[0], problemes }, { status: 400 });
     }
+    const erreurNiveau = erreurNiveaux(body.education_levels, body.education_other);
+    if (erreurNiveau) {
+      return NextResponse.json({ success: false, error: erreurNiveau }, { status: 400 });
+    }
     const payload = {
       ...body,
+      ...champsNiveaux(body),
       // Résidus de copie (« [cite: 13] »…) retirés avant l'enregistrement.
       title: retirerMarquesCopie(body.title),
       description: retirerMarquesCopie(body.description),
