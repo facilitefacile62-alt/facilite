@@ -3,6 +3,11 @@
   "target": {
     "namespace": "android_app",
     "package_name": "com.ffacilite.app",
-    "sha256_cert_fingerprints": ["AB:49:5C:DB:48:98:EE:71:FA:4E:73:59:F2:64:47:8E:01:9C:0F:F1:DD:06:6D:F0:48:E7:9C:65:5B:F3:BF:D4"]
+    "sha256_cert_fingerprints": [
+      "AB:49:5C:DB:48:98:EE:71:FA:4E:73:59:F2:64:47:8E:01:9C:0F:F1:DD:06:6D:F0:48:E7:9C:65:5B:F3:BF:D4",
+      "90:6E:53:CD:17:32:6B:AF:65:DC:5B:A7:81:2C:8E:CF:F1:C4:A4:41:A8:C8:B4:69:03:ED:53:E4:F1:C4:52:34",
+      "2E:ED:D6:48:1F:A8:6D:BD:01:40:51:90:F4:88:9E:6F:29:9C:4E:A5:B0:FE:5B:22:87:A6:86:BB:7C:52:2B:78",
+      "8D:C9:81:30:9B:A7:00:F2:03:37:56:24:D8:4F:4B:37:57:96:77:F7:81:E0:35:D5:D9:B4:42:0C:7F:34:75:0A"
+    ]
   }
 }]
