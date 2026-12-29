@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { destinationSure } from "@/lib/destinationSure";
+import { configurationApple, enregistrerJetonAppleDuSite } from "@/lib/apple/jetons";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 
 // nodejs (et plus edge) depuis le 2026-08-28.
 //
@@ -127,6 +129,18 @@ export async function GET(req) {
   // et qu'aucune redirection vers /bienvenue n'a été spécifiée explicitement,
   // on l'envoie vers le choix Facilité / Facilité Business en préservant safeNext.
   const user = authData?.user;
+
+  // « Continuer avec Apple » depuis le site : on garde le jeton d'Apple (chiffré, avec l'identifiant de service du site) pour pouvoir le révoquer à la suppression
+  // du compte. Jamais bloquant : un échec est journalisé (sans valeur secrète) et la connexion continue.
+  const jetonApple = authData?.session?.provider_refresh_token;
+  if (user && jetonApple && (user.identities || []).some((i) => i.provider === "apple")) {
+    try {
+      const configApple = configurationApple(process.env);
+      if (configApple) await enregistrerJetonAppleDuSite({ admin: getSupabaseAdmin(), config: configApple, user, jetonActualisation: jetonApple });
+    } catch (e) {
+      console.error("[Jeton Apple] Non enregistré (site) :", e?.message);
+    }
+  }
   if (user && !safeNext.startsWith("/bienvenue") && !safeNext.startsWith("/admin")) {
     const createdAtMs = user.created_at ? new Date(user.created_at).getTime() : 0;
     const lastSignInMs = user.last_sign_in_at ? new Date(user.last_sign_in_at).getTime() : 0;

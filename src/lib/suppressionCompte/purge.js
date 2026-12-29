@@ -4,7 +4,7 @@
  */
 import { doitEffacer, effacerFichiersCompte } from "./fichiers.js";
 
-export async function purgerComptesDus({ admin, mode, envoyerEmail, maintenant = new Date(), journal = console }) {
+export async function purgerComptesDus({ admin, mode, envoyerEmail, revoquerApple, variablesAppleManquantes = [], maintenant = new Date(), journal = console }) {
   const { data: dus, error } = await admin
     .from("profiles")
     .select("id, is_test_account")
@@ -25,11 +25,27 @@ export async function purgerComptesDus({ admin, mode, envoyerEmail, maintenant =
   if (erreurRoles) throw new Error(`lecture des rôles : ${erreurRoles.message}`);
   const administrateurs = new Set((admins || []).map((a) => a.user_id));
 
+  // Sans les variables Apple, les comptes sont supprimés quand même (comme avant) : on le dit dans le journal, noms de variables seulement.
+  if (!revoquerApple) {
+    journal.warn(`[Purge Comptes] « Se connecter avec Apple » non révoqué : ${variablesAppleManquantes.length ? "variables absentes " + variablesAppleManquantes.join(", ") : "Apple non configuré"}.`);
+  }
+
   for (const compte of comptes) {
     if (administrateurs.has(compte.id)) {
       journal.warn(`[Purge Comptes] Compte administrateur non purgé (${compte.id}).`);
       bilan.skipped += 1;
       continue;
+    }
+
+    // Apple avant la suppression (le jeton disparaît avec le compte). Un échec ne bloque JAMAIS la suppression : il est journalisé, ici et dans l'historique de sécurité.
+    let appleNonRevoque = false;
+    if (revoquerApple) {
+      try {
+        await revoquerApple(compte.id);
+      } catch (erreur) {
+        appleNonRevoque = true;
+        journal.error(`[Purge Comptes] Apple non révoqué (${compte.id}), suppression quand même :`, erreur.message);
+      }
     }
 
     const maintenantIso = maintenant.toISOString();
@@ -72,9 +88,10 @@ export async function purgerComptesDus({ admin, mode, envoyerEmail, maintenant =
       p_severity: "warning",
       p_actor_id: null,
       p_target_user_id: compte.id,
-      p_details: fichiers
-        ? { fichiers: { mode: effacer ? "reel" : "simulation", trouves: fichiers.trouves, effaces: fichiers.effaces, gardes: fichiers.gardes } }
-        : {},
+      p_details: {
+        ...(fichiers ? { fichiers: { mode: effacer ? "reel" : "simulation", trouves: fichiers.trouves, effaces: fichiers.effaces, gardes: fichiers.gardes } } : {}),
+        ...(appleNonRevoque ? { apple_non_revoque: true } : {}),
+      },
     });
 
     const { error: erreurSuppression } = await admin.auth.admin.deleteUser(compte.id);

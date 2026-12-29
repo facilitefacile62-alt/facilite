@@ -193,6 +193,7 @@ test.describe("Invariants de sécurité", () => {
 
   test("Invariant 2 — aucune table sans protection (RLS désactivé, ou RLS activé + 0 policy non justifié)", async () => {
     const JUSTIFIED_ZERO_POLICY = new Set([
+      "jetons_apple", // jeton « Se connecter avec Apple » chiffré : écrit et lu par le serveur seulement (révocation à la suppression du compte) — 13/12/2026
       "ai_usage_daily", // service_role uniquement par design, aucune policy authenticated n'a jamais existé
       "compte_verifications", // codes et autorisations de « Informations du compte » : lus et écrits par le serveur seulement (service_role), jamais par une application — 25/10/2026
       "sms_envois_journal", // journal des envois de SMS du hook (numéro haché) : lu et écrit par le serveur seulement (service_role) — 25/10/2026
