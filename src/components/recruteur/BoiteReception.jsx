@@ -6,6 +6,7 @@ import { chargerNiveauxEtudes, comparerNiveaux } from "@/lib/niveauxEtudes";
 import { STATUTS_CHOISISSABLES, STATUTS_CANDIDATURE, infoStatut } from "@/lib/statutsCandidature";
 import { etatNiveau, filtrerEtTrier, libelleNiveau } from "@/lib/boiteReception";
 import LecteurCv from "@/components/recruteur/LecteurCv";
+import { texteNiveaux } from "@/lib/niveauxOffre";
 
 // Boîte de réception par offre : les candidatures de MES offres approuvées (la base ne renvoie rien d'autre).
 export const apiBoite = {
@@ -13,6 +14,10 @@ export const apiBoite = {
     const { data, error } = await supabase.rpc("boite_mes_offres");
     if (error) throw new Error(error.message);
     return data || [];
+  },
+  async niveauxDeLOffre(offreId) {
+    const { data } = await supabase.from("job_offers").select("education_levels, education_other, min_education_level").eq("id", offreId).maybeSingle();
+    return data;
   },
   async listerCandidatures(offreId) {
     const { data, error } = await supabase.rpc("boite_candidatures", { p_offre: offreId });
@@ -42,6 +47,8 @@ export const apiBoite = {
 
 const CLE_AUCUNE = "aucune";
 const cle = (offreId) => (offreId === null ? "spontanees" : offreId);
+// Identifiant d'offre de la sélection, ou null (rien de choisi, candidatures spontanées).
+const offreChoisieId = (selection) => (/^[0-9a-f-]{36}$/i.test(String(selection)) ? String(selection) : null);
 const dateCourte = (d) => (d ? new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "");
 
 function BadgeCorrespondance({ score, niveau }) {
@@ -187,6 +194,19 @@ export default function BoiteReception({ api = apiBoite, onEntretien = null, ent
     [api]
   );
 
+  const [niveauxOffre, setNiveauxOffre] = useState({ id: null, texte: "" });
+  const offreAffichee = offreChoisieId(selection);
+  useEffect(() => {
+    if (!offreAffichee) return undefined;
+    let actif = true;
+    Promise.resolve(api.niveauxDeLOffre?.(offreAffichee))
+      .then((offre) => actif && setNiveauxOffre({ id: offreAffichee, texte: texteNiveaux(offre) }))
+      .catch(() => {});
+    return () => {
+      actif = false;
+    };
+  }, [api, offreAffichee]);
+
   const maj = (id, champs) => setCandidatures((l) => (l || []).map((c) => (c.candidature_id === id ? { ...c, ...champs } : c)));
 
   const changerStatut = async (c, statut) => {
@@ -303,6 +323,9 @@ export default function BoiteReception({ api = apiBoite, onEntretien = null, ent
                 ← Toutes mes offres
               </button>
               <h3 className="text-sm font-extrabold text-gray-900 break-words">{offreChoisie?.titre}</h3>
+              {niveauxOffre.id && niveauxOffre.id === offreChoisie?.offre_id && niveauxOffre.texte && (
+                <p className="text-[11px] text-gray-600 font-bold break-words">🎓 Niveau demandé : {niveauxOffre.texte}</p>
+              )}
               {offreChoisie && (
                 <p className="text-[11px] text-gray-500 font-medium mb-3">
                   {offreChoisie.total} candidature{offreChoisie.total > 1 ? "s" : ""} · {offreChoisie.preselectionnees} présélectionnée{offreChoisie.preselectionnees > 1 ? "s" : ""} ·{" "}

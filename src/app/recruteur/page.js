@@ -31,6 +31,8 @@ import CandidaturesVerrouillees from "@/components/CandidaturesVerrouillees";
 import { infoStatut } from "@/lib/statutsCandidature";
 import { competencesReelles } from "@/lib/valeursExemple";
 import { contactSuffisant, MESSAGE_CONTACT_OBLIGATOIRE } from "@/lib/contactObligatoire";
+import ChampNiveauxOffre from "@/components/ChampNiveauxOffre";
+import { champsNiveaux, erreurNiveaux, texteNiveaux } from "@/lib/niveauxOffre";
 
 const EMPTY_OFFER = {
   title: "",
@@ -1019,6 +1021,7 @@ export default function RecruteurDashboardPage() {
         requires_cover_letter: !!currentOfferData.requires_cover_letter,
         is_active: true,
         recruiter_id: userSession.user.id,
+        ...champsNiveaux(currentOfferData),
       };
 
       const { data: insertedOffer, error: insertError } = await supabase
@@ -1052,6 +1055,11 @@ export default function RecruteurDashboardPage() {
   const handleSubmitOffer = async (e) => {
     e.preventDefault();
     if (!userSession?.user?.id) return;
+    const erreurNiveau = erreurNiveaux(offerForm.education_levels, offerForm.education_other);
+    if (erreurNiveau) {
+      triggerToast(erreurNiveau);
+      return;
+    }
     setSavingOffer(true);
 
     try {
@@ -1109,6 +1117,7 @@ export default function RecruteurDashboardPage() {
         listing_type: LISTING_TYPE_LABELS[offerForm.listing_type] ? offerForm.listing_type : "offre_emploi",
         requires_cover_letter: !!offerForm.requires_cover_letter,
         recruiter_id: userSession.user.id,
+        ...champsNiveaux(offerForm, myOffers.find((o) => o.id === editingOfferId)),
       };
 
       if (editingOfferId) {
@@ -1160,6 +1169,8 @@ export default function RecruteurDashboardPage() {
       listing_type: offer.listing_type || "offre_emploi",
       salary_range: offer.salary_range || "",
       min_education_level: offer.min_education_level || "Aucun",
+      education_levels: offer.education_levels || [],
+      education_other: offer.education_other || "",
       description: offer.description || "",
       image_url: offer.image_url || "",
       audio_url: offer.audio_url || "",
@@ -2005,21 +2016,13 @@ export default function RecruteurDashboardPage() {
                           <option value="Temps partiel">Temps partiel</option>
                         </select>
                       </div>
-                      <div>
-                        <label className="block text-xs font-black text-gray-700 uppercase tracking-wider mb-1.5">
-                          Exigence Niveau d&apos;étude requis
-                        </label>
-                        <select
-                          value={offerForm.min_education_level || "Aucun"}
-                          onChange={(e) => handleOfferFieldChange("min_education_level", e.target.value)}
-                          className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-xs font-bold text-gray-900 focus:outline-none focus:border-emerald-500 focus:bg-white transition shadow-2xs cursor-pointer"
-                        >
-                          {DETAILED_EDUCATION_LEVELS.map((lvl) => (
-                            <option key={lvl.value} value={lvl.value}>
-                              {lvl.label}
-                            </option>
-                          ))}
-                        </select>
+                      <div className="sm:col-span-2">
+                        <ChampNiveauxOffre
+                          coches={offerForm.education_levels}
+                          precision={offerForm.education_other}
+                          ancien={offerForm.min_education_level}
+                          onChange={(v) => setOfferForm((avant) => ({ ...avant, ...v }))}
+                        />
                       </div>
                     </div>
 
@@ -2198,10 +2201,10 @@ export default function RecruteurDashboardPage() {
                       </span>
                       <span>•</span>
                       <span className="text-gray-700">{offerForm.contract_type || "Contrat non précisé"}</span>
-                      {offerForm.min_education_level && offerForm.min_education_level !== "Aucun" && (
+                      {texteNiveaux(offerForm) && (
                         <>
                           <span>•</span>
-                          <span className="text-emerald-700 font-extrabold">🎓 {offerForm.min_education_level}</span>
+                          <span className="text-emerald-700 font-extrabold">🎓 {texteNiveaux(offerForm)}</span>
                         </>
                       )}
                     </p>

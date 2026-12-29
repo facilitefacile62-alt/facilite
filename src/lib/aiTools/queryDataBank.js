@@ -1,3 +1,5 @@
+import { texteNiveaux } from "../niveauxOffre.js";
+
 // Outil d — banque d'information : interrogation en lecture seule des
 // candidats, offres et commandes pour un administrateur.
 //
@@ -131,7 +133,7 @@ async function interrogerCandidats({ supabase, recherche, limite }) {
 async function interrogerOffres({ supabase, recherche, limite }) {
   let requete = supabase
     .from("job_offers")
-    .select("id, title, company, location, contract_type, status, is_active, deadline, view_count, created_at, min_education_level")
+    .select("id, title, company, location, contract_type, status, is_active, deadline, view_count, created_at, min_education_level, education_levels, education_other")
     .order("created_at", { ascending: false })
     .limit(limite);
 
@@ -156,7 +158,7 @@ async function interrogerOffres({ supabase, recherche, limite }) {
     // l'anomalie qu'un administrateur veut repérer.
     expiree: o.deadline ? new Date(o.deadline).getTime() < maintenant : false,
     echeance: o.deadline ? String(o.deadline).slice(0, 10) : null,
-    niveau_requis: o.min_education_level || null,
+    niveau_requis: texteNiveaux(o) || o.min_education_level || null,
     vues: o.view_count ?? 0,
   }));
 

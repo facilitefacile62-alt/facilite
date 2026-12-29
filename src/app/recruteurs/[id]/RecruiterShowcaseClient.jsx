@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { chargerNiveauxEtudes, comparerNiveaux } from "@/lib/niveauxEtudes";
 import ApplyModal from "@/components/ApplyModal";
 import BadgeDisplay from "@/components/BadgeDisplay";
+import { texteNiveaux } from "@/lib/niveauxOffre";
 
 
 function formatDeadline(deadline) {
@@ -352,9 +353,9 @@ export default function RecruiterShowcasePage() {
                   <div className="p-4 flex flex-col flex-1">
                     <h3 className="font-extrabold text-gray-900 text-sm mb-1.5 line-clamp-2">{offer.title}</h3>
                     <div className="flex flex-wrap gap-1.5 mt-auto pt-2">
-                      {offer.min_education_level && offer.min_education_level !== "Aucun" && (
+                      {texteNiveaux(offer) && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-purple-100 text-purple-700">
-                          🎓 {offer.min_education_level}
+                          🎓 {texteNiveaux(offer)}
                         </span>
                       )}
                       {offer.deadline && (
@@ -403,9 +404,9 @@ export default function RecruiterShowcasePage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {selectedOffer.min_education_level && selectedOffer.min_education_level !== "Aucun" && (
+                {texteNiveaux(selectedOffer) && (
                   <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-purple-100 text-purple-700">
-                    🎓 Niveau requis : {selectedOffer.min_education_level}
+                    🎓 Niveau requis : {texteNiveaux(selectedOffer)}
                   </span>
                 )}
                 {selectedOffer.deadline && (

@@ -16,6 +16,8 @@ import { contactExterneNonVerifie, MESSAGE_CONTACT_EXTERNE } from "@/lib/contact
 import { nettoyerPourAffichage } from "@/lib/nettoyerTexteOffre";
 import { libelleContrat } from "@/lib/contratOffre";
 import SignalerOffre from "@/components/SignalerOffre";
+import ChampNiveauxOffre from "@/components/ChampNiveauxOffre";
+import { champsNiveaux, erreurNiveaux, texteNiveaux } from "@/lib/niveauxOffre";
 
 export default function OffreDetailClient({ initialOffer }) {
   const router = useRouter();
@@ -36,6 +38,7 @@ export default function OffreDetailClient({ initialOffer }) {
   const [location, setLocation] = useState(initialOffer.location || "");
   const [contractType, setContractType] = useState(initialOffer.contract_type || "CDI");
   const [minEducationLevel, setMinEducationLevel] = useState(initialOffer.min_education_level || "Aucun");
+  const [niveaux, setNiveaux] = useState({ education_levels: initialOffer.education_levels || [], education_other: initialOffer.education_other || "" });
   const [salaryRange, setSalaryRange] = useState(initialOffer.salary_range || "");
   const [description, setDescription] = useState(initialOffer.description || "");
   const [imageUrl, setImageUrl] = useState(initialOffer.image_url || "");
@@ -185,6 +188,7 @@ export default function OffreDetailClient({ initialOffer }) {
     setLocation(offer.location || "");
     setContractType(offer.contract_type || "CDI");
     setMinEducationLevel(offer.min_education_level || "Aucun");
+    setNiveaux({ education_levels: offer.education_levels || [], education_other: offer.education_other || "" });
     setSalaryRange(offer.salary_range || "");
     setDescription(offer.description || "");
     setImageUrl(offer.image_url || "");
@@ -199,6 +203,11 @@ export default function OffreDetailClient({ initialOffer }) {
       return;
     }
 
+    const erreurNiveau = erreurNiveaux(niveaux.education_levels, niveaux.education_other);
+    if (erreurNiveau) {
+      alert(erreurNiveau);
+      return;
+    }
     setSaving(true);
     const { data, error } = await supabase
       .from("job_offers")
@@ -208,6 +217,7 @@ export default function OffreDetailClient({ initialOffer }) {
         location: location.trim(),
         contract_type: contractType,
         min_education_level: minEducationLevel,
+        ...champsNiveaux(niveaux, offer),
         salary_range: salaryRange.trim() || null,
         description: description.trim(),
         image_url: imageUrl.trim() || null,
@@ -368,21 +378,13 @@ export default function OffreDetailClient({ initialOffer }) {
                     </select>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">Niveau d'étude requis</label>
-                    <select
-                      value={minEducationLevel}
-                      onChange={(e) => setMinEducationLevel(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:border-emerald-500 focus:bg-white transition"
-                    >
-                      <option value="Aucun">Aucun exigé</option>
-                      <option value="CM2">CM2</option>
-                      <option value="Brevet">Brevet / BEPC</option>
-                      <option value="BAC">BAC</option>
-                      <option value="Licence">Licence / Bachelor</option>
-                      <option value="Master">Master</option>
-                      <option value="Doctorat">Doctorat</option>
-                    </select>
+                  <div className="sm:col-span-2">
+                    <ChampNiveauxOffre
+                      coches={niveaux.education_levels}
+                      precision={niveaux.education_other}
+                      ancien={minEducationLevel}
+                      onChange={setNiveaux}
+                    />
                   </div>
 
                   <div>
@@ -536,9 +538,9 @@ export default function OffreDetailClient({ initialOffer }) {
                     <span className="px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-blue-100 text-blue-700">
                       {libelleContrat(offer.contract_type)}
                     </span>
-                    {offer.min_education_level && offer.min_education_level !== "Aucun" && (
-                      <span className="px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-purple-100 text-purple-700">
-                        🎓 {offer.min_education_level}
+                    {texteNiveaux(offer) && (
+                      <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 break-words max-w-full">
+                        🎓 {texteNiveaux(offer)}
                       </span>
                     )}
                   </div>

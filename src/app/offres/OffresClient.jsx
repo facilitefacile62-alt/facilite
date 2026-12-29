@@ -32,6 +32,7 @@ import { adresseImage } from "@/lib/imagesPubliques";
 import { DEFAULT_FEATURE_TREE, subscribeFeatureFlagsTree, isFeatureAllowed } from "@/lib/featureFlags";
 import { useCandidateMatchScores } from "@/lib/useCandidateMatchScores";
 import BadgeMatchingOffre from "@/components/BadgeMatchingOffre";
+import { NIVEAUX_OFFRE, correspondAuFiltre, texteNiveaux } from "@/lib/niveauxOffre";
 
 export const dynamic = "force-dynamic";
 
@@ -122,6 +123,7 @@ function OffresContent({ listingType } = {}) {
   const [activeTab, setActiveTab] = useState("available"); // "available" | "expired"
   const [searchQuery, setSearchQuery] = useState(queryParam);
   const [locationFilter, setLocationFilter] = useState("");
+  const [niveauFiltre, setNiveauFiltre] = useState("");
   const [applyingOffer, setApplyingOffer] = useState(null);
   const [viewImageModal, setViewImageModal] = useState({ isOpen: false, url: null });
 
@@ -262,10 +264,10 @@ function OffresContent({ listingType } = {}) {
   }, [toutCharge, totalOffres, requeteOffres]);
 
   useEffect(() => {
-    if (searchQuery.trim() || locationFilter.trim()) {
+    if (searchQuery.trim() || locationFilter.trim() || niveauFiltre) {
       chargerToutesLesOffres();
     }
-  }, [searchQuery, locationFilter, chargerToutesLesOffres]);
+  }, [searchQuery, locationFilter, niveauFiltre, chargerToutesLesOffres]);
 
   useEffect(() => {
     async function loadData() {
@@ -409,7 +411,7 @@ function OffresContent({ listingType } = {}) {
         if (!locMatch) return false;
       }
 
-      return true;
+      return correspondAuFiltre(offer, niveauFiltre);
     });
 
     if (semanticResults !== null) {
@@ -421,7 +423,7 @@ function OffresContent({ listingType } = {}) {
     }
 
     return list;
-  }, [allBaseOffers, semanticResults, searchQuery, locationFilter]);
+  }, [allBaseOffers, semanticResults, searchQuery, locationFilter, niveauFiltre]);
 
   // Séparation en offres disponibles (actives) et offres expirées (FOMO)
   const availableOffers = useMemo(() => {
@@ -509,6 +511,18 @@ function OffresContent({ listingType } = {}) {
                       className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
                     />
                   </div>
+
+                  <select
+                    aria-label="Filtrer par niveau d'étude"
+                    value={niveauFiltre}
+                    onChange={(e) => setNiveauFiltre(e.target.value)}
+                    className="w-full md:w-56 px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition cursor-pointer"
+                  >
+                    <option value="">Tous les niveaux d&apos;étude</option>
+                    {NIVEAUX_OFFRE.filter((n) => n.valeur !== "AUTRE" && n.valeur !== "AUCUN").map((n) => (
+                      <option key={n.valeur} value={n.valeur}>{n.libelle}</option>
+                    ))}
+                  </select>
                 </>
               )}
 
@@ -865,6 +879,9 @@ function OffresContent({ listingType } = {}) {
                     <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2 mt-1 leading-relaxed min-h-[34px]">
                       {offer.description}
                     </p>
+                    {offer.education_levels?.length > 0 && (
+                      <p className="text-[11px] text-gray-600 dark:text-gray-300 font-bold mt-1 line-clamp-2 break-words">🎓 {texteNiveaux(offer)}</p>
+                    )}
                     <p className="text-[11px] text-gray-500 font-medium mt-1.5 flex items-center gap-1.5 flex-wrap min-h-[18px]">
                       <span>{offer.location || "Sénégal"}</span>
                       <span aria-hidden="true">·</span>
