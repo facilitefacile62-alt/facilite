@@ -133,14 +133,32 @@ const panne = async () => {
   throw new Error("Apple injoignable");
 };
 
-test("Apple injoignable : le compte est gardé et réessayé, puis supprimé après une semaine", async () => {
+test("un échec de révocation ne bloque JAMAIS la suppression, et il est journalisé (journal et historique de sécurité)", async () => {
   const { purgerComptesDus } = await purge();
-  const maintenant = new Date("2026-12-20T00:00:00Z");
-  for (const [echeance, attendus] of [["2026-12-19T00:00:00Z", []], ["2026-12-01T00:00:00Z", [A]]]) {
+  const j = await jetons();
+  const config = j.configurationApple(ENV);
+  const jeton = { [A]: { jeton_chiffre: j.chiffrer("rafraichir", config.cle, A), client_id: "com.ffacilite.mobile" } };
+  const pannes = {
+    "Apple injoignable": panne,
+    "Apple refuse": (userId) => j.revoquerJetonApple({ admin: baseJetons(jeton), config, userId, appel: async () => reponse(400, { error: "invalid_client" }) }),
+    "jeton illisible": (userId) => j.revoquerJetonApple({ admin: baseJetons({ [A]: { jeton_chiffre: "a.b.c" } }), config, userId }),
+    "table absente": (userId) =>
+      j.revoquerJetonApple({ admin: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "relation absente" } }) }) }) }) }, config, userId }),
+  };
+  // Le jour même de l'échéance : aucune attente, aucun report.
+  for (const [cas, revoquerApple] of Object.entries(pannes)) {
     const supprimes = [];
-    const bilan = await purgerComptesDus({ admin: basePurge(echeance, supprimes), mode: "simulation", revoquerApple: panne, maintenant, journal: silence });
-    expect(supprimes).toEqual(attendus);
-    expect(bilan.purged).toBe(attendus.length);
+    const erreurs = [];
+    const historique = [];
+    const admin = { ...basePurge("2026-12-19T23:59:00Z", supprimes), rpc: async (nom, p) => (historique.push(p), { error: null }) };
+    const journal = { warn() {}, log() {}, error: (...m) => erreurs.push(m.join(" ")) };
+    const bilan = await purgerComptesDus({ admin, mode: "simulation", revoquerApple, maintenant: new Date("2026-12-20T00:00:00Z"), journal });
+    expect(supprimes, cas).toEqual([A]);
+    expect(bilan.purged, cas).toBe(1);
+    expect(bilan.errors, cas).toBe(0);
+    expect(erreurs.join("\n"), cas).toContain("Apple non révoqué");
+    expect(erreurs.join("\n"), cas).not.toContain("rafraichir");
+    expect(historique[0].p_details.apple_non_revoque, cas).toBe(true);
   }
 });
 
