@@ -89,6 +89,11 @@ const nextConfig = {
   },
   async headers() {
     return [
+      // Liens ouvrant l'application iPhone : fichier sans extension, à servir en JSON.
+      {
+        source: "/.well-known/apple-app-site-association",
+        headers: [{ key: "Content-Type", value: "application/json" }],
+      },
       {
         source: "/(.*)",
         headers: [
