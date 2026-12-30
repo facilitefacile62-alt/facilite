@@ -9,7 +9,8 @@ RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $$
   SELECT public.publieur_recoit_les_candidatures(p_user_id)
-     AND EXISTS (SELECT 1 FROM public.recruiter_plans f WHERE f.user_id = p_user_id AND f.active);
+     AND EXISTS (SELECT 1 FROM public.recruiter_plans f WHERE f.user_id = p_user_id AND f.active)
+     AND EXISTS (SELECT 1 FROM public.profiles d WHERE d.id = p_user_id AND d.deleted_at IS NULL);
 $$;
 REVOKE ALL ON FUNCTION public.est_recruteur_premium(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.est_recruteur_premium(uuid) TO authenticated, service_role;
@@ -52,7 +53,12 @@ AS $$
   ) s ON true
   WHERE c.id = ANY (p_conversation_ids)
     AND auth.uid() IN (c.user_1_id, c.user_2_id)
-    AND p.deleted_at IS NULL;
+    AND p.deleted_at IS NULL
+    -- Une discussion vide ne révèle rien : n'importe qui peut en créer une avec n'importe quel identifiant.
+    AND EXISTS (
+      SELECT 1 FROM public.messages m
+      WHERE (m.sender_id = p.id AND m.receiver_id = auth.uid()) OR (m.sender_id = auth.uid() AND m.receiver_id = p.id)
+    );
 $$;
 
 REVOKE ALL ON FUNCTION public.interlocuteurs_conversations(uuid[]) FROM PUBLIC, anon;
