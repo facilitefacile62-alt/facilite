@@ -9,7 +9,7 @@ function fausseBase(jetons, supprimes) {
   return { from: () => ({ select: () => ({ eq: async () => ({ data: jetons.map((jeton) => ({ jeton })) }) }), delete: () => ({ in: async (_c, v) => supprimes.push(...v) }) }) };
 }
 
-test("texte fixe, sans donnée de personne ; le jeton mort est supprimé", async () => {
+test("texte par défaut sans donnée de personne ; le jeton mort est supprimé", async () => {
   const { envoyerNotification } = await module_();
   const supprimes = [];
   let corps;
@@ -20,7 +20,8 @@ test("texte fixe, sans donnée de personne ; le jeton mort est supprimé", async
   expect(await envoyerNotification(fausseBase(["a", "b"], supprimes), "u1", "message", { fetchImpl })).toEqual({ envoyees: 1 });
   expect(supprimes).toEqual(["b"]);
   expect(corps[0].channelId).toBe("general");
-  expect(corps[0].body).toBe("Vous avez reçu un message sur FFacilite.");
+  expect(corps[0].body).toBe("Ouvrez FFacilite pour le lire.");
+  expect(corps[0].tag).toBeUndefined();
 });
 
 test("une panne d'envoi ne lève jamais ; type inconnu ou aucun appareil : aucun appel", async () => {
