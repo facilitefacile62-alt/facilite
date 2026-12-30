@@ -99,3 +99,12 @@ export function repartirConversationsDirectes({ mesConversations = [], messages 
     ),
   };
 }
+
+/**
+ * Un message s'affiche-t-il dans un fil de candidature ? La carte d'envoi (« isCandidature ») ne montre que le document officiel. La conversation
+ * avec la personne (fil « direct ») montre aussi les réponses écrites ensuite, par exemple depuis l'application ; jamais les messages de Locaux.
+ */
+export function visibleDansCandidature(conversation, m) {
+  if (m.isCandidatureReceipt || m.typeDiscussion === "OFFRE" || m.text?.includes("Candidature envoyée")) return true;
+  return Boolean(conversation?.direct) && m.typeDiscussion !== "MARKETPLACE";
+}

@@ -6,9 +6,10 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { supabase, handleGlobalSignOut, getSignedAvatarUrl } from "@/lib/supabase";
+import { suivreEnDirect, envoiEnAttente, trierParDate, DELAIS_FIL, DELAIS_LISTE } from "@/lib/enDirect";
 import { fetchConversationMessages, toggleMessagePin, sendMessage, formatMessageRow, resolveSupportConversation, resolveConversationWith, touchConversation } from "@/lib/messages";
 import { prevenirDestinataire } from "@/lib/push/prevenir";
-import { classerConversationDirecte, repartirConversationsDirectes } from "@/lib/conversationsDirectes";
+import { classerConversationDirecte, repartirConversationsDirectes, visibleDansCandidature } from "@/lib/conversationsDirectes";
 import { construireBrouillonArticle } from "@/lib/discussionArticle";
 import { uploadChatAttachment, validateChatFile } from "@/lib/chatAttachments";
 import ChatAttachmentUrl from "@/components/ChatAttachmentUrl";
@@ -896,7 +897,7 @@ export default function MessagerieClient() {
     // l'effet pour que le nettoyage réel, retourné plus bas, puisse les cibler.
     let isActive = true;
     let authSubscription = null;
-    let realtimeChannel = null;
+    let arreterDirect = null;
 
     async function loadUserSessionAndMessages() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -1446,18 +1447,36 @@ export default function MessagerieClient() {
       if (!isActive) return;
 
       // Écouter les nouveaux messages insérés en temps réel (ex: e-mails de recrutement synchronisés)
-      realtimeChannel = supabase
-        .channel("public:messages")
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "messages"
-          },
-          (payload) => {
-            const newRow = payload.new;
+      // Première borne large (horloge de l'ordinateur décalée) ; ensuite l'heure du serveur. Les doublons sont écartés.
+      let dernierRecu = Date.now() - 30 * 60_000;
+      const moi = session.user.id;
+      arreterDirect = suivreEnDirect({
+        creer: () =>
+          supabase
+            .channel(`public:messages:${Math.random().toString(36).slice(2, 8)}`)
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => integrerMessage(payload.new)),
+        retirer: (canal) => supabase.removeChannel(canal),
+        delais: () => (activeConvIdRef.current ? DELAIS_FIL : DELAIS_LISTE),
+        relire: async () => {
+          const { data } = await supabase
+            .from("messages")
+            .select("id, sender_id, receiver_id, conversation_id, content, is_read, is_pinned, created_at, type_discussion, job_offer_id, attachment_url, attachment_type, file_name, file_size")
+            .or(`sender_id.eq.${moi},receiver_id.eq.${moi}`)
+            .gte("created_at", new Date(dernierRecu - 10_000).toISOString())
+            .order("created_at", { ascending: true })
+            .limit(200);
+          if (isActive) (data || []).forEach(integrerMessage);
+          // Arrivé pendant que l'onglet était caché : lu dès que sa discussion est de nouveau à l'écran.
+          const ouverte = activeConvIdRef.current;
+          if (isActive && (data || []).some((m) => !m.is_read && m.receiver_id === moi && m.sender_id === ouverte)) {
+            await supabase.from("messages").update({ is_read: true }).eq("receiver_id", moi).eq("sender_id", ouverte).eq("is_read", false);
+          }
+        },
+      });
+
+      function integrerMessage(newRow) {
             if (!newRow) return;
+            dernierRecu = Math.max(dernierRecu, Date.parse(newRow.created_at) || 0);
             // Si le message concerne l'utilisateur (expéditeur ou destinataire).
             // Pas de filtre sur conversation_id ici (contrairement à
             // /admin/messages, qui a une vraie liste de conversations) : ce
@@ -1473,7 +1492,7 @@ export default function MessagerieClient() {
               // closure, capturé une seule fois au montage et potentiellement
               // périmé) pour rester correct même après résolution tardive.
               const otherPartyId = newRow.sender_id === session.user.id ? newRow.receiver_id : newRow.sender_id;
-              if (newRow.receiver_id === session.user.id && activeConvIdRef.current === otherPartyId) {
+              if (newRow.receiver_id === session.user.id && activeConvIdRef.current === otherPartyId && !newRow.is_read && document.visibilityState === "visible") {
                 supabase.from("messages").update({ is_read: true }).eq("id", newRow.id).then(() => {});
               }
               setConversations(prev => {
@@ -1488,18 +1507,17 @@ export default function MessagerieClient() {
                   if (!belongsHere) return c;
                   // Ne pas ajouter les doublons
                   if (c.messages.some(m => m.id === formatted.id)) return c;
+                  if (envoiEnAttente(c.messages, newRow, session.user.id)) return c;
                   return {
                     ...c,
                     lastMessage: formatted.text,
                     time: formatted.time,
-                    messages: [...c.messages, formatted]
+                    messages: trierParDate([...c.messages, formatted])
                   };
                 });
               });
             }
-          }
-        )
-        .subscribe();
+      }
     }
 
     loadUserSessionAndMessages();
@@ -1507,7 +1525,7 @@ export default function MessagerieClient() {
     return () => {
       isActive = false;
       if (authSubscription) authSubscription.unsubscribe();
-      if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+      arreterDirect?.();
     };
     // [] intentionnel : cet effet initialise la session UNE SEULE FOIS au
     // montage (souscription Realtime incluse — voir le correctif plus haut
@@ -2396,8 +2414,8 @@ export default function MessagerieClient() {
   const visibleMessages = (activeConversation?.messages || []).filter((m) => {
     if (activeConversation?.id === AI_PINNED_CHAT.id) return true;
     if (activeConversation?.isCandidature || activeConversation?.typeDiscussion === "OFFRE") {
-      // Pour une candidature, seul le document d'envoi officiel est affiché (pas de tchat superflu)
-      return m.isCandidatureReceipt || m.typeDiscussion === "OFFRE" || m.text?.includes("Candidature envoyée");
+      // Carte de candidature : le document d'envoi seul ; conversation avec la personne : ses réponses aussi.
+      return visibleDansCandidature(activeConversation, m);
     }
     if (discussionTypeFilter === "all") return true;
     return (m.typeDiscussion || "ECHANGE") === discussionTypeFilter;

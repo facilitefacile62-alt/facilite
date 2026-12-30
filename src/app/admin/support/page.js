@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { envoyerReponseSupport, formatMessageRow } from "@/lib/messages";
+import { estReponseAuConseiller, filSupport } from "@/lib/filSupport";
 import RoleBadge from "@/components/RoleBadge";
 
 const STATUS_TABS = [
@@ -134,6 +135,16 @@ export default function AdminSupportPage() {
             });
         }
       )
+      // Réponse de la personne sans le marquage SUPPORT (envoyée par l'application) : elle rejoint le fil ouvert.
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${adminSession.user.id}` },
+        (payload) => {
+          const newRow = payload.new;
+          if (!newRow || newRow.sender_id !== selectedUserId || !estReponseAuConseiller(newRow, adminSession.user.id, 0)) return;
+          setThreadMessages((prev) => (prev.length === 0 || prev.some((m) => m.id === newRow.id) ? prev : [...prev, formatMessageRow(newRow, adminSession.user.id)]));
+        }
+      )
       .subscribe();
 
     return () => {
@@ -155,7 +166,7 @@ export default function AdminSupportPage() {
     const { data, error } = await supabase
       .from("messages")
       .select("id, sender_id, receiver_id, content, is_read, is_pinned, created_at, type_discussion, job_offer_id")
-      .eq("type_discussion", "SUPPORT")
+      .in("type_discussion", ["SUPPORT", "ECHANGE"])
       .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
       .order("created_at", { ascending: true });
 
@@ -167,7 +178,7 @@ export default function AdminSupportPage() {
       return;
     }
 
-    setThreadMessages((data || []).map((row) => formatMessageRow(row, adminSession.user.id)));
+    setThreadMessages(filSupport(data || [], adminSession.user.id).map((row) => formatMessageRow(row, adminSession.user.id)));
   };
 
   const handleSendReply = async (e) => {
