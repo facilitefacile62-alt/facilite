@@ -4,13 +4,19 @@
 -- Additive : deux fonctions et une règle de lecture ; aucune donnée modifiée. Retour arrière dans supabase/retours_arriere/.
 
 -- Recruteur premium : vérifié, pas administrateur, formule payante active.
+-- Ne répond qu'à qui a échangé un message avec cette personne : un inconnu ne peut ni lire sa photo,
+-- ni savoir si un identifiant existe.
 CREATE OR REPLACE FUNCTION public.est_recruteur_premium(p_user_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $$
   SELECT public.publieur_recoit_les_candidatures(p_user_id)
      AND EXISTS (SELECT 1 FROM public.recruiter_plans f WHERE f.user_id = p_user_id AND f.active)
-     AND EXISTS (SELECT 1 FROM public.profiles d WHERE d.id = p_user_id AND d.deleted_at IS NULL);
+     AND EXISTS (SELECT 1 FROM public.profiles d WHERE d.id = p_user_id AND d.deleted_at IS NULL)
+     AND EXISTS (
+       SELECT 1 FROM public.messages e
+       WHERE (e.sender_id = p_user_id AND e.receiver_id = auth.uid()) OR (e.sender_id = auth.uid() AND e.receiver_id = p_user_id)
+     );
 $$;
 REVOKE ALL ON FUNCTION public.est_recruteur_premium(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.est_recruteur_premium(uuid) TO authenticated, service_role;
