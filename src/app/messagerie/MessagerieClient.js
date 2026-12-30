@@ -9,6 +9,7 @@ import { supabase, handleGlobalSignOut, getSignedAvatarUrl } from "@/lib/supabas
 import { suivreEnDirect, envoiEnAttente, trierParDate, DELAIS_FIL, DELAIS_LISTE } from "@/lib/enDirect";
 import { fetchConversationMessages, toggleMessagePin, sendMessage, formatMessageRow, resolveSupportConversation, resolveConversationWith, touchConversation } from "@/lib/messages";
 import { prevenirDestinataire } from "@/lib/push/prevenir";
+import NoteCandidature from "@/components/NoteCandidature";
 import { classerConversationDirecte, repartirConversationsDirectes, visibleDansCandidature } from "@/lib/conversationsDirectes";
 import { construireBrouillonArticle } from "@/lib/discussionArticle";
 import { uploadChatAttachment, validateChatFile } from "@/lib/chatAttachments";
@@ -3071,6 +3072,8 @@ export default function MessagerieClient() {
                                 <span className="text-gray-900 font-extrabold">{parsed.candidateName}</span>
                               </p>
                             </div>
+
+                            <NoteCandidature supabase={supabase} message={msg} messages={visibleMessages} />
 
                             {/* 4. PIÈCES JOINTES EN BAS (VIGNETTES STYLE GMAIL) */}
                             {(msg.attachment_url || msg.file) && (

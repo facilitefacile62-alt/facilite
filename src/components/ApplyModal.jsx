@@ -32,6 +32,7 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
   const [success, setSuccess] = useState(false);
   // Message du serveur quand aucun e-mail n'est parti (offre sans adresse valide).
   const [messageSansEnvoi, setMessageSansEnvoi] = useState("");
+  const [reponseHorsApp, setReponseHorsApp] = useState(false);
 
   // Avertissement de correspondance (point 6) — calculé au clic sur
   // "Postuler", jamais bloquant. offerDetails/candidateProfile ne sont
@@ -359,6 +360,7 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
 
       const sansEnvoi = result.envoi === "aucune_adresse";
       setMessageSansEnvoi(sansEnvoi ? result.message || "" : "");
+      setReponseHorsApp(result.reponseHorsApp === true);
       setSuccess(true);
       if (triggerToast) {
         triggerToast(sansEnvoi ? "Candidature enregistrée sur Facilité." : "Candidature envoyée avec succès !", "fa-paper-plane");
@@ -430,6 +432,8 @@ export default function ApplyModal({ isOpen, onClose, job, selectedLang, t, trig
               <h4 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">{messageSansEnvoi ? "Candidature Enregistrée" : "Candidature Envoyée !"}</h4>
               {messageSansEnvoi ? (
                 <p className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-300 max-w-sm mx-auto leading-relaxed">{messageSansEnvoi}</p>
+              ) : reponseHorsApp ? (
+                <p className="text-sm sm:text-base font-bold text-gray-700 dark:text-gray-200 max-w-sm mx-auto leading-relaxed">Votre candidature est envoyée. L&apos;entreprise vous répondra par téléphone ou par e-mail, pas dans l&apos;application.</p>
               ) : (
               <>
               <p className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-300 max-w-sm mx-auto leading-relaxed">

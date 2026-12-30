@@ -2,6 +2,7 @@
 import { apercuMessage, uneLigne } from "./apercu.js";
 import { conversationEntre, estDeLocaux, lienDiscussion } from "./destination.js";
 import { envoyerNotification } from "./envoyer.js";
+import { nomAffiche } from "./identite.js";
 
 const FRAICHEUR_MS = 5 * 60 * 1000;
 const dejaSignales = new Set(); // mémoire du processus : évite qu'un même message sonne deux fois
@@ -12,23 +13,33 @@ async function contenu(admin, m) {
   const conversation = m.conversation_id || (await conversationEntre(admin, m.sender_id, m.receiver_id));
   const place = await estDeLocaux(admin, m, conversation);
   const options = { lien: lienDiscussion(conversation, place), tag: `${place ? "boutique" : "message"}:${m.sender_id}` };
-  try {
-    const { data: auteur } = await admin.from("profiles").select("full_name").eq("id", m.sender_id).maybeSingle();
-    if (auteur?.full_name?.trim()) options.titre = auteur.full_name;
-  } catch {}
+  const nom = await nomAffiche(admin, m.sender_id, place);
+  if (nom) options.titre = nom;
+  // Le nom de l'offre dans le texte, pour distinguer deux discussions avec la même entreprise.
+  let offre = "";
+  if (m.job_offer_id) {
+    try {
+      const { data } = await admin.from("job_offers").select("title").eq("id", m.job_offer_id).maybeSingle();
+      offre = uneLigne(data?.title || "", 40);
+    } catch {}
+  }
   let nonLus = 1;
   try {
-    const { count } = await admin.from("messages").select("id", { count: "exact", head: true }).eq("sender_id", m.sender_id).eq("receiver_id", m.receiver_id).eq("is_read", false);
+    // Une notification par plateforme : le compteur ne compte que la sienne (Locaux = « MARKETPLACE », Facilité = le reste).
+    const compter = () => admin.from("messages").select("id", { count: "exact", head: true }).eq("sender_id", m.sender_id).eq("receiver_id", m.receiver_id).eq("is_read", false);
+    const { count: tous } = await compter();
+    const { count: locaux } = await compter().eq("type_discussion", "MARKETPLACE");
+    const count = !place ? tous - locaux : m.type_discussion === "MARKETPLACE" ? locaux : tous;
     if (count > 1) nonLus = count;
   } catch {}
   const apercu = apercuMessage(m);
-  if (apercu) options.corps = nonLus > 1 ? uneLigne(`${nonLus} nouveaux messages · ${apercu}`) : apercu;
+  if (apercu) options.corps = [offre, nonLus > 1 ? `${nonLus} nouveaux messages` : "", apercu].filter(Boolean).join(" · ");
   return options;
 }
 
 export async function notifierMessage(admin, expediteurId, messageId, { envoyer = envoyerNotification, maintenant = Date.now() } = {}) {
   if (dejaSignales.has(messageId)) return false;
-  const { data: m, error } = await admin.from("messages").select("sender_id, receiver_id, created_at, content, attachment_type, type_discussion, conversation_id").eq("id", messageId).eq("sender_id", expediteurId).maybeSingle();
+  const { data: m, error } = await admin.from("messages").select("sender_id, receiver_id, created_at, content, attachment_type, type_discussion, conversation_id, job_offer_id").eq("id", messageId).eq("sender_id", expediteurId).maybeSingle();
   if (error || !m || !m.receiver_id || m.receiver_id === expediteurId) return false;
   if (!(maintenant - Date.parse(m.created_at) < FRAICHEUR_MS)) return false;
   if (dejaSignales.size > 1000) dejaSignales.clear();

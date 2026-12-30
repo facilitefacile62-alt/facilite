@@ -445,6 +445,12 @@ export async function POST(req) {
 
     // La candidature est enregistrée : on répond maintenant. Le reste (messagerie, pièce jointe du fil, e-mails, analyse du CV) ne doit
     // jamais faire attendre le candidat, ni faire croire à un échec.
+    // Lu avant de répondre : le candidat doit savoir si la réponse peut arriver dans l'application.
+    let publieurRecoitMessages = false;
+    if (offerRecruiterId) {
+      const { data: recoit } = await supabase.rpc("publieur_recoit_les_candidatures", { p_publieur_id: offerRecruiterId });
+      publieurRecoitMessages = recoit === true;
+    }
     const apresReponse = async () => {
       // Auto-création d'une conversation et d'un message 'OFFRE' dans Supabase,
       // uniquement pour une vraie offre recruteur (le flux historique n'a pas
@@ -460,11 +466,6 @@ export async function POST(req) {
       // Seul un recruteur vérifié reçoit la candidature dans sa messagerie ; tout autre publieur (et l'administrateur) la reçoit
       // uniquement par e-mail : ni conversation ni message ne sont créés (décision du 23/10/2026, voir la migration
       // 20261023150000_publieur_recoit_candidatures.sql).
-      let publieurRecoitMessages = false;
-      if (offerRecruiterId) {
-        const { data: recoit } = await supabase.rpc("publieur_recoit_les_candidatures", { p_publieur_id: offerRecruiterId });
-        publieurRecoitMessages = recoit === true;
-      }
       try {
         if (publieurRecoitMessages) {
           conversationId = await findOrCreateConversationServer(supabase, user.id, offerRecruiterId);
@@ -677,6 +678,7 @@ export async function POST(req) {
       success: true,
       candidature,
       envoi: finalRecruiterEmail ? "email" : "aucune_adresse",
+      reponseHorsApp: Boolean(finalRecruiterEmail) && !publieurRecoitMessages,
       message: finalRecruiterEmail
         ? undefined
         : "Candidature enregistrée dans la boîte de réception de l'offre sur Facilité. Aucun e-mail n'a été envoyé : cette offre n'a pas d'adresse de candidature valide.",

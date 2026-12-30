@@ -206,6 +206,17 @@ export default function ConfidentialitePage() {
                   <li><strong>Position :</strong> Votre position GPS est demandée uniquement pour calculer un itinéraire de transport ou trouver une boutique proche. Elle sert au calcul (y compris le trajet routier « M'y rendre », transmis à OpenRouteService) puis est <strong>immédiatement oubliée</strong> : elle n&apos;est jamais enregistrée dans votre historique.</li>
                   <li><strong>Boutique &amp; annonces (Marketplace) :</strong> Si vous ouvrez une boutique, son nom, son quartier, son numéro WhatsApp et sa position sont enregistrés et <strong>rendus publics</strong> — c&apos;est ce qui permet aux acheteurs de vous trouver. Vos annonces comprennent photos, prix et disponibilité.</li>
                 </ul>
+                {/* Ajouté le 2026-12-30 : ce que voient les personnes avec qui on discute. */}
+                <div id="discussions" className="space-y-2">
+                  <p><strong>Vos discussions : votre nom et votre photo</strong></p>
+                  <p>Les personnes avec qui vous discutez peuvent voir votre nom et votre photo de profil.</p>
+                  <ul className="list-disc pl-5 space-y-2">
+                    <li>Vous leur avez écrit, ou votre profil est public : elles voient votre nom complet et votre photo.</li>
+                    <li>Elles vous ont écrit et vous n&apos;avez pas répondu : elles voient seulement votre prénom et la première lettre de votre nom. Pas de photo.</li>
+                    <li>Recruteur avec une formule payante : sa photo ou son logo est visible par les personnes avec qui il discute, avec le nom de son entreprise s&apos;il l&apos;a donné.</li>
+                    <li>Vendeur : le nom et le logo de sa boutique sont visibles.</li>
+                  </ul>
+                </div>
                 {/* Ajouté le 2026-12-30 avec les notifications Android. */}
                 <div id="notifications" className="space-y-2">
                   <p><strong>Notifications sur votre téléphone (application Android)</strong></p>
