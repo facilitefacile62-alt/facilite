@@ -357,10 +357,10 @@ export default function ConditionsPage() {
                   <strong>Paiement.</strong> Vous payez avec l&apos;un des moyens proposés sur la page de commande (par exemple Orange Money, Wave ou carte bancaire, selon ce qui est disponible). Une commande n&apos;est prise en compte que lorsque le paiement est confirmé par le fournisseur de paiement ; revenir sur le site après avoir payé ne suffit pas à le prouver.
                 </p>
                 <p>
-                  <strong>Délai de livraison.</strong> Il est indiqué sur chaque service (sous 24 heures ou sous 48 heures) et court à partir de la confirmation du paiement. Nous vous contactons avec les coordonnées de votre compte pour vous remettre le document.
+                  <strong>Livraison.</strong> Nous vous livrons rapidement. En cas de retard, écrivez-nous sur WhatsApp 77 140 08 32. Nous vous contactons avec les coordonnées de votre compte pour vous remettre le document.
                 </p>
                 <p>
-                  <strong>Remboursement.</strong> Si le service n&apos;est pas remis dans le délai annoncé, ou si vous avez payé deux fois la même commande, écrivez-nous : le remboursement est traité à la main, vers le moyen de paiement utilisé.
+                  <strong>Remboursement.</strong> Si le service ne vous est pas remis, ou si vous avez payé deux fois la même commande, écrivez-nous : le remboursement est traité à la main, vers le moyen de paiement utilisé.
                 </p>
                 <p>
                   <strong>Contact et réclamations.</strong> Par WhatsApp au <a href="https://wa.me/221771400832" className="underline font-bold" rel="noopener noreferrer">77 140 08 32</a>, ou à l&apos;adresse indiquée à la section 10.

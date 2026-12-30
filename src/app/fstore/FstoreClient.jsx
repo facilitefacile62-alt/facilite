@@ -335,6 +335,7 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
                 {commande.service?.libelle} · {formaterXof(commande.totalXof)}
               </p>
               <p className="text-base font-bold text-gray-900 dark:text-white">{commande.livraison === "livree" ? t.livre : t.prepare}</p>
+              {commande.livraison !== "livree" && <p className="text-sm text-gray-700 dark:text-gray-300">{t.livraison}</p>}
             </>
           ) : commande.statut === "remboursee" ? (
             <p className="text-base font-bold text-gray-900 dark:text-white">{t.rendu}</p>

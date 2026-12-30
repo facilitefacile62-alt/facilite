@@ -153,7 +153,8 @@ test.describe("conditions de vente", () => {
     expect(conditions).toContain('<section id="vente-fstore"');
     const section = conditions.slice(conditions.indexOf('<section id="vente-fstore"'));
     expect(section).toMatch(/Francs CFA \(FCFA\)/);
-    expect(section).toMatch(/sous 24 heures ou sous 48 heures/);
+    expect(section).toContain("Nous vous livrons rapidement. En cas de retard, écrivez-nous sur WhatsApp 77 140 08 32.");
+    expect(section).not.toMatch(/\d+ ?heures/); // aucun délai chiffré tant que le propriétaire ne l'a pas fixé
     expect(section).toMatch(/Remboursement/);
     expect(section).toContain("77 140 08 32");
     expect(section).not.toMatch(/\d[\d\s]{2,}\s?(FCFA|F CFA|XOF)/); // les prix vivent dans le catalogue (provisoire), jamais dans les conditions
