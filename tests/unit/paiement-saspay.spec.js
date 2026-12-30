@@ -24,21 +24,19 @@ const U1 = "11111111-1111-4111-8111-111111111111";
 const TOTAL = 3167; // 3 000 F de catalogue + 5,25 % de frais ajoutés
 const CLE_FACTICE = "sk_test_factice_" + "z".repeat(12);
 const SECRET_SIGNATURE = "secret-de-signature-simule";
-const SESSION = "5e550000-0000-4000-8000-000000000001";
 const TX = "7a000000-0000-4000-8000-000000000001";
 const ENV_ACTIF = { PAIEMENT_FSTORE_ACTIF: "true", SASPAY_ENABLED: "true", SASPAY_BASE_URL: "https://sandbox-api.saspay.me", SASPAY_SANDBOX_SECRET_KEY: CLE_FACTICE, SASPAY_WEBHOOK_SIGNING_SECRET: SECRET_SIGNATURE };
 
-/** Réseau SasPay simulé. `etat` pilote ce que « l'API » répond quand on redemande le statut. */
+/** Réseau SasPay simulé. `etat` pilote ce que « l'API » répond. */
 function reseauSimule() {
   const journal = { appels: [] };
-  const etat = { session: "PAID", transactionId: TX, statut: "SUCCESS", debite: `${TOTAL}.00`, devise: "XOF", panne: false };
+  const etat = { statut: "SUCCESS", debite: `${TOTAL}.00`, devise: "XOF", panne: false, coupures: 0, checkoutUrl: "https://pay.operateur.test/abc" };
   const fetchImpl = async (url, options) => {
     journal.appels.push({ url, methode: options.method, entetes: options.headers, corps: options.body ? JSON.parse(options.body) : null });
-    if (etat.panne) throw new Error("SasPay indisponible");
+    if (etat.panne || etat.coupures-- > 0) throw new Error("SasPay indisponible");
     const repondre = (data, status = 200) => new Response(JSON.stringify({ success: true, data }), { status });
-    if (options.method === "POST") return repondre({ id: SESSION, checkout_url: "https://sandbox-checkout.saspay.me/checkout/abc", expires_at: null }, 201);
-    if (url.includes("/checkout-sessions/")) return repondre({ id: SESSION, status: etat.session, transaction_id: etat.transactionId });
-    return repondre({ id: etat.transactionId, status: etat.statut, requested_amount: `${TOTAL}.00`, debited_amount: etat.debite, currency: etat.devise });
+    if (options.method === "POST") return repondre({ id: TX, status: "PENDING", checkout_url: etat.checkoutUrl }, 201);
+    return repondre({ id: TX, status: etat.statut, requested_amount: `${TOTAL}.00`, debited_amount: etat.debite, currency: etat.devise });
   };
   return { etat, journal, fetchImpl };
 }
@@ -54,7 +52,7 @@ async function contexte({ statutCommande = "en_attente" } = {}) {
   const { fournisseur, reseau } = await fournisseurSimule();
   const base = creerBase({
     tables: {
-      commandes_paiement: [{ id: REF, user_id: U1, service_id: "cv-canadien", service_libelle: "CV canadien", montant_xof: 3000, frais_xof: 167, total_xof: TOTAL, devise: "XOF", fournisseur: "saspay", statut: statutCommande, livraison_statut: null, callback_token_hash: null, reference_fournisseur: SESSION, transaction_fournisseur_id: null, expire_le: null, created_at: "2026-12-29T00:00:00Z" }],
+      commandes_paiement: [{ id: REF, user_id: U1, service_id: "cv-canadien", service_libelle: "CV canadien", montant_xof: 3000, frais_xof: 167, total_xof: TOTAL, devise: "XOF", fournisseur: "saspay", statut: statutCommande, livraison_statut: null, callback_token_hash: null, reference_fournisseur: TX, transaction_fournisseur_id: null, expire_le: null, created_at: "2026-12-29T00:00:00Z" }],
     },
     unicites: { commandes_paiement_evenements: [["idempotency_key"]], commandes_paiement: [["fournisseur", "transaction_fournisseur_id"]] },
   });
@@ -147,7 +145,7 @@ test.describe("SasPay : notification (webhook) signée", () => {
     expect((await c.notifier({ event: "webhook.test", data: {} })).status).toBe(200);
     expect((await c.notifier(ev({ id: "99999999-0000-4000-8000-000000000009" }))).status).toBe(503);
     c.reseau.etat.panne = true;
-    expect((await c.notifier(ev())).status).toBe(503);
+    expect((await c.notifier(ev())).status).toBe(502);
     expect((await c.notifier("pas du json")).status).toBe(400);
     expect(c.payeeFois()).toBe(0);
   });
@@ -161,7 +159,7 @@ test.describe("SasPay : garde-fou de l'adresse", () => {
     const api = creerApiSaspay({ fetchImpl: reseau.fetchImpl });
     const config = { ...sandbox, baseUrl: "https://api.saspay.me" };
     await expect(api.creerPaiement({ reference: REF, montantXof: 100, devise: "XOF" }, config)).rejects.toBeInstanceOf(ErreurSasPayConfiguration);
-    await expect(api.lireStatut({ reference: REF, referenceFournisseur: SESSION }, config)).rejects.toBeInstanceOf(ErreurSasPayConfiguration);
+    await expect(api.lireStatut({ reference: REF, referenceFournisseur: TX }, config)).rejects.toBeInstanceOf(ErreurSasPayConfiguration);
     expect(reseau.journal.appels).toHaveLength(0);
   });
 
@@ -185,8 +183,7 @@ test.describe("SasPay : retour sur la page de succès sans paiement réel", () =
     const { lireEtatCommande, oublierVerifications } = await charger.parcours();
     oublierVerifications();
     const c = await contexte();
-    c.reseau.etat.session = "PENDING";
-    c.reseau.etat.transactionId = null;
+    c.reseau.etat.statut = "PENDING";
     const registre = { saspay: c.fournisseur };
     const retour = await lireEtatCommande({ admin: c.base.admin, userId: U1, commandeId: REF, registre });
     expect(retour.corps).toMatchObject({ statut: "en_attente", livraison: null });
@@ -198,30 +195,79 @@ test.describe("SasPay : retour sur la page de succès sans paiement réel", () =
 });
 
 test.describe("SasPay : création du paiement et frais", () => {
-  test("le prix vient du catalogue : session créée avec le total (frais ajoutés), la commande en référence, aucun secret renvoyé", async () => {
+  const SAISIE = { serviceId: "cv-canadien", fournisseurId: "saspay", reseau: "wave_sn", telephone: "77 123 45 60" };
+  const lancer = async ({ fournisseur, base, entree = SAISIE, ...autres }) => {
     const { lancerCommande } = await charger.parcours();
+    return lancerCommande({ admin: base.admin, userId: U1, entree, env: ENV_ACTIF, registre: { saspay: fournisseur }, client: { email: "client@exemple.test", nom: "Awa Diop Fall" }, alerter: () => {}, ...autres });
+  };
+  const vide = () => creerBase({ tables: { commandes_paiement: [] }, defauts: {} });
+
+  test("paiement direct : total frais compris, réseau et numéro envoyés, clé d'idempotence = commande, redirection vers l'adresse renvoyée", async () => {
     const { fournisseur, reseau } = await fournisseurSimule();
-    const base = creerBase({ tables: { commandes_paiement: [] } });
-    const r = await lancerCommande({ admin: base.admin, userId: U1, entree: { serviceId: "cv-canadien", fournisseurId: "saspay" }, env: ENV_ACTIF, registre: { saspay: fournisseur }, client: { email: "client@exemple.test", nom: "Client Essai" }, alerter: () => {} });
+    const base = vide();
+    const r = await lancer({ fournisseur, base });
     expect(r.http).toBe(200);
-    expect(r.corps).toMatchObject({ totalXof: 3167, urlPaiement: "https://sandbox-checkout.saspay.me/checkout/abc", fournisseur: { id: "saspay" } });
+    expect(r.corps).toMatchObject({ totalXof: 3167, urlPaiement: "https://pay.operateur.test/abc", validerSurTelephone: false });
     const [ligne] = base.donnees.commandes_paiement;
-    expect(ligne).toMatchObject({ montant_xof: 3000, frais_xof: 167, total_xof: 3167, devise: "XOF", fournisseur: "saspay", statut: "en_attente", reference_fournisseur: SESSION });
-    expect(3167 * (1 - 0.0525)).toBeGreaterThanOrEqual(3000);
+    expect(ligne).toMatchObject({ montant_xof: 3000, frais_xof: 167, total_xof: 3167, statut: "en_attente", reference_fournisseur: TX });
     const [appel] = reseau.journal.appels;
-    expect(appel.url).toBe("https://sandbox-api.saspay.me/api/v1/checkout-sessions/");
-    expect(appel.entetes.authorization).toBe(`Bearer ${CLE_FACTICE}`);
-    expect(appel.corps).toMatchObject({ amount: "3167.00", currency: "XOF", country: "SN", customer_email: "client@exemple.test", customer_name: "Client Essai", fee_charge_mode: "DEDUCTED", metadata: { commande_id: ligne.id }, return_url: `https://ffacilite.com/fstore?commande=${ligne.id}` });
+    expect(appel.url).toBe("https://sandbox-api.saspay.me/api/v1/payments/softpay/");
+    expect(appel.entetes["idempotency-key"]).toBe(ligne.id);
+    expect(appel.corps).toMatchObject({ amount: "3167.00", currency: "XOF", country: "SN", network: "wave_sn", fee_charge_mode: "DEDUCTED", customer: { email: "client@exemple.test", first_name: "Awa", last_name: "Diop Fall", phone: "+221771234560" }, return_url: `https://ffacilite.com/fstore?commande=${ligne.id}` });
     expect(JSON.stringify(r.corps)).not.toContain(CLE_FACTICE);
   });
 
-  test("réglage « frais inclus dans le prix » : le client paie le prix du catalogue, sans frais", async () => {
-    const { lancerCommande } = await charger.parcours();
+  test("sans adresse renvoyée : « validez sur votre téléphone » ; adresse non https : refusée", async () => {
+    const a = await fournisseurSimule();
+    a.reseau.etat.checkoutUrl = "";
+    expect((await lancer({ fournisseur: a.fournisseur, base: vide() })).corps).toMatchObject({ urlPaiement: null, validerSurTelephone: true });
+    const b = await fournisseurSimule();
+    b.reseau.etat.checkoutUrl = "http://pirate.test/x";
+    expect((await lancer({ fournisseur: b.fournisseur, base: vide() })).http).toBe(502);
+  });
+
+  test("coupure réseau : un seul nouvel essai avec la MÊME clé, donc pas de second paiement", async () => {
     const { fournisseur, reseau } = await fournisseurSimule();
-    const base = creerBase({ tables: { commandes_paiement: [] } });
-    const r = await lancerCommande({ admin: base.admin, userId: U1, entree: { serviceId: "cv-canadien", fournisseurId: "saspay" }, env: ENV_ACTIF, registre: { saspay: fournisseur }, reglagesFrais: { saspay: { mode: "inclus", pourcentage: 5.25 } }, alerter: () => {} });
-    expect(r.corps.totalXof).toBe(3000);
-    expect(reseau.journal.appels[0].corps.amount).toBe("3000.00");
+    reseau.etat.coupures = 1;
+    expect((await lancer({ fournisseur, base: vide() })).http).toBe(200);
+    expect(reseau.journal.appels).toHaveLength(2);
+    expect(reseau.journal.appels[1].entetes["idempotency-key"]).toBe(reseau.journal.appels[0].entetes["idempotency-key"]);
+  });
+
+  test("numéro du Sénégal exigé (70, 75, 76, 77, 78) ; numéro ou réseau invalide : aucune commande, aucun appel", async () => {
+    const { normaliserTelephoneSn } = await import("../../src/lib/paiement/telephone.js");
+    for (const bon of ["771234567", "+221 78 123 45 67", "00221701234567", "76.123.45.67", "221751234567"]) expect(normaliserTelephoneSn(bon), bon).toMatch(/^\+2217\d{8}$/);
+    for (const mauvais of ["", "0197234560", "721234567", "77123456", "7712345678", "+33771234567", null]) expect(normaliserTelephoneSn(mauvais), String(mauvais)).toBeNull();
+    const { fournisseur, reseau } = await fournisseurSimule();
+    const base = vide();
+    expect((await lancer({ fournisseur, base, entree: { ...SAISIE, telephone: "12345" } })).corps.code).toBe("NUMERO");
+    expect((await lancer({ fournisseur, base, entree: { ...SAISIE, reseau: "mtn_bj" } })).http).toBe(400);
+    expect(base.donnees.commandes_paiement).toHaveLength(0);
+    expect(reseau.journal.appels).toHaveLength(0);
+  });
+
+  test("une seule commande en attente par service : le second appui est renvoyé vers la première ; après 15 minutes elle est remplacée", async () => {
+    const { fournisseur, reseau } = await fournisseurSimule();
+    const base = vide();
+    const t0 = Date.now();
+    const premiere = await lancer({ fournisseur, base });
+    const ligne = base.donnees.commandes_paiement[0];
+    ligne.created_at ??= new Date(t0).toISOString();
+    const seconde = await lancer({ fournisseur, base });
+    expect(seconde.http).toBe(409);
+    expect(seconde.corps.commandeId).toBe(premiere.corps.commandeId);
+    expect(reseau.journal.appels).toHaveLength(1);
+    expect((await lancer({ fournisseur, base, entree: { ...SAISIE, serviceId: "cv-classique" } })).http).toBe(200);
+    expect((await lancer({ fournisseur, base, maintenant: t0 + 16 * 60 * 1000 })).http).toBe(200);
+    expect(base.donnees.commandes_paiement.find((c) => c.id === ligne.id).statut).toBe("annulee");
+  });
+
+  test("deux demandes au même instant : un seul appel à SasPay", async () => {
+    const { fournisseur, reseau } = await fournisseurSimule();
+    const base = creerBase({ tables: { commandes_paiement: [] }, defauts: {} });
+    const resultats = await Promise.all([lancer({ fournisseur, base }), lancer({ fournisseur, base })]);
+    expect(resultats.map((r) => r.http).sort()).toEqual([200, 409]);
+    expect(reseau.journal.appels.filter((a) => a.methode === "POST")).toHaveLength(1);
   });
 
   test("SasPay s'ouvre seulement avec ses interrupteurs, la bonne adresse, la clé et le secret de signature ; éteint par défaut", async () => {

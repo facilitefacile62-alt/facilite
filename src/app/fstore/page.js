@@ -16,5 +16,5 @@ export const metadata = {
 export default async function FstorePage() {
   if (!paiementFstoreActif()) notFound();
   const offres = await chargerOffres();
-  return <FstoreClient offres={offres} />;
+  return <FstoreClient offres={offres} wolofPropose={process.env.FSTORE_WOLOF === "true"} />;
 }

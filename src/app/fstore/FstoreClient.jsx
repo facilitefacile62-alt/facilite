@@ -8,6 +8,7 @@ import { useOuvertureAppPaiement } from "@/lib/useOuvertureAppPaiement";
 import AttentePaiementQr from "@/components/AttentePaiementQr";
 import { secondesRestantes } from "@/lib/validiteQr";
 import { libelleBoutonPaiement } from "@/lib/ouvertureAppPaiement";
+import { textesDe } from "@/lib/paiement/textes";
 
 // FStore : services rédigés pour vous (CV, lettres, demandes, traductions), payés sur le SITE. Garde-fous :
 //  • aucune route ni écran de l'application mobile (mobile/src/lib/webEcrans.ts ne le liste pas) ; et si la page est un jour atteinte depuis une
@@ -22,36 +23,35 @@ const STATUTS_FINAUX = ["payee", "echouee", "annulee", "remboursee"];
 const WHATSAPP_AFFICHE = "77 140 08 32";
 const WHATSAPP_LIEN = "https://wa.me/221771400832";
 
-const ETIQUETTES_CHAMPS = {
-  poste: "Poste visé",
-  entreprise: "Entreprise",
-  destinataire: "Destinataire",
-  langues: "Langues (ex. français vers anglais)",
-  note: "Précisions (facultatif)",
-};
-
-const formaterXof = (n) => `${Number(n).toLocaleString("fr-FR")} FCFA`;
+const formaterXof = (n) => `${Number(n).toLocaleString("fr-FR")} F`;
 const identifiantValide = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || "");
 
-function DetailMontant({ devis }) {
+// Logos officiels à déposer dans public/paiement/ (wave.png, orange-money.png) : tant qu'ils manquent, le bouton porte le nom et la couleur.
+const RESEAUX = [
+  { id: "wave_sn", nom: "Wave", logo: "/paiement/wave.png", classe: "bg-[#1DC8FF] hover:bg-[#10b6ec] text-black" },
+  { id: "orange_sn", nom: "Orange Money", logo: "/paiement/orange-money.png", classe: "bg-[#FF7900] hover:bg-[#e66d00] text-black" },
+];
+
+// Le total, frais compris, toujours AVANT le paiement ; le détail en petit.
+function Total({ devis, t }) {
   if (!devis) return null;
-  if (!devis.fraisAjoutes) {
-    return (
-      <span className="block text-xs text-gray-500 dark:text-gray-400">
-        Frais de paiement inclus · <strong className="text-gray-900 dark:text-white">Total {formaterXof(devis.totalXof)}</strong>
-      </span>
-    );
-  }
   return (
-    <span className="block text-xs text-gray-500 dark:text-gray-400">
-      Prix {formaterXof(devis.montantXof)} + frais de paiement ({String(devis.pourcentageFrais).replace(".", ",")} %) {formaterXof(devis.fraisXof)} ·{" "}
-      <strong className="text-gray-900 dark:text-white">Total {formaterXof(devis.totalXof)}</strong>
-    </span>
+    <div className="mb-4" data-testid="a-payer">
+      <p className="text-xl font-black text-gray-900 dark:text-white">{t.aPayer} : {formaterXof(devis.totalXof)}</p>
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        {devis.fraisAjoutes ? `${formaterXof(devis.montantXof)} + ${formaterXof(devis.fraisXof)} ${t.frais} (${String(devis.pourcentageFrais).replace(".", ",")} %)` : t.fraisInclus}
+      </p>
+    </div>
   );
 }
 
-export default function FstoreClient({ offres }) {
-  const { user, session } = useAuth();
+export default function FstoreClient({ offres, wolofPropose = false }) {
+  const { user, session, profile } = useAuth();
+  const [langue, setLangue] = useState("fr");
+  const t = textesDe(wolofPropose ? langue : "fr");
+  const [numeroSaisi, setNumeroSaisi] = useState(null); // null = pas encore touché : on montre le numéro du compte
+  const numero = numeroSaisi ?? (profile?.phone || user?.phone || "");
+  const envoiEnCours = useRef(false);
   const dansAppPlay = useSyncExternalStore(
     () => () => {},
     () => estDansAppPlay(),
@@ -59,7 +59,6 @@ export default function FstoreClient({ offres }) {
   );
 
   const [service, setService] = useState(null);
-  const [moyenId, setMoyenId] = useState(offres.moyens[0]?.id ?? "");
   const [details, setDetails] = useState({});
   const [phase, setPhase] = useState("choix"); // choix | creation | attente | termine
   const [erreur, setErreur] = useState("");
@@ -127,7 +126,7 @@ export default function FstoreClient({ offres }) {
     (async () => {
       const etat = await lireEtat(id, true);
       if (!etat) {
-        setErreur("Commande introuvable. Si vous venez de payer, patientez un instant et rechargez la page.");
+        setErreur("introuvable");
         return;
       }
       setCommande(etat);
@@ -154,36 +153,51 @@ export default function FstoreClient({ offres }) {
     return () => clearInterval(t);
   }, [phase, paiement, qrExpire]);
 
-  const devisChoisi = service?.devis.find((d) => d.fournisseurId === moyenId) ?? null;
-
-  const payer = async () => {
-    if (!session || !service || !devisChoisi) return;
+  // Un appui sur « Payer avec … » : la commande part, puis redirection chez l'opérateur, ou attente de la validation sur le téléphone.
+  const payer = async (moyenId, reseau) => {
+    if (!session || !service || envoiEnCours.current) return;
+    envoiEnCours.current = true; // anti double appui, avant même le réaffichage
     setErreur("");
     setPhase("creation");
     try {
       const res = await fetch("/api/fstore/commandes", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ serviceId: service.id, fournisseurId: moyenId, details }),
+        body: JSON.stringify({ serviceId: service.id, fournisseurId: moyenId, details, ...(reseau ? { reseau, telephone: numero } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && identifiantValide(data.commandeId)) {
+        setErreur("dejaEnCours");
+        setPaiement(null);
+        setPhase("attente");
+        surveiller(data.commandeId);
+        return;
+      }
       if (!res.ok || !data.commandeId) {
-        setErreur(data.error || "Impossible de préparer le paiement. Réessayez.");
+        setErreur(data.code === "NUMERO" ? "numeroInvalide" : res.status === 429 ? "patientez" : res.status === 503 ? "indisponible" : "echec");
         setPhase("choix");
         return;
       }
-      setPaiement(data);
+      setPaiement({ ...data, reseau });
       setCommande({ commandeId: data.commandeId, statut: "en_attente", livraison: null, service: data.service, totalXof: data.totalXof });
       setQrExpire(false);
       setReste(data.validForSeconds ?? null);
       setPhase("attente");
+      window.history.replaceState(null, "", `/fstore?commande=${data.commandeId}`); // un retour arrière reprend la commande
       surveiller(data.commandeId);
-      if (data.qrCodeBase64) tenterAuto(data.commandeId, { deepLinkMaxit: data.deepLinkMaxit, deepLinkOm: data.deepLinkOm });
+      if (data.urlPaiement) window.location.assign(data.urlPaiement);
+      else if (data.qrCodeBase64) tenterAuto(data.commandeId, { deepLinkMaxit: data.deepLinkMaxit, deepLinkOm: data.deepLinkOm });
     } catch {
-      setErreur("Une erreur réseau est survenue. Vérifiez votre connexion et réessayez.");
+      setErreur("reseau");
       setPhase("choix");
+    } finally {
+      envoiEnCours.current = false;
     }
   };
+
+  // Délai annoncé du service commandé (jamais un délai unique pour tous).
+  const delaiDe = (c) => offres.categories.flatMap((x) => x.services).find((x) => x.id === c.service?.id)?.delai ?? "";
+  const nomReseau = RESEAUX.find((r) => r.id === paiement?.reseau)?.nom ?? "";
 
   // Annule la commande encore ouverte (le serveur refuse une commande déjà payée) puis revient au choix.
   const recommencer = async () => {
@@ -216,80 +230,45 @@ export default function FstoreClient({ offres }) {
 
   return (
     <main className="max-w-3xl mx-auto px-4 py-10" data-testid="fstore">
-      <h1 className="text-2xl font-black text-gray-900 dark:text-white mb-1">FStore</h1>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-        Des services rédigés pour vous, payés en ligne. Le montant total, frais compris, est affiché avant tout paiement. Voir les{" "}
-        <Link href="/conditions#vente-fstore" className="underline font-bold">
-          conditions de vente
-        </Link>
-        .
-      </p>
+      <div className="flex items-center justify-between gap-3 mb-1">
+        <h1 className="text-2xl font-black text-gray-900 dark:text-white">FStore</h1>
+        {wolofPropose && (
+          <button type="button" onClick={() => setLangue((l) => (l === "fr" ? "wo" : "fr"))} className="text-xs font-bold underline" data-testid="langue">
+            {langue === "fr" ? "Wolof" : "Français"}
+          </button>
+        )}
+      </div>
+      <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{t.accroche}</p>
 
       {phase === "termine" && commande ? (
         <div className={`${enveloppe} text-center space-y-3`} data-testid="fstore-resultat">
           {commande.statut === "payee" ? (
             <>
-              <p className="text-base font-black text-emerald-700 dark:text-emerald-400">Paiement confirmé</p>
+              <p className="text-2xl font-black text-emerald-700 dark:text-emerald-400">{t.paye}</p>
               <p className="text-sm text-gray-700 dark:text-gray-300">
-                Votre commande « {commande.service?.libelle} » ({formaterXof(commande.totalXof)}) est enregistrée.
-                {commande.livraison === "livree" ? " Elle a été livrée." : " Nous nous en occupons : vous serez livré dans le délai annoncé pour ce service."}
+                {commande.service?.libelle} · {formaterXof(commande.totalXof)}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Une question ? Écrivez-nous sur{" "}
-                <a href={WHATSAPP_LIEN} className="underline font-bold" rel="noopener noreferrer">
-                  WhatsApp {WHATSAPP_AFFICHE}
-                </a>
-                .
-              </p>
+              <p className="text-base font-bold text-gray-900 dark:text-white">{commande.livraison === "livree" ? t.livre : delaiDe(commande) && t.prepare(delaiDe(commande))}</p>
             </>
           ) : commande.statut === "remboursee" ? (
-            <p className="text-sm text-gray-700 dark:text-gray-300">Cette commande a été remboursée.</p>
+            <p className="text-base font-bold text-gray-900 dark:text-white">{t.rendu}</p>
           ) : (
             <>
-              <p className="text-base font-black text-red-700 dark:text-red-400">{commande.statut === "annulee" ? "Paiement annulé" : "Paiement non abouti"}</p>
-              <p className="text-sm text-gray-700 dark:text-gray-300">Aucun montant n&apos;a été pris en compte pour cette commande.</p>
+              <p className="text-base font-black text-red-700 dark:text-red-400">{t.pasPaye}</p>
               <button type="button" onClick={recommencer} className="px-5 py-3 rounded-2xl bg-[#085041] hover:bg-[#0a6252] text-white font-extrabold text-sm">
-                Recommencer
+                {t.recommencer}
               </button>
             </>
           )}
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            <a href={WHATSAPP_LIEN} className="underline font-bold" rel="noopener noreferrer">
+              {t.aide} {WHATSAPP_AFFICHE}
+            </a>
+          </p>
         </div>
       ) : phase === "attente" || phase === "creation" ? (
         <div className={enveloppe} data-testid="fstore-attente">
-          {phase === "creation" || !paiement ? (
-            <div className="text-center py-6">
-              <span className="w-6 h-6 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
-              {phase === "attente" && (
-                <>
-                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-3">En attente de la confirmation de votre paiement…</p>
-                  <button type="button" onClick={recommencer} className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline mt-3">
-                    Annuler et recommencer
-                  </button>
-                </>
-              )}
-            </div>
-          ) : paiement.urlPaiement ? (
-            <div className="text-center space-y-3">
-              <p className="text-sm font-bold text-gray-900 dark:text-white">
-                {paiement.service?.libelle} · {formaterXof(paiement.totalXof)}
-              </p>
-              <a
-                href={paiement.urlPaiement}
-                rel="noopener noreferrer"
-                data-testid="aller-payer"
-                className="inline-block px-6 py-3 rounded-2xl bg-[#085041] hover:bg-[#0a6252] text-white font-extrabold text-sm"
-              >
-                Continuer vers la page de paiement
-              </a>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-center gap-2">
-                <span className="w-3 h-3 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin"></span>
-                Cette page se met à jour dès que le paiement est confirmé.
-              </p>
-              <button type="button" onClick={recommencer} className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
-                Annuler et recommencer
-              </button>
-            </div>
-          ) : (
+          {paiement?.qrCodeBase64 ? (
             <AttentePaiementQr
               paiement={paiement}
               resume={`${paiement.service?.libelle} · ${formaterXof(paiement.totalXof)}`}
@@ -304,6 +283,26 @@ export default function FstoreClient({ offres }) {
               }
               onNouveauCode={recommencer}
             />
+          ) : (
+            <div className="text-center space-y-3 py-4">
+              <span className="w-8 h-8 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
+              {erreur === "dejaEnCours" && <p className="text-sm font-bold text-gray-900 dark:text-white">{t.dejaEnCours}</p>}
+              {paiement?.validerSurTelephone && <p className="text-lg font-black text-gray-900 dark:text-white">{t.validez}</p>}
+              {paiement?.urlPaiement && (
+                <a href={paiement.urlPaiement} rel="noopener noreferrer" data-testid="aller-payer" className="inline-block px-6 py-3 rounded-2xl bg-[#085041] text-white font-extrabold text-sm">
+                  {t.payerAvec} {nomReseau}
+                </a>
+              )}
+              {phase === "attente" && (
+                <>
+                  <p className="text-sm text-gray-700 dark:text-gray-300">{t.attente}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">{t.restez}</p>
+                  <button type="button" onClick={recommencer} className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+                    {t.recommencer}
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </div>
       ) : (
@@ -328,8 +327,6 @@ export default function FstoreClient({ offres }) {
                       className={`text-left rounded-2xl border p-4 transition ${choisi ? "border-[#085041] ring-2 ring-[#085041]/30 bg-emerald-50/40 dark:bg-emerald-950/20" : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-400"}`}
                     >
                       <span className="block text-sm font-extrabold text-gray-900 dark:text-white">{s.libelle}</span>
-                      <span className="block text-xs text-gray-500 dark:text-gray-400 mt-1">{s.description}</span>
-                      <span className="block text-xs text-gray-500 dark:text-gray-400 mt-2">Livraison {s.delai}</span>
                       <span className="block text-sm font-black text-gray-900 dark:text-white mt-1">{formaterXof(s.prixXof)}</span>
                     </button>
                   );
@@ -340,85 +337,88 @@ export default function FstoreClient({ offres }) {
 
           {service && (
             <section className={enveloppe} data-testid="fstore-commande">
-              <h2 className="text-base font-extrabold text-gray-900 dark:text-white mb-4">Votre commande : {service.libelle}</h2>
+              <h2 className="text-base font-extrabold text-gray-900 dark:text-white mb-1">{service.libelle}</h2>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{service.description}</p>
 
               {service.champs.length > 0 && (
                 <div className="space-y-3 mb-5">
                   {service.champs.map((c) => (
                     <label key={c.cle} className="block">
-                      <span className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{ETIQUETTES_CHAMPS[c.cle] ?? c.cle}</span>
-                      {c.cle === "note" ? (
-                        <textarea
-                          rows={3}
-                          maxLength={c.longueurMax}
-                          value={details[c.cle] ?? ""}
-                          onChange={(e) => setDetails((d) => ({ ...d, [c.cle]: e.target.value }))}
-                          className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-2 text-sm"
-                        />
-                      ) : (
-                        <input
-                          type="text"
-                          maxLength={c.longueurMax}
-                          value={details[c.cle] ?? ""}
-                          onChange={(e) => setDetails((d) => ({ ...d, [c.cle]: e.target.value }))}
-                          className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-2 text-sm"
-                        />
-                      )}
+                      <span className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{t.champs[c.cle] ?? c.cle}</span>
+                      <input
+                        type="text"
+                        maxLength={c.longueurMax}
+                        value={details[c.cle] ?? ""}
+                        onChange={(e) => setDetails((d) => ({ ...d, [c.cle]: e.target.value }))}
+                        className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-2 text-sm"
+                      />
                     </label>
                   ))}
                 </div>
               )}
 
-              <fieldset className="mb-5">
-                <legend className="text-xs font-bold text-gray-700 dark:text-gray-300 mb-2">Moyen de paiement</legend>
-                <div className="space-y-2">
-                  {offres.moyens.map((m) => {
-                    const devis = service.devis.find((d) => d.fournisseurId === m.id);
-                    if (!devis) return null;
-                    return (
-                      <label
-                        key={m.id}
-                        className={`flex items-start gap-3 rounded-2xl border p-3 cursor-pointer ${moyenId === m.id ? "border-[#085041] bg-emerald-50/40 dark:bg-emerald-950/20" : "border-gray-200 dark:border-gray-800"}`}
-                      >
-                        <input type="radio" name="moyen" value={m.id} checked={moyenId === m.id} onChange={() => setMoyenId(m.id)} className="mt-1" data-testid={`moyen-${m.id}`} />
-                        <span>
-                          <span className="block text-sm font-extrabold text-gray-900 dark:text-white">{m.libelle}</span>
-                          {m.description && <span className="block text-xs text-gray-500 dark:text-gray-400">{m.description}</span>}
-                          <DetailMontant devis={devis} />
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              {erreur && <p className="text-xs text-red-600 dark:text-red-400 mb-3" role="alert">{erreur}</p>}
+              <Total devis={service.devis.find((d) => d.fournisseurId === offres.moyens[0]?.id)} t={t} />
 
               {!user ? (
                 <Link href="/login" className="inline-block px-6 py-3 rounded-2xl bg-[#085041] hover:bg-[#0a6252] text-white font-extrabold text-sm">
-                  Se connecter pour commander
+                  {t.connexion}
                 </Link>
               ) : (
-                <button
-                  type="button"
-                  onClick={payer}
-                  disabled={!devisChoisi}
-                  data-testid="payer"
-                  className="px-6 py-3 rounded-2xl bg-[#085041] hover:bg-[#0a6252] disabled:opacity-50 text-white font-extrabold text-sm"
-                >
-                  {devisChoisi ? `Payer ${formaterXof(devisChoisi.totalXof)}` : "Choisissez un moyen de paiement"}
-                </button>
+                <div className="space-y-3">
+                  {offres.moyens.some((m) => m.id === "saspay") && (
+                    <>
+                      <label className="block">
+                        <span className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{t.numero}</span>
+                        <input
+                          type="tel"
+                          inputMode="tel"
+                          autoComplete="tel"
+                          placeholder="77 123 45 67"
+                          value={numero}
+                          onChange={(e) => {
+                            setNumeroSaisi(e.target.value);
+                            setErreur("");
+                          }}
+                          data-testid="numero"
+                          className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-3 text-lg"
+                        />
+                      </label>
+                      {RESEAUX.map((r) => (
+                        <button key={r.id} type="button" onClick={() => payer("saspay", r.id)} data-testid={`payer-${r.id}`} className={`w-full flex items-center justify-center gap-3 px-6 py-4 rounded-2xl font-extrabold text-base ${r.classe}`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={r.logo} alt="" className="h-8 w-8 object-contain rounded-lg" onError={(e) => (e.currentTarget.style.display = "none")} />
+                          {t.payerAvec} {r.nom}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                  {offres.moyens
+                    .filter((m) => m.id !== "saspay")
+                    .map((m) => (
+                      <button key={m.id} type="button" onClick={() => payer(m.id)} data-testid={`payer-${m.id}`} className="w-full px-6 py-4 rounded-2xl bg-[#085041] hover:bg-[#0a6252] text-white font-extrabold text-base">
+                        {t.payerAvec} {m.libelle}
+                      </button>
+                    ))}
+                </div>
               )}
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-3">
-                En payant, vous acceptez les{" "}
+
+              {erreur && (
+                <p className="text-sm font-bold text-red-600 dark:text-red-400 mt-3" role="alert">
+                  {t[erreur] ?? t.echec}
+                </p>
+              )}
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-4">
                 <Link href="/conditions#vente-fstore" className="underline">
-                  conditions de vente
+                  Conditions de vente
                 </Link>
-                . Remboursement : écrivez-nous sur WhatsApp {WHATSAPP_AFFICHE}.
+                {" · "}
+                <a href={WHATSAPP_LIEN} className="underline" rel="noopener noreferrer">
+                  {t.aide} {WHATSAPP_AFFICHE}
+                </a>
               </p>
             </section>
           )}
-          {!service && erreur && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{erreur}</p>}
+          {!service && erreur && <p className="text-sm font-bold text-red-600 dark:text-red-400" role="alert">{t[erreur] ?? t.echec}</p>}
         </>
       )}
     </main>

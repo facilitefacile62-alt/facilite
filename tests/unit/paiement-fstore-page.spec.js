@@ -77,7 +77,7 @@ test.describe("la page /fstore : interrupteur, montants et statut", () => {
 
   test("le navigateur n'envoie QUE le service, le moyen et les précisions : aucun montant, aucune devise, aucun statut", () => {
     const client = sansCommentaires(lire("src/app/fstore/FstoreClient.jsx"));
-    const corps = client.match(/JSON\.stringify\(\{([^}]*)\}\)/g) ?? [];
+    const corps = client.split("JSON.stringify(").slice(1).map((c) => c.slice(0, c.indexOf("\n")));
     expect(corps.length).toBeGreaterThan(0);
     for (const c of corps) expect(c).not.toMatch(/montant|total|prix|devise|statut|frais/i);
     expect(client).toContain("serviceId: service.id, fournisseurId: moyenId, details");
@@ -96,8 +96,9 @@ test.describe("la page /fstore : interrupteur, montants et statut", () => {
 
   test("détail prix, frais et total affiché AVANT le paiement ; conditions de vente et contact WhatsApp présents", () => {
     const client = lire("src/app/fstore/FstoreClient.jsx");
-    expect(client).toMatch(/Prix \{formaterXof\(devis\.montantXof\)\} \+ frais de paiement/);
-    expect(client).toMatch(/Total \{formaterXof\(devis\.totalXof\)\}/);
+    expect(client).toContain("{t.aPayer} : {formaterXof(devis.totalXof)}");
+    expect(client).toContain("formaterXof(devis.montantXof)} + ${formaterXof(devis.fraisXof)}");
+    expect(client.indexOf("<Total devis=")).toBeLessThan(client.indexOf("data-testid={`payer-${r.id}`}")); // le total avant les boutons
     expect(client).toContain("/conditions#vente-fstore");
     expect(client).toContain("77 140 08 32");
     expect(client).toContain("wa.me/221771400832");
@@ -155,5 +156,19 @@ test.describe("conditions de vente", () => {
     expect(section).toMatch(/Remboursement/);
     expect(section).toContain("77 140 08 32");
     expect(section).not.toMatch(/\d[\d\s]{2,}\s?(FCFA|F CFA|XOF)/); // les prix vivent dans le catalogue (provisoire), jamais dans les conditions
+  });
+});
+
+test.describe("textes courts : français livré, wolof éteint et à relire", () => {
+  test("mêmes clés dans les deux langues ; le délai affiché est celui du service ; wolof proposé seulement si FSTORE_WOLOF vaut « true »", async () => {
+    const { TEXTES_FR, TEXTES_WO, textesDe } = await import("../../src/lib/paiement/textes.js");
+    const { CATALOGUE_SERVICES } = await import("../../src/lib/paiement/catalogueServices.js");
+    expect(Object.keys(TEXTES_WO).sort()).toEqual(Object.keys(TEXTES_FR).sort());
+    expect(textesDe("fr")).toBe(TEXTES_FR);
+    for (const s of CATALOGUE_SERVICES) expect(TEXTES_FR.prepare(s.delai)).toBe(`On prépare. Prêt ${s.delai}.`);
+    expect(TEXTES_WO.prepare("sous 48 heures")).toContain("48 waxtu");
+    expect(lire("src/app/fstore/page.js")).toContain('wolofPropose={process.env.FSTORE_WOLOF === "true"}');
+    expect(lire("src/lib/paiement/textes.js")).toContain("À RELIRE");
+    expect(lire("src/app/fstore/FstoreClient.jsx")).not.toContain("24 heures");
   });
 });

@@ -1,6 +1,7 @@
 import { evaluerReponseFournisseur } from "./evaluation.js";
 import { traiterNotificationFournisseur } from "./notificationFournisseur.js";
-import { controlerAdresse, saspayApi } from "./saspayApi.js";
+import { controlerAdresse, RESEAUX_SASPAY, saspayApi } from "./saspayApi.js";
+import { normaliserTelephoneSn } from "./telephone.js";
 
 // Fournisseur « SasPay » (Wave, Orange Money et autres moyens proposés sur sa page de paiement) : même interface que Orange direct.
 // Les échanges avec SasPay sont dans saspayApi.js ; ici, uniquement la mécanique commune. Derrière DEUX interrupteurs, éteints par défaut :
@@ -43,7 +44,6 @@ export function creerFournisseurSaspay({ api = saspayApi, env = process.env } = 
     lireNotification: (evenement, entetes) => api.lireNotification(evenement, entetes),
     ...(typeof api.verifierSignature === "function" ? { verifierSignature: (corpsBrut, entetes) => api.verifierSignature(corpsBrut, entetes, configDepuis(env)) } : {}),
     verifierPaiement: (commande, dependances) => verifierPaiement(commande, dependances),
-    lireSession: (sessionId) => api.lireSession(sessionId, configDepuis(env)),
   };
 
   async function verifierPaiement(commande, dependances = {}) {
@@ -54,8 +54,16 @@ export function creerFournisseurSaspay({ api = saspayApi, env = process.env } = 
 
   return {
     id: "saspay",
-    libelle: "Wave, Orange Money et autres",
-    description: "Vous êtes redirigé vers la page de paiement sécurisée de SasPay.",
+    libelle: "Wave ou Orange Money",
+    description: "",
+    reseaux: RESEAUX_SASPAY,
+    /** Une seule commande en attente par personne et par service (anti double paiement). */
+    uneSeuleEnAttente: true,
+    verifierSaisie(entree) {
+      if (!RESEAUX_SASPAY.includes(entree?.reseau)) return { erreur: "RESEAU" };
+      const telephone = normaliserTelephoneSn(entree?.telephone);
+      return telephone ? { reseau: entree.reseau, telephone } : { erreur: "NUMERO" };
+    },
     /** Ouvert seulement si l'interrupteur, la clé et l'adresse de base sont présents ET que le client SasPay est écrit et que la configuration est permise. */
     actif: (e = env) => e.SASPAY_ENABLED === "true" && configurationPermise(e) && api.documentee === true,
 
@@ -70,12 +78,14 @@ export function creerFournisseurSaspay({ api = saspayApi, env = process.env } = 
         // Retour de la personne sur le site : la page lit l'état de la commande en base, elle ne prouve rien (voir /fstore).
         urlRetour: `${base}/fstore?commande=${commande.id}`,
         client: contexte.client ?? null,
+        reseau: contexte.reseau,
+        telephone: contexte.telephone,
       });
       return {
         empreinteCallback: null, // SasPay : le webhook est signé, aucun jeton dans une adresse
         referenceFournisseur: paiement.paiementId,
         expireLe: paiement.expireLe ?? null,
-        affichage: { urlPaiement: paiement.urlPaiement, validForSeconds: null },
+        affichage: { urlPaiement: paiement.urlPaiement, validerSurTelephone: !paiement.urlPaiement, validForSeconds: null },
       };
     },
 

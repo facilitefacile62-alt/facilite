@@ -15,6 +15,8 @@ const corpsSchema = z
     serviceId: z.string().min(2).max(60),
     fournisseurId: z.string().min(2).max(40),
     details: z.record(z.string(), z.unknown()).optional(),
+    reseau: z.enum(["wave_sn", "orange_sn"]).optional(),
+    telephone: z.string().max(20).optional(),
   })
   .strict();
 

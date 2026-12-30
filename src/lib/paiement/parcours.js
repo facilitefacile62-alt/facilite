@@ -5,6 +5,7 @@ import {
   compterCommandesOuvertesRecentes,
   creerCommande,
   lireCommandeDeUtilisateur,
+  listerOuvertesDuService,
   marquerEnAttente,
 } from "./commandes.js";
 import { FOURNISSEURS, fournisseurParId, paiementFstoreActif } from "./fournisseurs.js";
@@ -24,6 +25,7 @@ const erreur = (http, message, extra = {}) => reponse(http, { error: message, ..
 
 const COMMANDES_OUVERTES_MAX = 5;
 const FENETRE_OUVERTES_MS = 10 * 60 * 1000;
+const ATTENTE_PERIMEE_MS = 15 * 60 * 1000;
 const INTERVALLE_VERIFICATION_MS = 15 * 1000;
 
 async function alerte(...args) {
@@ -62,6 +64,21 @@ export async function lancerCommande({ admin, userId, entree, env = process.env,
     return erreur(503, "Ce service n'est pas disponible pour le moment.");
   }
 
+  // Réseau et numéro (paiement direct) : contrôlés ici, avant de créer quoi que ce soit.
+  const saisie = fournisseur.verifierSaisie ? fournisseur.verifierSaisie(entree) : {};
+  if (saisie.erreur) return erreur(400, saisie.erreur === "NUMERO" ? "Numéro non valide." : "Ce moyen de paiement n'est pas disponible.", { code: saisie.erreur });
+
+  const dejaEnCours = (commandeId) => erreur(409, "Paiement déjà en cours.", { code: "DEJA_EN_COURS", commandeId });
+  if (fournisseur.uneSeuleEnAttente) {
+    const { commandes, erreur: erreurListe } = await listerOuvertesDuService(admin, userId, service.id);
+    if (erreurListe) return erreur(500, "Impossible de préparer le paiement. Réessayez dans un instant.");
+    for (const c of commandes) {
+      // Trop ancienne : remplacée (un succès tardif la passerait quand même à « payée »).
+      if (Date.parse(c.created_at) < maintenant - ATTENTE_PERIMEE_MS) await annulerCommande(admin, c.id, userId);
+      else return dejaEnCours(c.id);
+    }
+  }
+
   const depuis = new Date(maintenant - FENETRE_OUVERTES_MS).toISOString();
   const { nombre, erreur: erreurComptage } = await compterCommandesOuvertesRecentes(admin, userId, depuis);
   if (erreurComptage) return erreur(500, "Impossible de préparer le paiement. Réessayez dans un instant.");
@@ -79,9 +96,18 @@ export async function lancerCommande({ admin, userId, entree, env = process.env,
     return erreur(500, "Impossible de préparer le paiement. Réessayez dans un instant.");
   }
 
+  // Deux demandes au même instant : seule la plus ancienne continue, l'autre est annulée AVANT tout appel au fournisseur.
+  if (fournisseur.uneSeuleEnAttente) {
+    const { commandes } = await listerOuvertesDuService(admin, userId, service.id);
+    if (commandes[0] && commandes[0].id !== commande.id) {
+      await annulerCommande(admin, commande.id, userId);
+      return dejaEnCours(commandes[0].id);
+    }
+  }
+
   let paiement;
   try {
-    paiement = await fournisseur.creerPaiement({ id: commande.id, total_xof: commande.total_xof, service_libelle: commande.service_libelle }, { urlSite: urlDuSite(env), client });
+    paiement = await fournisseur.creerPaiement({ id: commande.id, total_xof: commande.total_xof, service_libelle: commande.service_libelle }, { urlSite: urlDuSite(env), client, reseau: saisie.reseau, telephone: saisie.telephone });
   } catch (e) {
     console.error("[Parcours FStore] Échec de création du paiement :", e?.message);
     await alerter("[Parcours FStore] Échec de création du paiement", { commandeId: commande.id, message: e?.message, userId });

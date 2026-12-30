@@ -64,6 +64,21 @@ export async function compterCommandesOuvertesRecentes(admin, userId, depuisIso)
   return { nombre: Array.isArray(data) ? data.length : 0, erreur: error };
 }
 
+/** Commandes encore ouvertes de cette personne pour CE service, la plus ancienne d'abord. */
+export async function listerOuvertesDuService(admin, userId, serviceId) {
+  const { data, error } = await admin
+    .from(TABLE_COMMANDES)
+    .select("id, created_at")
+    .eq("user_id", userId)
+    .eq("service_id", serviceId)
+    .in("statut", STATUTS_OUVERTS)
+    .order("created_at", { ascending: true })
+    .limit(20);
+  // Départage identique pour deux demandes nées au même instant : sinon chacune pourrait se croire la première.
+  const cle = (c) => `${c.created_at}|${c.id}`;
+  return { commandes: [...(data ?? [])].sort((a, b) => (cle(a) < cle(b) ? -1 : 1)), erreur: error };
+}
+
 /** Le code de paiement est prêt : on mémorise l'empreinte du jeton de rappel et la référence du fournisseur. */
 export async function marquerEnAttente(admin, commandeId, { empreinteCallback, referenceFournisseur, expireLe }) {
   const maintenant = new Date().toISOString();

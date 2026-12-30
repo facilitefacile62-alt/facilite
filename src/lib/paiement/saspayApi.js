@@ -41,11 +41,11 @@ export function controlerAdresse(config) {
   return `https://${hotes.api}/api/v1`;
 }
 
-async function appeler(config, methode, chemin, corps, fetchImpl) {
+async function appeler(config, methode, chemin, corps, fetchImpl, entetes = {}) {
   const base = controlerAdresse(config); // AVANT tout envoi de la clé
   const reponse = await (fetchImpl ?? fetch)(`${base}${chemin}`, {
     method: methode,
-    headers: { authorization: `Bearer ${config.cleSecrete}`, "content-type": "application/json", accept: "application/json" },
+    headers: { authorization: `Bearer ${config.cleSecrete}`, "content-type": "application/json", accept: "application/json", ...entetes },
     ...(corps ? { body: JSON.stringify(corps) } : {}),
     redirect: "error", // la clé ne suit jamais une redirection
     signal: AbortSignal.timeout(DELAI_MS),
@@ -70,54 +70,59 @@ export function montantEntier(valeur) {
 const STATUTS = Object.freeze({ SUCCESS: "succes", FAILED: "echec", CANCELLED: "abandon" });
 const EVENEMENTS = Object.freeze({ "transaction.success": "succes", "transaction.failed": "echec", "transaction.cancelled": "abandon" });
 const IDENTIFIANT = /^[A-Za-z0-9-]{8,64}$/;
+export const RESEAUX_SASPAY = Object.freeze(["wave_sn", "orange_sn"]);
 
 export function creerApiSaspay({ fetchImpl } = {}) {
-  /** État d'une session de paiement : { statut, transactionId }. */
-  async function lireSession(sessionId, config) {
-    if (!IDENTIFIANT.test(String(sessionId))) throw new Error("Identifiant de session SasPay invalide.");
-    const s = await appeler(config, "GET", `/checkout-sessions/${sessionId}/status/`, null, fetchImpl);
-    return { statut: String(s.status || ""), transactionId: s.transaction_id ? String(s.transaction_id) : null };
-  }
-
   return {
     documentee: true,
-    lireSession,
 
     /**
-     * Crée une session de paiement hébergée. Pas d'Idempotency-Key sur ce point d'accès : une commande = un appel. La personne choisit
-     * son réseau (Wave wave_sn, Orange Money orange_sn) sur la page de SasPay. « DEDUCTED » : le client paie exactement le total affiché.
+     * Paiement direct (softpay) : réseau et numéro viennent de notre page. Deux réponses possibles : une adresse à ouvrir (checkout_url) ou
+     * une demande envoyée sur le téléphone. Idempotency-Key = numéro de commande : un nouvel essai après une coupure ne crée pas un second
+     * paiement. « DEDUCTED » : le client paie exactement le total affiché.
      */
-    async creerPaiement({ reference, montantXof, devise, libelle, urlRetour, client }, config) {
-      const session = await appeler(config, "POST", "/checkout-sessions/", {
+    async creerPaiement({ reference, montantXof, devise, libelle, urlRetour, client, reseau, telephone }, config) {
+      const mots = String(client?.nom || "").trim().split(/\s+/).filter(Boolean);
+      const corps = {
         amount: `${montantXof}.00`,
         currency: devise,
         country: "SN",
+        network: reseau,
+        customer: {
+          email: client?.email || "clients@ffacilite.com",
+          first_name: (mots[0] || "Client").slice(0, 60),
+          last_name: (mots.slice(1).join(" ") || "FFacilite").slice(0, 60),
+          phone: telephone,
+        },
         description: String(libelle || "Service FFacilite").slice(0, 200),
-        customer_email: client?.email || "clients@ffacilite.com",
-        customer_name: String(client?.nom || "Client FFacilite").slice(0, 100),
-        return_url: urlRetour,
         metadata: { commande_id: reference },
         fee_charge_mode: "DEDUCTED",
-      }, fetchImpl);
-      const hotePaiement = (config.mode === "production" && config.active ? HOTES_SASPAY.production : HOTES_SASPAY.sandbox).paiement;
-      let url;
+        return_url: urlRetour,
+      };
+      const envoyer = () => appeler(config, "POST", "/payments/softpay/", corps, fetchImpl, { "idempotency-key": reference });
+      let p;
       try {
-        url = new URL(session.checkout_url);
-      } catch {
-        url = null;
+        p = await envoyer();
+      } catch (erreur) {
+        if (erreur.httpStatus || erreur instanceof ErreurSasPayConfiguration) throw erreur;
+        p = await envoyer(); // coupure ou délai dépassé : même clé, SasPay rend la réponse d'origine
       }
-      if (!session.id || url?.protocol !== "https:" || url.hostname !== hotePaiement) throw new Error("Réponse SasPay inattendue : adresse de paiement refusée.");
-      return { paiementId: String(session.id), urlPaiement: url.href, expireLe: session.expires_at ?? null };
+      if (!p.id || !IDENTIFIANT.test(String(p.id))) throw new Error("Réponse SasPay inattendue : paiement sans identifiant.");
+      let urlPaiement = null;
+      if (p.checkout_url) {
+        const url = new URL(p.checkout_url);
+        if (url.protocol !== "https:" || url.username || url.password) throw new Error("Réponse SasPay inattendue : adresse de paiement refusée.");
+        urlPaiement = url.href;
+      }
+      return { paiementId: String(p.id), urlPaiement, expireLe: null };
     },
 
-    /** Statut réel : session → transaction → /payments/{id}/verify/. Le montant retenu est celui DÉBITÉ au client. */
+    /** Statut réel : GET /payments/{id}/verify/. Le montant retenu est celui DÉBITÉ au client. */
     async lireStatut({ reference, referenceFournisseur }, config) {
       if (!referenceFournisseur) return { statut: "attente", reference };
-      const session = await lireSession(referenceFournisseur, config);
-      if (!session.transactionId) return { statut: ["CANCELLED", "EXPIRED"].includes(session.statut) ? "abandon" : "attente", reference };
-      if (!IDENTIFIANT.test(session.transactionId)) throw new Error("Identifiant de transaction SasPay invalide.");
-      const t = await appeler(config, "GET", `/payments/${session.transactionId}/verify/`, null, fetchImpl);
-      return { statut: STATUTS[t.status] ?? "attente", reference, montantXof: montantEntier(t.debited_amount), devise: t.currency, transactionId: session.transactionId };
+      if (!IDENTIFIANT.test(String(referenceFournisseur))) throw new Error("Identifiant de paiement SasPay invalide.");
+      const t = await appeler(config, "GET", `/payments/${referenceFournisseur}/verify/`, null, fetchImpl);
+      return { statut: STATUTS[t.status] ?? "attente", reference, montantXof: montantEntier(t.debited_amount), devise: t.currency, transactionId: String(referenceFournisseur) };
     },
 
     lireNotification(evenement) {

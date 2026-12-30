@@ -8,16 +8,14 @@ import { evaluerReponseFournisseur } from "./evaluation.js";
 //   1. une notification n'est qu'un DÉCLENCHEUR : « payée » ne vient jamais du contenu reçu. Le statut est redemandé au fournisseur
 //      (verifierPaiement) et jugé face à la commande : référence, montant ET devise ;
 //   2. authentification : signature du fournisseur OBLIGATOIRE, contrôlée sur le corps brut avant toute lecture ;
-//   3. la notification désigne une transaction, pas notre commande : on retrouve la commande en demandant au fournisseur quelle session
-//      de paiement porte cette transaction ;
+//   3. la notification désigne une transaction : c'est l'identifiant du paiement enregistré sur la commande ;
 //   4. idempotence : journal (clé UNIQUE) écrit AVANT le traitement, et transition de la commande atomique ;
 //   5. réponses : 200 = reçu, 4xx = refus définitif, 5xx = problème passager (le fournisseur réessaie) ;
 //   6. aucune valeur sensible (secret, signature, corps brut) dans les journaux d'exécution.
 //
 // `adaptateur` : { nom, fournisseurId, verifierSignature(corpsBrut, entetes), lireNotification(evenement, entetes) →
-//   { statut, transactionId, montantXof?, devise? } ou null, lireSession(sessionId) → { transactionId }, verifierPaiement(commande, dependances) }.
+//   { statut, transactionId, montantXof?, devise? } ou null, verifierPaiement(commande, dependances) }.
 
-const COMMANDES_EXAMINEES_MAX = 20;
 const reponse = (statut, corps) => (corps === undefined ? new Response(null, { status: statut }) : new Response(JSON.stringify(corps), { status: statut, headers: { "content-type": "application/json" } }));
 const accepte = () => reponse(200, { recu: true });
 const refusDefinitif = (statut, message) => reponse(statut, { error: message });
@@ -41,21 +39,17 @@ async function retirerJournal(admin, cle) {
   }
 }
 
-/** Commande de ce fournisseur liée à la transaction : déjà enregistrée comme payeuse, sinon retrouvée par sa session de paiement. */
+/** Commande de ce fournisseur liée à la transaction : son paiement (softpay), ou la transaction qui l'a déjà payée. */
 async function trouverCommandeParTransaction(admin, adaptateur, transactionId) {
-  const { data, error } = await admin
-    .from(TABLE_COMMANDES)
-    .select("id, user_id, total_xof, devise, statut, fournisseur, reference_fournisseur, transaction_fournisseur_id")
-    .eq("fournisseur", adaptateur.fournisseurId)
-    .order("created_at", { ascending: false })
-    .limit(COMMANDES_EXAMINEES_MAX);
-  if (error) throw new Error(error.message);
-  const commandes = data ?? [];
-  const connue = commandes.find((c) => c.transaction_fournisseur_id === transactionId);
-  if (connue) return connue;
-  for (const c of commandes) {
-    if (!c.reference_fournisseur) continue;
-    if ((await adaptateur.lireSession(c.reference_fournisseur)).transactionId === transactionId) return c;
+  for (const colonne of ["reference_fournisseur", "transaction_fournisseur_id"]) {
+    const { data, error } = await admin
+      .from(TABLE_COMMANDES)
+      .select("id, user_id, total_xof, devise, statut, fournisseur, reference_fournisseur, transaction_fournisseur_id")
+      .eq("fournisseur", adaptateur.fournisseurId)
+      .eq(colonne, transactionId)
+      .limit(1);
+    if (error) throw new Error(error.message);
+    if (data?.[0]) return data[0];
   }
   return null;
 }
