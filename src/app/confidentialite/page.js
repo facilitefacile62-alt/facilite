@@ -55,6 +55,8 @@ export default function ConfidentialitePage() {
     { nom: "Daily.co", role: "Entretiens vidéo", detail: "Transport des flux audio et vidéo pendant un entretien." },
     { nom: "Cloudflare R2", role: "Stockage de fichiers", detail: "Stockage complémentaire des documents." },
     { nom: "OpenRouteService", role: "Calcul d'itinéraire routier", detail: "Lorsque vous utilisez « M'y rendre » sur une boutique, votre position et celle de la boutique lui sont transmises pour calculer le trajet à pied. Facilité ne conserve pas votre position." },
+    { nom: "Expo", role: "Envoi des notifications", detail: "Reçoit le code de notification de votre téléphone et le texte de la notification (nom, début du message, offre)." },
+    { nom: "Google (Firebase Cloud Messaging)", role: "Envoi des notifications", detail: "Fait arriver la notification, avec son texte, sur les téléphones Android." },
     { nom: "OpenStreetMap", role: "Fonds de carte", detail: "Fournit les images de carte affichées avec un itinéraire de transport. Votre adresse IP et la zone affichée lui parviennent au chargement de la carte ; votre position GPS ne lui est jamais transmise." },
   ];
 
@@ -107,7 +109,7 @@ export default function ConfidentialitePage() {
             La protection de vos données personnelles et de votre vie privée est une priorité absolue pour <strong>Facilité</strong> (ffacilite.com). Découvrez nos engagements en matière de transparence, de sécurité et d&apos;utilisation responsable.
           </p>
           <div className="mt-4 flex items-center justify-center gap-4 text-xs font-bold text-gray-500 dark:text-gray-400 flex-wrap">
-            <span><i className="fa-regular fa-calendar-check mr-1.5 text-emerald-600"></i> Dernière mise à jour : 27 Novembre 2026</span>
+            <span><i className="fa-regular fa-calendar-check mr-1.5 text-emerald-600"></i> Dernière mise à jour : 30 Décembre 2026</span>
             <span>•</span>
             <span><i className="fa-solid fa-building-shield mr-1.5 text-emerald-600"></i> Version 2.8</span>
           </div>
@@ -204,6 +206,18 @@ export default function ConfidentialitePage() {
                   <li><strong>Position :</strong> Votre position GPS est demandée uniquement pour calculer un itinéraire de transport ou trouver une boutique proche. Elle sert au calcul (y compris le trajet routier « M'y rendre », transmis à OpenRouteService) puis est <strong>immédiatement oubliée</strong> : elle n&apos;est jamais enregistrée dans votre historique.</li>
                   <li><strong>Boutique &amp; annonces (Marketplace) :</strong> Si vous ouvrez une boutique, son nom, son quartier, son numéro WhatsApp et sa position sont enregistrés et <strong>rendus publics</strong> — c&apos;est ce qui permet aux acheteurs de vous trouver. Vos annonces comprennent photos, prix et disponibilité.</li>
                 </ul>
+                {/* Ajouté le 2026-12-30 avec les notifications Android. */}
+                <div id="notifications" className="space-y-2">
+                  <p><strong>Notifications sur votre téléphone (application Android)</strong></p>
+                  <ul className="list-disc pl-5 space-y-2">
+                    <li>Les notifications sont activées par défaut. Votre téléphone peut vous demander votre accord.</li>
+                    <li>Vous pouvez les couper à tout moment dans votre profil : « Modifier infos », « Paramètres », « Notifications ».</li>
+                    <li>Une notification montre le nom de la personne qui vous écrit et le début de son message. Pour une candidature, elle montre le nom du candidat et l&apos;offre. Pour un entretien, l&apos;entreprise, l&apos;offre et l&apos;heure.</li>
+                    <li>Ces textes passent par les services Expo et Google pour arriver sur votre téléphone.</li>
+                    <li>Ils peuvent s&apos;afficher sur l&apos;écran verrouillé. Les réglages de votre téléphone permettent de les cacher.</li>
+                    <li>Pour envoyer les notifications, nous gardons un code propre à votre téléphone (le « jeton »).</li>
+                  </ul>
+                </div>
               </div>
             </section>
 
@@ -386,6 +400,9 @@ export default function ConfidentialitePage() {
                     Supprimer mon compte
                   </Link>
                   , accessible sans connexion.
+                </p>
+                <p>
+                  <strong>Notifications :</strong> le jeton de votre téléphone est supprimé quand vous coupez les notifications ou quand vous vous déconnectez (avec Internet), et au plus tard quand votre compte est effacé. Il est aussi supprimé quand l&apos;application n&apos;est plus installée, dès qu&apos;un envoi le signale.
                 </p>
               </div>
             </section>
