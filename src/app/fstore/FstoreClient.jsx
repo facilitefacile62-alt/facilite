@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 import { estDansAppPlay } from "@/lib/contextePlay";
 import { useOuvertureAppPaiement } from "@/lib/useOuvertureAppPaiement";
 import AttentePaiementQr from "@/components/AttentePaiementQr";
@@ -22,10 +23,12 @@ const INTERROGATION_MS = 4000;
 const VERIFICATION_TOUTES_LES = 5; // une demande de vérification auprès du fournisseur toutes les ~20 s (le serveur limite aussi à 15 s)
 // Commande en attente mémorisée sur cet appareil : au retour de Wave ou Max it, même sans l'adresse de retour, on la retrouve.
 const CLE_ATTENTE = "fstore-commande-en-attente";
+const CLE_NUMERO = "fstore-numero"; // suivi de l'identifiant du compte
 const memoire = {
   lire: () => { try { return window.localStorage.getItem(CLE_ATTENTE); } catch { return null; } },
   ecrire: (id) => { try { window.localStorage.setItem(CLE_ATTENTE, id); } catch {} },
   oublier: () => { try { window.localStorage.removeItem(CLE_ATTENTE); } catch {} },
+  numero: (compte, valeur) => { try { window.localStorage.setItem(`${CLE_NUMERO}-${compte}`, valeur); } catch {} },
 };
 const STATUTS_FINAUX = ["payee", "echouee", "annulee", "remboursee"];
 const WHATSAPP_AFFICHE = "77 140 08 32";
@@ -54,15 +57,22 @@ function Total({ devis, t }) {
 }
 
 export default function FstoreClient({ offres, wolofPropose = false }) {
-  const { user, session, profile } = useAuth();
+  const { user, session, profile, loading, refreshProfile } = useAuth();
   const [langue, setLangue] = useState("fr");
   const t = textesDe(wolofPropose ? langue : "fr");
   const [numeroSaisi, setNumeroSaisi] = useState(null); // null = pas encore touché : on montre le numéro du compte
   // Le numéro vient du compte ; on ne le demande que s'il manque, n'est pas un numéro du Sénégal, ou a été refusé.
   const numeroDuCompte = normaliserTelephoneSn(profile?.phone) ?? normaliserTelephoneSn(user?.phone);
   const [numeroRefuse, setNumeroRefuse] = useState(false);
-  const demanderNumero = !numeroDuCompte || numeroRefuse;
-  const numero = numeroSaisi ?? numeroDuCompte ?? "";
+  const [numeroEnregistre, setNumeroEnregistre] = useState(null);
+  // Numéro donné une fois sur cet appareil : gardé même si le compte ne peut pas l'enregistrer (déjà pris, ou autre numéro de contact).
+  const numeroMemorise = useSyncExternalStore(
+    () => () => {},
+    () => (user ? normaliserTelephoneSn(window.localStorage.getItem(`${CLE_NUMERO}-${user.id}`)) : null),
+    () => null
+  );
+  const numeroConnu = numeroEnregistre ?? numeroDuCompte ?? numeroMemorise;
+  const compteCharge = !user || profile?.id === user.id || !loading;
   const [detailOuvert, setDetailOuvert] = useState(false);
   const envoiEnCours = useRef(false);
   const dansAppPlay = useSyncExternalStore(
@@ -84,7 +94,30 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
   const interrogerRef = useRef(null);
   const commandeIdRef = useRef(null);
 
+  // Appareil réel ; en cas de doute, « ordinateur » (le parcours qui marche partout).
   const { estMobile, tenterAuto } = useOuvertureAppPaiement({ actif: phase === "attente", interroger: () => interrogerRef.current?.() });
+  // Sur téléphone : aucun champ si le numéro est connu ; sinon on le demande UNE fois, avant de montrer les boutons.
+  const etapeNumero = estMobile && (!numeroConnu || numeroRefuse);
+  const numero = estMobile && !etapeNumero ? numeroConnu : (numeroSaisi ?? numeroConnu ?? "");
+
+  // Enregistre le numéro : dans le compte s'il n'y en a pas (jamais à la place d'un autre numéro de contact), et sur cet appareil.
+  const enregistrerNumero = async (saisi) => {
+    const propre = normaliserTelephoneSn(saisi);
+    if (!propre) return false;
+    setNumeroEnregistre(propre);
+    memoire.numero(user.id, propre);
+    if (!profile?.phone) {
+      const { error } = await supabase.from("profiles").update({ phone: propre }).eq("id", user.id);
+      if (!error) refreshProfile?.();
+    }
+    return true;
+  };
+
+  const continuer = async () => {
+    setErreur("");
+    if (await enregistrerNumero(numeroSaisi ?? "")) setNumeroRefuse(false);
+    else setErreur("numeroInvalide");
+  };
 
   const arreter = useCallback(() => {
     if (minuteur.current) clearInterval(minuteur.current);
@@ -183,6 +216,7 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
     envoiEnCours.current = true; // anti double appui, avant même le réaffichage
     setErreur("");
     setPhase("creation");
+    if (reseau && !estMobile) enregistrerNumero(numero); // ordinateur : le numéro tapé est gardé sans bloquer le paiement
     try {
       const res = await fetch("/api/fstore/commandes", {
         method: "POST",
@@ -221,8 +255,6 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
     }
   };
 
-  // Délai annoncé du service commandé (jamais un délai unique pour tous).
-  const delaiDe = (c) => offres.categories.flatMap((x) => x.services).find((x) => x.id === c.service?.id)?.delai ?? "";
   const nomReseau = RESEAUX.find((r) => r.id === paiement?.reseau)?.nom ?? "";
 
   // Annule la commande encore ouverte (le serveur refuse une commande déjà payée) puis revient au choix.
@@ -302,7 +334,7 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
               <p className="text-sm text-gray-700 dark:text-gray-300">
                 {commande.service?.libelle} · {formaterXof(commande.totalXof)}
               </p>
-              <p className="text-base font-bold text-gray-900 dark:text-white">{commande.livraison === "livree" ? t.livre : delaiDe(commande) && t.prepare(delaiDe(commande))}</p>
+              <p className="text-base font-bold text-gray-900 dark:text-white">{commande.livraison === "livree" ? t.livre : t.prepare}</p>
             </>
           ) : commande.statut === "remboursee" ? (
             <p className="text-base font-bold text-gray-900 dark:text-white">{t.rendu}</p>
@@ -398,20 +430,22 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
                   <h2 className="text-lg font-black text-gray-900 dark:text-white">{t.choisir}</h2>
                   <button type="button" onClick={fermer} aria-label={t.fermer} className="text-2xl leading-none px-2">×</button>
                 </div>
-                <p className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">
-                  {service.libelle} · {service.delai}
-                </p>
+                <p className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">{service.libelle}</p>
                 <Total devis={service.devis.find((d) => d.fournisseurId === offres.moyens[0]?.id)} t={t} />
 
                 {!user ? (
                   <Link href="/login" className="block text-center px-6 py-4 rounded-2xl bg-[#085041] text-white font-extrabold text-base">
                     {t.connexion}
                   </Link>
+                ) : !compteCharge ? (
+                  <div className="text-center py-4">
+                    <span className="w-8 h-8 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
+                  </div>
                 ) : (
                   <div className="space-y-3">
                     {offres.moyens.some((m) => m.id === "saspay") && (
                       <>
-                        {demanderNumero && (
+                        {(etapeNumero || !estMobile) && (
                           <input
                             type="tel"
                             inputMode="tel"
@@ -427,7 +461,12 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
                             className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-3 text-lg"
                           />
                         )}
-                        {RESEAUX.map((r) => (
+                        {etapeNumero && (
+                          <button type="button" onClick={continuer} data-testid="continuer" className="w-full px-5 py-4 rounded-2xl bg-[#085041] text-white font-extrabold text-base">
+                            {t.continuer}
+                          </button>
+                        )}
+                        {!etapeNumero && RESEAUX.map((r) => (
                           <button key={r.id} type="button" onClick={() => payer("saspay", r.id)} data-testid={`payer-${r.id}`} className={`w-full flex items-center gap-3 px-5 py-4 rounded-2xl font-extrabold text-base ${r.classe}`}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={r.logo} alt="" className="h-10 w-10 object-contain rounded-lg bg-white p-0.5" onError={(e) => (e.currentTarget.style.display = "none")} />

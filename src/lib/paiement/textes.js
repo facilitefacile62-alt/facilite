@@ -13,7 +13,8 @@ export const TEXTES_FR = Object.freeze({
   restez: "Restez ici.",
   recommencer: "Recommencer",
   paye: "Payé ✓",
-  prepare: (delai) => `On prépare. Prêt ${delai}.`,
+  prepare: "On prépare.",
+  continuer: "Continuer",
   livre: "C'est livré.",
   pasPaye: "Pas payé. Réessayez.",
   rendu: "Argent rendu.",
@@ -34,11 +35,6 @@ export const TEXTES_FR = Object.freeze({
   fermer: "Fermer",
 });
 
-const heuresWolof = (delai) => {
-  const n = /\d+/.exec(String(delai))?.[0];
-  return n ? `ci ${n} waxtu` : "";
-};
-
 // À RELIRE (wolof).
 export const TEXTES_WO = Object.freeze({
   accroche: "Danu la bindal.",
@@ -53,7 +49,8 @@ export const TEXTES_WO = Object.freeze({
   restez: "Toogal fii.",
   recommencer: "Tàmbaliwaat",
   paye: "Fey nga ✓",
-  prepare: (delai) => `Ñu ngi koy defar. Dina pare ${heuresWolof(delai)}.`,
+  prepare: "Ñu ngi koy defar.",
+  continuer: "Kontine",
   livre: "Jot nga ko.",
   pasPaye: "Feyoo. Jéemaatal.",
   rendu: "Delloo nañu la sa xaalis.",

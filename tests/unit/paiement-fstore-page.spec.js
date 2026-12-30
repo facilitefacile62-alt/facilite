@@ -118,7 +118,8 @@ test.describe("la page /fstore : interrupteur, montants et statut", () => {
   test("la création de commande lit les frais réglés en base (et ne fait confiance à aucun montant du navigateur)", () => {
     const route = lire("src/app/api/fstore/commandes/route.js");
     expect(route).toContain("lireReglagesFrais(admin)");
-    expect(route).toMatch(/lancerCommande\(\{ admin, userId: user\.id, entree: analyse\.data, reglagesFrais, client: \{ email: user\.email, nom: user\.user_metadata\?\.full_name \} \}\)/);
+    expect(route).toMatch(/lancerCommande\(\{ admin, userId: user\.id, entree: analyse\.data, reglagesFrais, client \}\)/);
+    expect(route).toContain('const client = { email: user.email, nom: profil?.full_name || user.user_metadata?.full_name };');
     expect(route).toContain(".strict()");
   });
 });
@@ -162,14 +163,13 @@ test.describe("conditions de vente", () => {
 test.describe("textes courts : français livré, wolof éteint et à relire", () => {
   test("mêmes clés dans les deux langues ; le délai affiché est celui du service ; wolof proposé seulement si FSTORE_WOLOF vaut « true »", async () => {
     const { TEXTES_FR, TEXTES_WO, textesDe } = await import("../../src/lib/paiement/textes.js");
-    const { CATALOGUE_SERVICES } = await import("../../src/lib/paiement/catalogueServices.js");
     expect(Object.keys(TEXTES_WO).sort()).toEqual(Object.keys(TEXTES_FR).sort());
     expect(textesDe("fr")).toBe(TEXTES_FR);
-    for (const s of CATALOGUE_SERVICES) expect(TEXTES_FR.prepare(s.delai)).toBe(`On prépare. Prêt ${s.delai}.`);
-    expect(TEXTES_WO.prepare("sous 48 heures")).toContain("48 waxtu");
+    // aucun délai de livraison n'est annoncé tant que le propriétaire ne l'a pas fixé
+    for (const textes of [TEXTES_FR, TEXTES_WO]) expect(textes.prepare).not.toMatch(/\d|heure|waxtu/);
     expect(lire("src/app/fstore/page.js")).toContain('wolofPropose={process.env.FSTORE_WOLOF === "true"}');
     expect(lire("src/lib/paiement/textes.js")).toContain("À RELIRE");
-    expect(lire("src/app/fstore/FstoreClient.jsx")).not.toContain("24 heures");
+    expect(lire("src/app/fstore/FstoreClient.jsx")).not.toMatch(/24 heures|48 heures|\.delai\b/);
   });
 });
 
@@ -177,7 +177,11 @@ test("fenêtre de paiement : deux moyens, numéro demandé seulement s'il manque
   const client = lire("src/app/fstore/FstoreClient.jsx");
   const textes = lire("src/lib/paiement/textes.js");
   expect(client).toContain('role="dialog"');
-  expect(client).toContain("{demanderNumero && (");
+  // téléphone : aucun champ si le numéro est connu ; ordinateur : champ prérempli
+  expect(client).toContain("const etapeNumero = estMobile && (!numeroConnu || numeroRefuse);");
+  expect(client).toContain("{(etapeNumero || !estMobile) && (");
+  expect(client).toContain("{!etapeNumero && RESEAUX.map(");
+  expect(client).toContain("if (!profile?.phone) {"); // jamais à la place d'un numéro de contact déjà enregistré
   expect(client).toContain("{t.unique}");
   expect(client).toContain("onClick={verifierMaintenant}");
   for (const phrase of ["Choisis ton moyen de paiement", "Un paiement est en attente. Vérifie-le avant d'en refaire un.", "Paiement unique. Pas de renouvellement automatique."]) expect(textes).toContain(phrase);
