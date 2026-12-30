@@ -3,6 +3,7 @@ import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { isCallerAdmin } from "@/lib/rbac";
 import { FACILITE_WHATSAPP_NUMBER } from "@/lib/whatsappHelp";
+import { adressePublique } from "@/lib/adressePublique";
 
 export const runtime = "nodejs";
 
@@ -18,9 +19,10 @@ const TYPES_DOCUMENT = ["cv", "lettre"];
 const COLONNES = "id, type, nom, description, prix_xof, image_url, actif, ordre, story_id, message_whatsapp, created_at, updated_at";
 
 // Message WhatsApp d'un modèle : la phrase de l'administrateur (ou la phrase par défaut), puis le lien de l'affiche. {nom} = nom du modèle.
-function messagePourModele(nom, phrase, urlAffiche) {
+function messagePourModele(nom, phrase, adresseStockee) {
+  const urlAffiche = adressePublique(adresseStockee);
   const perso = String(phrase || "").trim().replace(/\{nom\}/g, nom);
-  if (perso) return `${perso}\n${urlAffiche}`;
+  if (perso) return `${adressePublique(perso)}\n${urlAffiche}`;
   return `Bonjour, je souhaite le modèle de document : ${nom}.\nVoici l'affiche : ${urlAffiche}`;
 }
 

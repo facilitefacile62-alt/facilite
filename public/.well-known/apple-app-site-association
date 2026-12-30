@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["94TGD9N656.com.ffacilite.mobile"],
+        "components": [
+          { "/": "/offres" },
+          { "/": "/offres/*" },
+          { "/": "/marketplace" },
+          { "/": "/marketplace/produit/*" }
+        ]
+      }
+    ]
+  }
+}
