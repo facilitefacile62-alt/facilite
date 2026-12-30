@@ -1,6 +1,18 @@
 -- Messagerie : voir le nom et la photo de la personne qui m'écrit (profils et photos restent privés pour les autres).
 -- Règle : nom complet et photo seulement si elle m'a écrit (ou si son profil est public). Sinon prénom + initiale, sans photo.
--- Additive : une fonction et une règle de lecture ; aucune donnée modifiée. Retour arrière dans supabase/retours_arriere/.
+-- Exception : la photo de profil d'un recruteur premium lui sert de logo, visible comme un logo de boutique.
+-- Additive : deux fonctions et une règle de lecture ; aucune donnée modifiée. Retour arrière dans supabase/retours_arriere/.
+
+-- Recruteur premium : vérifié, pas administrateur, formule payante active.
+CREATE OR REPLACE FUNCTION public.est_recruteur_premium(p_user_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
+AS $$
+  SELECT public.publieur_recoit_les_candidatures(p_user_id)
+     AND EXISTS (SELECT 1 FROM public.recruiter_plans f WHERE f.user_id = p_user_id AND f.active);
+$$;
+REVOKE ALL ON FUNCTION public.est_recruteur_premium(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.est_recruteur_premium(uuid) TO authenticated, service_role;
 
 -- Une entreprise (recruteur premium) et une boutique ont un nom et un logo publics : ils priment sur la personne.
 -- nom : complet si visible ; nom_court : prénom + initiale (nom masqué, utilisé dans Locaux).
@@ -12,7 +24,7 @@ AS $$
   SELECT c.id, p.id,
     CASE WHEN v.visible THEN NULLIF(btrim(p.full_name), '') ELSE n.court END,
     n.court,
-    CASE WHEN v.visible THEN p.avatar_url END,
+    CASE WHEN v.visible OR public.est_recruteur_premium(p.id) THEN p.avatar_url END,
     r.company_name, r.logo_url, s.nom, s.logo_photo
   FROM public.conversations c
   JOIN public.profiles p
@@ -31,10 +43,7 @@ AS $$
   LEFT JOIN LATERAL (
     SELECT NULLIF(btrim(company_name), '') AS company_name, logo_url
     FROM public.recruiter_profiles
-    -- Recruteur premium seulement : vérifié, pas administrateur, formule payante active.
-    WHERE recruiter_profiles.user_id = p.id
-      AND public.publieur_recoit_les_candidatures(p.id)
-      AND EXISTS (SELECT 1 FROM public.recruiter_plans f WHERE f.user_id = p.id AND f.active)
+    WHERE recruiter_profiles.user_id = p.id AND public.est_recruteur_premium(p.id)
     LIMIT 1
   ) r ON true
   LEFT JOIN LATERAL (
@@ -54,8 +63,12 @@ CREATE POLICY "Lecture de l'avatar de qui m'a ecrit" ON storage.objects
 FOR SELECT TO authenticated
 USING (
   bucket_id = 'avatars'
-  AND EXISTS (
-    SELECT 1 FROM public.messages m
-    WHERE m.receiver_id = auth.uid() AND m.sender_id::text = (storage.foldername(objects.name))[1]
+  AND (
+    EXISTS (
+      SELECT 1 FROM public.messages m
+      WHERE m.receiver_id = auth.uid() AND m.sender_id::text = (storage.foldername(objects.name))[1]
+    )
+    OR CASE WHEN (storage.foldername(objects.name))[1] ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+            THEN public.est_recruteur_premium(((storage.foldername(objects.name))[1])::uuid) ELSE false END
   )
 );
