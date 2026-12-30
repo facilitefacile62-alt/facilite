@@ -8,7 +8,7 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { supabase, handleGlobalSignOut, getSignedAvatarUrl } from "@/lib/supabase";
 import { fetchConversationMessages, toggleMessagePin, sendMessage, formatMessageRow, resolveSupportConversation, resolveConversationWith, touchConversation } from "@/lib/messages";
 import { prevenirDestinataire } from "@/lib/push/prevenir";
-import { classerConversationDirecte, repartirConversationsDirectes } from "@/lib/conversationsDirectes";
+import { classerConversationDirecte, repartirConversationsDirectes, visibleDansCandidature } from "@/lib/conversationsDirectes";
 import { construireBrouillonArticle } from "@/lib/discussionArticle";
 import { uploadChatAttachment, validateChatFile } from "@/lib/chatAttachments";
 import ChatAttachmentUrl from "@/components/ChatAttachmentUrl";
@@ -2396,8 +2396,8 @@ export default function MessagerieClient() {
   const visibleMessages = (activeConversation?.messages || []).filter((m) => {
     if (activeConversation?.id === AI_PINNED_CHAT.id) return true;
     if (activeConversation?.isCandidature || activeConversation?.typeDiscussion === "OFFRE") {
-      // Pour une candidature, seul le document d'envoi officiel est affiché (pas de tchat superflu)
-      return m.isCandidatureReceipt || m.typeDiscussion === "OFFRE" || m.text?.includes("Candidature envoyée");
+      // Carte de candidature : le document d'envoi seul ; conversation avec la personne : ses réponses aussi.
+      return visibleDansCandidature(activeConversation, m);
     }
     if (discussionTypeFilter === "all") return true;
     return (m.typeDiscussion || "ECHANGE") === discussionTypeFilter;
