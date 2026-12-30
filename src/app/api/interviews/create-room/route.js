@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { createInterviewRoom } from "@/lib/dailyco";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { conversationEntre, lienDiscussion } from "@/lib/push/destination";
 import { envoyerNotification } from "@/lib/push/envoyer";
 import { dateEtHeure } from "@/lib/push/apercu";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
@@ -119,7 +120,10 @@ export async function POST(req) {
     // Message structuré envoyé au candidat — best effort, ne doit jamais
     // faire échouer la création de l'entretien (le recruteur peut toujours
     // partager le lien lui-même si l'envoi du message échoue).
+    // Sans conversation, le message n'apparaît pas dans l'application et la notification n'a nulle part où mener.
+    const conversationId = await conversationEntre(admin, user.id, application.user_id, { creer: true });
     const { error: messageError } = await supabase.from("messages").insert({
+      conversation_id: conversationId,
       sender_id: user.id,
       receiver_id: application.user_id,
       content: `🎥 Entretien vidéo programmé pour le poste « ${jobOffer.title} ». Cliquez pour rejoindre.`,
@@ -156,7 +160,8 @@ export async function POST(req) {
     await envoyerNotification(admin, application.user_id, "entretien", {
       titre: "Entretien programmé",
       corps: [jobOffer.company, jobOffer.title, dateEtHeure(new Date())].filter(Boolean).join(" · "),
-      lien: `/chat/${user.id}`,
+      lien: lienDiscussion(conversationId),
+      tag: `message:${user.id}`,
     });
 
     return NextResponse.json({

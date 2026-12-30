@@ -8,6 +8,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { extractAndEmbedResume } from "@/lib/resumeEmbedding";
 import { competencesReelles } from "@/lib/valeursExemple";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { lienDiscussion } from "@/lib/push/destination";
 import { envoyerNotification } from "@/lib/push/envoyer";
 import { uneLigne } from "@/lib/push/apercu";
 import { destinataireDepuisOffre, destinataireSpontane } from "@/lib/destinataireCandidature";
@@ -517,7 +518,9 @@ export async function POST(req) {
           await envoyerNotification(getSupabaseAdmin(), offerRecruiterId, "candidatureRecue", {
             titre: "Nouvelle candidature",
             corps: `${uneLigne(fullName, 60)} a postulé à ${jobTitle}`,
-            lien: `/chat/${user.id}`,
+            lien: lienDiscussion(conversationId),
+            // Même « tag » que les messages : l'application 2.0.6 garde la notification tant que le message n'est pas lu.
+            tag: `message:${user.id}`,
           });
 
           if (conversationId) {
