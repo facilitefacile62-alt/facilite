@@ -274,6 +274,11 @@ test.describe("Invariants de sécurité", () => {
       // admin_lister_sessions_du_jour() (lecture agrégée). Voir
       // 20260926050000_presence_heartbeats.sql.
       "presence_heartbeats",
+      // Commandes des services FStore et journal de leurs notifications — 28/12/2026 : lues et écrites par le serveur seulement (service_role) ; aucune
+      // policy ni droit pour les applications. Migration 20261228230000 (appliquée le 29/12 ; le code de paiement reste sur sa branche).
+      "commandes_paiement",
+      "commandes_paiement_evenements",
+      "paiement_reglages_frais",
     ]);
 
     const rows = await runIntrospectionSql(`
