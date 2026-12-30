@@ -1,15 +1,19 @@
-// Envoi d'une notification par l'API push d'Expo, côté serveur seulement (client service_role). Aucune donnée sensible dans le texte : les appelants
-// ne passent que des phrases fixes (voir TEXTES). Ne lève jamais : une notification ratée ne doit rien annuler.
+// Envoi d'une notification par l'API push d'Expo, côté serveur seulement (client service_role). Les appelants peuvent préciser le titre et le texte
+// (nom de l'expéditeur, début du message, offre) : ils passent alors par les serveurs d'Expo et de Google (voir la politique de confidentialité).
+// Ne lève jamais : une notification ratée ne doit rien annuler.
+import { uneLigne } from "./apercu.js";
+
 const URL_EXPO = "https://exp.host/--/api/v2/push/send";
 
 export const TEXTES = {
-  message: { titre: "Nouveau message", corps: "Vous avez reçu un message sur FFacilite.", lien: "/messagerie" },
+  message: { titre: "Nouveau message", corps: "Ouvrez FFacilite pour le lire.", lien: "/messagerie" },
   candidature: { titre: "Candidature", corps: "Il y a du nouveau sur une de vos candidatures.", lien: "/messagerie" },
   candidatureRecue: { titre: "Candidature reçue", corps: "Vous avez reçu une candidature.", lien: "/messagerie" },
+  entretien: { titre: "Entretien programmé", corps: "Ouvrez FFacilite pour les détails.", lien: "/messagerie" },
   offre: { titre: "Nouvelle offre", corps: "Une offre peut correspondre à votre profil.", lien: "/offres" },
 };
 
-export async function envoyerNotification(admin, userId, type, { fetchImpl = fetch, jetonExpo = process.env.EXPO_ACCESS_TOKEN } = {}) {
+export async function envoyerNotification(admin, userId, type, { titre, corps, lien, tag, fetchImpl = fetch, jetonExpo = process.env.EXPO_ACCESS_TOKEN } = {}) {
   const texte = TEXTES[type];
   if (!texte || !userId) return { envoyees: 0 };
   try {
@@ -20,7 +24,7 @@ export async function envoyerNotification(admin, userId, type, { fetchImpl = fet
     const reponse = await fetchImpl(URL_EXPO, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(jetonExpo ? { Authorization: `Bearer ${jetonExpo}` } : {}) },
-      body: JSON.stringify(jetons.map((to) => ({ to, title: texte.titre, body: texte.corps, data: { lien: texte.lien }, channelId: "general" }))),
+      body: JSON.stringify(jetons.map((to) => ({ to, title: uneLigne(titre || texte.titre), body: uneLigne(corps || texte.corps, 180), data: { lien: lien || texte.lien }, channelId: "general", ...(tag ? { tag } : {}) }))),
       signal: AbortSignal.timeout(10_000),
     });
     if (!reponse.ok) throw new Error(`Expo HTTP ${reponse.status}`);

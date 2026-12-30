@@ -4,6 +4,7 @@ import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { createInterviewRoom } from "@/lib/dailyco";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { envoyerNotification } from "@/lib/push/envoyer";
+import { dateEtHeure } from "@/lib/push/apercu";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 
 export const runtime = "nodejs";
@@ -68,7 +69,7 @@ export async function POST(req) {
 
     const { data: jobOffer, error: jobOfferError } = await admin
       .from("job_offers")
-      .select("id, recruiter_id, title")
+      .select("id, recruiter_id, title, company")
       .eq("id", application.job_offer_id)
       .single();
 
@@ -151,7 +152,12 @@ export async function POST(req) {
       console.error("[Entretiens] Échec de mise à jour du statut de candidature :", statusError.message);
     }
 
-    await envoyerNotification(admin, application.user_id, "candidature");
+    // L'entretien s'ouvre maintenant (pas de rendez-vous futur) : la date est celle du lancement.
+    await envoyerNotification(admin, application.user_id, "entretien", {
+      titre: "Entretien programmé",
+      corps: [jobOffer.company, jobOffer.title, dateEtHeure(new Date())].filter(Boolean).join(" · "),
+      lien: `/chat/${user.id}`,
+    });
 
     return NextResponse.json({
       interviewId: interview.id,
