@@ -2,7 +2,7 @@
 -- Règle : nom complet et photo seulement si elle m'a écrit (ou si son profil est public). Sinon prénom + initiale, sans photo.
 -- Additive : une fonction et une règle de lecture ; aucune donnée modifiée. Retour arrière dans supabase/retours_arriere/.
 
--- Une entreprise (recruteur) et une boutique ont un nom et un logo publics : ils priment sur la personne.
+-- Une entreprise (recruteur premium) et une boutique ont un nom et un logo publics : ils priment sur la personne.
 -- nom : complet si visible ; nom_court : prénom + initiale (nom masqué, utilisé dans Locaux).
 CREATE OR REPLACE FUNCTION public.interlocuteurs_conversations(p_conversation_ids uuid[])
 RETURNS TABLE(conversation_id uuid, user_id uuid, nom text, nom_court text, avatar_url text,
@@ -30,7 +30,12 @@ AS $$
   ) n
   LEFT JOIN LATERAL (
     SELECT NULLIF(btrim(company_name), '') AS company_name, logo_url
-    FROM public.recruiter_profiles WHERE recruiter_profiles.user_id = p.id LIMIT 1
+    FROM public.recruiter_profiles
+    -- Recruteur premium seulement : vérifié, pas administrateur, formule payante active.
+    WHERE recruiter_profiles.user_id = p.id
+      AND public.publieur_recoit_les_candidatures(p.id)
+      AND EXISTS (SELECT 1 FROM public.recruiter_plans f WHERE f.user_id = p.id AND f.active)
+    LIMIT 1
   ) r ON true
   LEFT JOIN LATERAL (
     SELECT marketplace_stores.nom, logo_photo FROM public.marketplace_stores

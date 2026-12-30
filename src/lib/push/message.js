@@ -25,7 +25,11 @@ async function contenu(admin, m) {
   }
   let nonLus = 1;
   try {
-    const { count } = await admin.from("messages").select("id", { count: "exact", head: true }).eq("sender_id", m.sender_id).eq("receiver_id", m.receiver_id).eq("is_read", false);
+    // Une notification par plateforme : le compteur ne compte que la sienne (Locaux = « MARKETPLACE », Facilité = le reste).
+    const compter = () => admin.from("messages").select("id", { count: "exact", head: true }).eq("sender_id", m.sender_id).eq("receiver_id", m.receiver_id).eq("is_read", false);
+    const { count: tous } = await compter();
+    const { count: locaux } = await compter().eq("type_discussion", "MARKETPLACE");
+    const count = !place ? tous - locaux : m.type_discussion === "MARKETPLACE" ? locaux : tous;
     if (count > 1) nonLus = count;
   } catch {}
   const apercu = apercuMessage(m);
