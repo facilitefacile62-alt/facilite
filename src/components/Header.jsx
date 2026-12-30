@@ -8,6 +8,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { suivreEnDirect } from "@/lib/enDirect";
 import UnreadBadge from "@/components/UnreadBadge";
 import { useUnreadMessagesBadge } from "@/lib/useUnreadMessages";
 import { useAuth } from "@/context/AuthContext";
@@ -707,10 +708,11 @@ export default function Header() {
     fetchJobOfferNotifs(userId);
 
     const channels = [];
+    let arreterCloche = null;
 
     if (userId) {
-      const notifChannel = supabase
-        .channel(`header-notifications-${userId}`)
+      const creer = () => supabase
+        .channel(`header-notifications-${userId}-${Math.random().toString(36).slice(2, 6)}`)
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
@@ -726,9 +728,8 @@ export default function Header() {
               prev.map((n) => (n.id === payload.new.id ? { ...n, is_read: payload.new.is_read } : n))
             );
           }
-        )
-        .subscribe();
-      channels.push(notifChannel);
+        );
+      arreterCloche = suivreEnDirect({ creer, retirer: (canal) => supabase.removeChannel(canal), relire: () => fetchDbNotifications(userId) });
     }
 
     const offersChannel = supabase
@@ -740,6 +741,7 @@ export default function Header() {
     channels.push(offersChannel);
 
     return () => {
+      arreterCloche?.();
       channels.forEach((c) => supabase.removeChannel(c));
     };
   }, [authLoading, userSession, fetchDbNotifications, fetchJobOfferNotifs, normalizeDbNotification]);

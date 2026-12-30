@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase, executeSupabaseWithRetry } from "./supabase";
 import { playNotificationSound } from "./notificationSound";
 import { useAuth } from "@/context/AuthContext";
+import { suivreEnDirect } from "./enDirect";
 
 /**
  * Compteur de messages non lus pour la barre de navigation (badge + alerte
@@ -59,21 +60,19 @@ export function useUnreadMessagesBadge(userId, { son = true } = {}) {
         if (cancelled) return;
         if (error) {
           console.warn("Erreur silencieuse chargement du compteur de messages non lus:", error.message);
-          setUnreadCount(0);
           return;
         }
         setUnreadCount(count || 0);
         readyForAlertsRef.current = true;
       } catch (err) {
         console.warn("Erreur silencieuse exception messages non lus:", err);
-        setUnreadCount(0);
       }
     }
 
     loadInitialCount();
 
-    const channel = supabase
-      .channel(`unread-badge:${userId}:${idInstance.current}`)
+    const creer = () => supabase
+      .channel(`unread-badge:${userId}:${idInstance.current}:${Math.random().toString(36).slice(2, 6)}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${userId}` },
@@ -101,12 +100,13 @@ export function useUnreadMessagesBadge(userId, { son = true } = {}) {
             setUnreadCount((prev) => prev + 1);
           }
         }
-      )
-      .subscribe();
+      );
+
+    const arreter = suivreEnDirect({ creer, retirer: (canal) => supabase.removeChannel(canal), relire: loadInitialCount });
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(channel);
+      arreter();
     };
   }, [userId, son, isAdmin]);
 
