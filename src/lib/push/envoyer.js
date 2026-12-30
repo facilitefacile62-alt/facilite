@@ -31,7 +31,7 @@ export async function envoyerNotification(admin, userId, type, { titre, corps, l
       method: "POST",
       headers: { "Content-Type": "application/json", ...(jetonExpo ? { Authorization: `Bearer ${jetonExpo}` } : {}) },
       // Un canal inconnu du téléphone = notification invisible : « alertes » seulement pour l'appareil qui l'a déclaré.
-      body: JSON.stringify(appareils.map(({ jeton: to, canal }) => ({ to, priority: "high", sound: "default", title: uneLigne(avecPlateforme(titre || texte.titre, lien || texte.lien)), body: uneLigne(corps || texte.corps, 180), data: { lien: lien || texte.lien }, channelId: canal === "alertes" ? "alertes" : "general", ...(tag ? { tag } : {}) }))),
+      body: JSON.stringify(appareils.map(({ jeton: to, canal }) => ({ to, priority: "high", sound: "default", title: uneLigne(avecPlateforme(titre || texte.titre, lien || texte.lien)), body: uneLigne(corps || texte.corps, 180), data: { lien: lien || texte.lien }, channelId: canal === "alertes" ? "alertes" : "general", ...(tag ? { tag, threadId: "conversations" } : {}) }))),
       signal: AbortSignal.timeout(10_000),
     });
     if (!reponse.ok) throw new Error(`Expo HTTP ${reponse.status}`);
