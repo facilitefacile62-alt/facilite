@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { createInterviewRoom } from "@/lib/dailyco";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { envoyerNotification } from "@/lib/push/envoyer";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 
 export const runtime = "nodejs";
@@ -149,6 +150,8 @@ export async function POST(req) {
     if (statusError) {
       console.error("[Entretiens] Échec de mise à jour du statut de candidature :", statusError.message);
     }
+
+    await envoyerNotification(admin, application.user_id, "candidature");
 
     return NextResponse.json({
       interviewId: interview.id,

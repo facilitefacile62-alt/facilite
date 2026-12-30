@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { prevenirDestinataire } from "./push/prevenir";
 
 /**
  * Couche d'accès à la table `messages`.
@@ -161,6 +162,7 @@ export async function sendMessage({
     return { data: null, error: error.message };
   }
 
+  if (receiverId) prevenirDestinataire(supabase, data.id);
   return { data, error: null };
 }
 

@@ -8,6 +8,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { extractAndEmbedResume } from "@/lib/resumeEmbedding";
 import { competencesReelles } from "@/lib/valeursExemple";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { envoyerNotification } from "@/lib/push/envoyer";
 import { destinataireDepuisOffre, destinataireSpontane } from "@/lib/destinataireCandidature";
 import { SPONTANEOUS_COMPANIES } from "@/lib/spontaneousData";
 
@@ -627,6 +628,7 @@ export async function POST(req) {
       // offerRecruiterId || user.id envoyait un message du candidat à lui-même
       // dans ce cas, un bug que ce garde corrige.
       if (publieurRecoitMessages) {
+        await envoyerNotification(getSupabaseAdmin(), offerRecruiterId, "candidatureRecue");
         try {
           const emailContentText = finalRecruiterEmail
             ? `📧 [E-mail de confirmation] Candidature transmise avec succès pour le poste de ${jobTitle} chez ${company}.\n\nLe recruteur (${finalRecruiterEmail}) étudiera votre profil avec attention.`

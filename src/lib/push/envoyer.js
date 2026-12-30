@@ -5,6 +5,7 @@ const URL_EXPO = "https://exp.host/--/api/v2/push/send";
 export const TEXTES = {
   message: { titre: "Nouveau message", corps: "Vous avez reçu un message sur FFacilite.", lien: "/messagerie" },
   candidature: { titre: "Candidature", corps: "Il y a du nouveau sur une de vos candidatures.", lien: "/messagerie" },
+  candidatureRecue: { titre: "Candidature reçue", corps: "Vous avez reçu une candidature.", lien: "/messagerie" },
   offre: { titre: "Nouvelle offre", corps: "Une offre peut correspondre à votre profil.", lien: "/offres" },
 };
 
