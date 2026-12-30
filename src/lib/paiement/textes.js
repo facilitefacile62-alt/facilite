@@ -26,6 +26,12 @@ export const TEXTES_FR = Object.freeze({
   patientez: "Attendez 10 minutes.",
   indisponible: "Pas disponible pour le moment.",
   introuvable: "Commande non trouvée. Écrivez-nous.",
+  choisir: "Choisis ton moyen de paiement",
+  enAttente: "Un paiement est en attente. Vérifie-le avant d'en refaire un.",
+  verifier: "Vérifier",
+  unique: "Paiement unique. Pas de renouvellement automatique.",
+  detail: "Ajouter un détail",
+  fermer: "Fermer",
 });
 
 const heuresWolof = (delai) => {
@@ -60,6 +66,12 @@ export const TEXTES_WO = Object.freeze({
   patientez: "Xaaral 10 simili.",
   indisponible: "Amul leegi.",
   introuvable: "Gisuñu sa commande. Bindal ñu.",
+  choisir: "Tànnal nu ngay faye",
+  enAttente: "Am na paiement buy xaar. Xoolal ko balaa ngay defaraat.",
+  verifier: "Xool",
+  unique: "Benn yoon ngay fey. Amul renouvellement automatique.",
+  detail: "Yokk leneen",
+  fermer: "Tëj",
 });
 
 export const textesDe = (langue) => (langue === "wo" ? TEXTES_WO : TEXTES_FR);

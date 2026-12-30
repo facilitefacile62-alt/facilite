@@ -172,3 +172,16 @@ test.describe("textes courts : français livré, wolof éteint et à relire", ()
     expect(lire("src/app/fstore/FstoreClient.jsx")).not.toContain("24 heures");
   });
 });
+
+test("fenêtre de paiement : deux moyens, numéro demandé seulement s'il manque, paiement en attente à vérifier avant d'en refaire un", () => {
+  const client = lire("src/app/fstore/FstoreClient.jsx");
+  const textes = lire("src/lib/paiement/textes.js");
+  expect(client).toContain('role="dialog"');
+  expect(client).toContain("{demanderNumero && (");
+  expect(client).toContain("{t.unique}");
+  expect(client).toContain("onClick={verifierMaintenant}");
+  for (const phrase of ["Choisis ton moyen de paiement", "Un paiement est en attente. Vérifie-le avant d'en refaire un.", "Paiement unique. Pas de renouvellement automatique."]) expect(textes).toContain(phrase);
+  const recommencer = client.slice(client.indexOf("const recommencer"), client.indexOf("const verifierMaintenant"));
+  expect(recommencer.indexOf("lireEtat(id, true)")).toBeGreaterThan(-1);
+  expect(recommencer.indexOf("lireEtat(id, true)")).toBeLessThan(recommencer.indexOf('method: "DELETE"'));
+});

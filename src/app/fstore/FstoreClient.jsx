@@ -9,6 +9,7 @@ import AttentePaiementQr from "@/components/AttentePaiementQr";
 import { secondesRestantes } from "@/lib/validiteQr";
 import { libelleBoutonPaiement } from "@/lib/ouvertureAppPaiement";
 import { textesDe } from "@/lib/paiement/textes";
+import { normaliserTelephoneSn } from "@/lib/paiement/telephone";
 
 // FStore : services rédigés pour vous (CV, lettres, demandes, traductions), payés sur le SITE. Garde-fous :
 //  • aucune route ni écran de l'application mobile (mobile/src/lib/webEcrans.ts ne le liste pas) ; et si la page est un jour atteinte depuis une
@@ -19,6 +20,13 @@ import { textesDe } from "@/lib/paiement/textes";
 
 const INTERROGATION_MS = 4000;
 const VERIFICATION_TOUTES_LES = 5; // une demande de vérification auprès du fournisseur toutes les ~20 s (le serveur limite aussi à 15 s)
+// Commande en attente mémorisée sur cet appareil : au retour de Wave ou Max it, même sans l'adresse de retour, on la retrouve.
+const CLE_ATTENTE = "fstore-commande-en-attente";
+const memoire = {
+  lire: () => { try { return window.localStorage.getItem(CLE_ATTENTE); } catch { return null; } },
+  ecrire: (id) => { try { window.localStorage.setItem(CLE_ATTENTE, id); } catch {} },
+  oublier: () => { try { window.localStorage.removeItem(CLE_ATTENTE); } catch {} },
+};
 const STATUTS_FINAUX = ["payee", "echouee", "annulee", "remboursee"];
 const WHATSAPP_AFFICHE = "77 140 08 32";
 const WHATSAPP_LIEN = "https://wa.me/221771400832";
@@ -26,9 +34,9 @@ const WHATSAPP_LIEN = "https://wa.me/221771400832";
 const formaterXof = (n) => `${Number(n).toLocaleString("fr-FR")} F`;
 const identifiantValide = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || "");
 
-// Logos officiels à déposer dans public/paiement/ (wave.png, orange-money.png) : tant qu'ils manquent, le bouton porte le nom et la couleur.
+// Logos dans public/paiement/ (fournis par le propriétaire) ; si une image manque, le bouton garde le nom et la couleur.
 const RESEAUX = [
-  { id: "wave_sn", nom: "Wave", logo: "/paiement/wave.png", classe: "bg-[#1DC8FF] hover:bg-[#10b6ec] text-black" },
+  { id: "wave_sn", nom: "Wave", logo: "/paiement/wave.jpg", classe: "bg-[#1DC8FF] hover:bg-[#10b6ec] text-black" },
   { id: "orange_sn", nom: "Orange Money", logo: "/paiement/orange-money.png", classe: "bg-[#FF7900] hover:bg-[#e66d00] text-black" },
 ];
 
@@ -50,7 +58,12 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
   const [langue, setLangue] = useState("fr");
   const t = textesDe(wolofPropose ? langue : "fr");
   const [numeroSaisi, setNumeroSaisi] = useState(null); // null = pas encore touché : on montre le numéro du compte
-  const numero = numeroSaisi ?? (profile?.phone || user?.phone || "");
+  // Le numéro vient du compte ; on ne le demande que s'il manque, n'est pas un numéro du Sénégal, ou a été refusé.
+  const numeroDuCompte = normaliserTelephoneSn(profile?.phone) ?? normaliserTelephoneSn(user?.phone);
+  const [numeroRefuse, setNumeroRefuse] = useState(false);
+  const demanderNumero = !numeroDuCompte || numeroRefuse;
+  const numero = numeroSaisi ?? numeroDuCompte ?? "";
+  const [detailOuvert, setDetailOuvert] = useState(false);
   const envoiEnCours = useRef(false);
   const dansAppPlay = useSyncExternalStore(
     () => () => {},
@@ -107,6 +120,7 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
         setCommande(etat);
         if (STATUTS_FINAUX.includes(etat.statut)) {
           arreter();
+          memoire.oublier();
           setPhase("termine");
         }
       };
@@ -120,18 +134,28 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
   // Retour sur le site après le paiement (ou page rouverte) : l'adresse ne donne QUE l'identifiant de la commande ; son statut est relu en base.
   useEffect(() => {
     if (!session || commandeIdRef.current) return;
-    const id = new URLSearchParams(window.location.search).get("commande");
+    const deLAdresse = new URLSearchParams(window.location.search).get("commande");
+    const id = deLAdresse ?? memoire.lire();
     if (!identifiantValide(id)) return;
     commandeIdRef.current = id;
     (async () => {
       const etat = await lireEtat(id, true);
       if (!etat) {
-        setErreur("introuvable");
+        if (deLAdresse) setErreur("introuvable");
+        else commandeIdRef.current = null;
         return;
       }
-      setCommande(etat);
-      if (STATUTS_FINAUX.includes(etat.statut)) setPhase("termine");
-      else {
+      if (STATUTS_FINAUX.includes(etat.statut)) {
+        memoire.oublier();
+        // Une ancienne commande annulée, retrouvée en mémoire, ne s'affiche pas : la personne voit le catalogue.
+        if (!deLAdresse && etat.statut !== "payee") {
+          commandeIdRef.current = null;
+          return;
+        }
+        setCommande(etat);
+        setPhase("termine");
+      } else {
+        setCommande(etat);
         setPhase("attente");
         surveiller(id);
       }
@@ -167,17 +191,19 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 && identifiantValide(data.commandeId)) {
-        setErreur("dejaEnCours");
+        memoire.ecrire(data.commandeId);
         setPaiement(null);
         setPhase("attente");
         surveiller(data.commandeId);
         return;
       }
       if (!res.ok || !data.commandeId) {
+        if (data.code === "NUMERO") setNumeroRefuse(true);
         setErreur(data.code === "NUMERO" ? "numeroInvalide" : res.status === 429 ? "patientez" : res.status === 503 ? "indisponible" : "echec");
         setPhase("choix");
         return;
       }
+      memoire.ecrire(data.commandeId);
       setPaiement({ ...data, reseau });
       setCommande({ commandeId: data.commandeId, statut: "en_attente", livraison: null, service: data.service, totalXof: data.totalXof });
       setQrExpire(false);
@@ -204,15 +230,43 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
     arreter();
     const id = commandeIdRef.current;
     if (session && identifiantValide(id)) {
+      // Vérifié avant d'annuler : si le paiement est passé entre-temps, on l'affiche au lieu d'en préparer un autre.
+      const etat = await lireEtat(id, true);
+      if (etat?.statut === "payee") {
+        memoire.oublier();
+        setCommande(etat);
+        setPhase("termine");
+        return;
+      }
       await fetch(`/api/fstore/commandes/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${session.access_token}` } }).catch(() => {});
     }
     commandeIdRef.current = null;
+    memoire.oublier();
     window.history.replaceState(null, "", "/fstore");
     setPaiement(null);
     setCommande(null);
     setQrExpire(false);
     setErreur("");
     setPhase("choix");
+  };
+
+  const verifierMaintenant = async () => {
+    const id = commandeIdRef.current;
+    const etat = await lireEtat(id, true);
+    if (!etat) return setErreur("reseau");
+    setErreur("");
+    setCommande(etat);
+    if (STATUTS_FINAUX.includes(etat.statut)) {
+      arreter();
+      memoire.oublier();
+      setPhase("termine");
+    }
+  };
+
+  const fermer = () => {
+    setService(null);
+    setDetailOuvert(false);
+    setErreur("");
   };
 
   const enveloppe = "bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-xs p-6 sm:p-8";
@@ -286,20 +340,22 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
           ) : (
             <div className="text-center space-y-3 py-4">
               <span className="w-8 h-8 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
-              {erreur === "dejaEnCours" && <p className="text-sm font-bold text-gray-900 dark:text-white">{t.dejaEnCours}</p>}
-              {paiement?.validerSurTelephone && <p className="text-lg font-black text-gray-900 dark:text-white">{t.validez}</p>}
-              {paiement?.urlPaiement && (
-                <a href={paiement.urlPaiement} rel="noopener noreferrer" data-testid="aller-payer" className="inline-block px-6 py-3 rounded-2xl bg-[#085041] text-white font-extrabold text-sm">
-                  {t.payerAvec} {nomReseau}
-                </a>
-              )}
               {phase === "attente" && (
                 <>
-                  <p className="text-sm text-gray-700 dark:text-gray-300">{t.attente}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{t.restez}</p>
+                  <p className="text-lg font-black text-gray-900 dark:text-white">{paiement?.validerSurTelephone ? t.validez : t.enAttente}</p>
+                  {paiement?.validerSurTelephone && <p className="text-sm text-gray-700 dark:text-gray-300">{t.attente}</p>}
+                  <button type="button" onClick={verifierMaintenant} data-testid="verifier" className="block w-full px-6 py-4 rounded-2xl bg-[#085041] text-white font-extrabold text-base">
+                    {t.verifier}
+                  </button>
+                  {paiement?.urlPaiement && (
+                    <a href={paiement.urlPaiement} rel="noopener noreferrer" data-testid="aller-payer" className="block text-sm font-bold underline">
+                      {t.payerAvec} {nomReseau}
+                    </a>
+                  )}
                   <button type="button" onClick={recommencer} className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
                     {t.recommencer}
                   </button>
+                  {erreur && <p className="text-sm font-bold text-red-600 dark:text-red-400" role="alert">{t[erreur] ?? t.echec}</p>}
                 </>
               )}
             </div>
@@ -336,87 +392,102 @@ export default function FstoreClient({ offres, wolofPropose = false }) {
           ))}
 
           {service && (
-            <section className={enveloppe} data-testid="fstore-commande">
-              <h2 className="text-base font-extrabold text-gray-900 dark:text-white mb-1">{service.libelle}</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">{service.description}</p>
-
-              {service.champs.length > 0 && (
-                <div className="space-y-3 mb-5">
-                  {service.champs.map((c) => (
-                    <label key={c.cle} className="block">
-                      <span className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{t.champs[c.cle] ?? c.cle}</span>
-                      <input
-                        type="text"
-                        maxLength={c.longueurMax}
-                        value={details[c.cle] ?? ""}
-                        onChange={(e) => setDetails((d) => ({ ...d, [c.cle]: e.target.value }))}
-                        className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-2 text-sm"
-                      />
-                    </label>
-                  ))}
+            <div className="fixed inset-0 z-[10000] flex items-end justify-center bg-black/50" onClick={fermer}>
+              <section role="dialog" aria-modal="true" aria-label={t.choisir} data-testid="fstore-commande" onClick={(e) => e.stopPropagation()} className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl bg-white dark:bg-gray-900 p-5 pb-8">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <h2 className="text-lg font-black text-gray-900 dark:text-white">{t.choisir}</h2>
+                  <button type="button" onClick={fermer} aria-label={t.fermer} className="text-2xl leading-none px-2">×</button>
                 </div>
-              )}
+                <p className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  {service.libelle} · {service.delai}
+                </p>
+                <Total devis={service.devis.find((d) => d.fournisseurId === offres.moyens[0]?.id)} t={t} />
 
-              <Total devis={service.devis.find((d) => d.fournisseurId === offres.moyens[0]?.id)} t={t} />
-
-              {!user ? (
-                <Link href="/login" className="inline-block px-6 py-3 rounded-2xl bg-[#085041] hover:bg-[#0a6252] text-white font-extrabold text-sm">
-                  {t.connexion}
-                </Link>
-              ) : (
-                <div className="space-y-3">
-                  {offres.moyens.some((m) => m.id === "saspay") && (
-                    <>
-                      <label className="block">
-                        <span className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">{t.numero}</span>
-                        <input
-                          type="tel"
-                          inputMode="tel"
-                          autoComplete="tel"
-                          placeholder="77 123 45 67"
-                          value={numero}
-                          onChange={(e) => {
-                            setNumeroSaisi(e.target.value);
-                            setErreur("");
-                          }}
-                          data-testid="numero"
-                          className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-3 text-lg"
-                        />
-                      </label>
-                      {RESEAUX.map((r) => (
-                        <button key={r.id} type="button" onClick={() => payer("saspay", r.id)} data-testid={`payer-${r.id}`} className={`w-full flex items-center justify-center gap-3 px-6 py-4 rounded-2xl font-extrabold text-base ${r.classe}`}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={r.logo} alt="" className="h-8 w-8 object-contain rounded-lg" onError={(e) => (e.currentTarget.style.display = "none")} />
-                          {t.payerAvec} {r.nom}
+                {!user ? (
+                  <Link href="/login" className="block text-center px-6 py-4 rounded-2xl bg-[#085041] text-white font-extrabold text-base">
+                    {t.connexion}
+                  </Link>
+                ) : (
+                  <div className="space-y-3">
+                    {offres.moyens.some((m) => m.id === "saspay") && (
+                      <>
+                        {demanderNumero && (
+                          <input
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            aria-label={t.numero}
+                            placeholder={t.numero + " : 77 123 45 67"}
+                            value={numero}
+                            onChange={(e) => {
+                              setNumeroSaisi(e.target.value);
+                              setErreur("");
+                            }}
+                            data-testid="numero"
+                            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-3 text-lg"
+                          />
+                        )}
+                        {RESEAUX.map((r) => (
+                          <button key={r.id} type="button" onClick={() => payer("saspay", r.id)} data-testid={`payer-${r.id}`} className={`w-full flex items-center gap-3 px-5 py-4 rounded-2xl font-extrabold text-base ${r.classe}`}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={r.logo} alt="" className="h-10 w-10 object-contain rounded-lg bg-white p-0.5" onError={(e) => (e.currentTarget.style.display = "none")} />
+                            {r.nom}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    {offres.moyens
+                      .filter((m) => m.id !== "saspay")
+                      .map((m) => (
+                        <button key={m.id} type="button" onClick={() => payer(m.id)} data-testid={`payer-${m.id}`} className="w-full px-5 py-4 rounded-2xl bg-[#085041] text-white font-extrabold text-base text-left">
+                          {m.libelle}
                         </button>
                       ))}
-                    </>
-                  )}
-                  {offres.moyens
-                    .filter((m) => m.id !== "saspay")
-                    .map((m) => (
-                      <button key={m.id} type="button" onClick={() => payer(m.id)} data-testid={`payer-${m.id}`} className="w-full px-6 py-4 rounded-2xl bg-[#085041] hover:bg-[#0a6252] text-white font-extrabold text-base">
-                        {t.payerAvec} {m.libelle}
-                      </button>
-                    ))}
-                </div>
-              )}
+                  </div>
+                )}
 
-              {erreur && (
-                <p className="text-sm font-bold text-red-600 dark:text-red-400 mt-3" role="alert">
-                  {t[erreur] ?? t.echec}
+                {erreur && (
+                  <p className="text-sm font-bold text-red-600 dark:text-red-400 mt-3" role="alert">
+                    {t[erreur] ?? t.echec}
+                  </p>
+                )}
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-4 text-center">{t.unique}</p>
+
+                {service.champs.length > 0 && (
+                  <div className="mt-3">
+                    <button type="button" onClick={() => setDetailOuvert((o) => !o)} aria-expanded={detailOuvert} data-testid="detail" className="text-xs font-bold underline">
+                      {t.detail}
+                    </button>
+                    {detailOuvert && (
+                      <div className="space-y-2 mt-2">
+                        {service.champs.map((c) => (
+                          <input
+                            key={c.cle}
+                            type="text"
+                            maxLength={c.longueurMax}
+                            aria-label={t.champs[c.cle] ?? c.cle}
+                            placeholder={t.champs[c.cle] ?? c.cle}
+                            value={details[c.cle] ?? ""}
+                            onChange={(e) => setDetails((d) => ({ ...d, [c.cle]: e.target.value }))}
+                            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950 px-3 py-2 text-sm"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-4">
+                  <Link href="/conditions#vente-fstore" className="underline">
+                    Conditions de vente
+                  </Link>
+                  {" · "}
+                  <a href={WHATSAPP_LIEN} className="underline" rel="noopener noreferrer">
+                    {t.aide} {WHATSAPP_AFFICHE}
+                  </a>
                 </p>
-              )}
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-4">
-                <Link href="/conditions#vente-fstore" className="underline">
-                  Conditions de vente
-                </Link>
-                {" · "}
-                <a href={WHATSAPP_LIEN} className="underline" rel="noopener noreferrer">
-                  {t.aide} {WHATSAPP_AFFICHE}
-                </a>
-              </p>
-            </section>
+              </section>
+            </div>
           )}
           {!service && erreur && <p className="text-sm font-bold text-red-600 dark:text-red-400" role="alert">{t[erreur] ?? t.echec}</p>}
         </>
