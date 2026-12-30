@@ -276,3 +276,12 @@ export async function touchConversation(conversationId, lastMessage) {
     console.error("Erreur mise à jour de la conversation:", error.message);
   }
 }
+
+/**
+ * Réponse de l'équipe depuis /admin/support. Elle est rangée dans la conversation des deux personnes (créée au besoin) : sans conversation,
+ * l'application ne l'affiche pas et la notification ouvrirait une discussion sans la réponse.
+ */
+export async function envoyerReponseSupport({ adminId, userId, content }) {
+  const conversation = await resolveConversationWith(adminId, userId);
+  return sendMessage({ senderId: adminId, receiverId: userId, conversationId: conversation?.conversationId || null, content, typeDiscussion: "SUPPORT" });
+}

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { sendMessage, formatMessageRow } from "@/lib/messages";
+import { envoyerReponseSupport, formatMessageRow } from "@/lib/messages";
 import RoleBadge from "@/components/RoleBadge";
 
 const STATUS_TABS = [
@@ -178,12 +178,7 @@ export default function AdminSupportPage() {
     const content = messageText.trim();
     setMessageText("");
 
-    const { data: savedRow, error } = await sendMessage({
-      senderId: adminSession.user.id,
-      receiverId: selectedUserId,
-      content,
-      typeDiscussion: "SUPPORT",
-    });
+    const { data: savedRow, error } = await envoyerReponseSupport({ adminId: adminSession.user.id, userId: selectedUserId, content });
 
     setSending(false);
 

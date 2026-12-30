@@ -122,11 +122,12 @@ export async function POST(req) {
     // partager le lien lui-même si l'envoi du message échoue).
     // Sans conversation, le message n'apparaît pas dans l'application et la notification n'a nulle part où mener.
     const conversationId = await conversationEntre(admin, user.id, application.user_id, { creer: true });
+    const annonce = `🎥 Entretien vidéo programmé pour le poste « ${jobOffer.title} ». Cliquez pour rejoindre.`;
     const { error: messageError } = await supabase.from("messages").insert({
       conversation_id: conversationId,
       sender_id: user.id,
       receiver_id: application.user_id,
-      content: `🎥 Entretien vidéo programmé pour le poste « ${jobOffer.title} ». Cliquez pour rejoindre.`,
+      content: annonce,
       is_read: false,
       type_discussion: "OFFRE",
       job_offer_id: jobOffer.id,
@@ -138,6 +139,9 @@ export async function POST(req) {
 
     if (messageError) {
       console.error("[Entretiens] Échec de l'envoi du message au candidat :", messageError.message);
+    } else if (conversationId) {
+      // La liste « Messages » de l'application cache les conversations sans aperçu : on le renseigne pour que le candidat la retrouve.
+      await admin.from("conversations").update({ last_message: annonce.slice(0, 200), updated_at: new Date().toISOString() }).eq("id", conversationId);
     }
 
     // Fait avancer le suivi de candidature en cohérence avec l'action réelle
