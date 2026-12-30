@@ -17,14 +17,18 @@ export async function envoyerNotification(admin, userId, type, { titre, corps, l
   const texte = TEXTES[type];
   if (!texte || !userId) return { envoyees: 0 };
   try {
-    const { data, error } = await admin.from("push_tokens").select("jeton").eq("user_id", userId);
+    let { data, error } = await admin.from("push_tokens").select("jeton, canal").eq("user_id", userId);
+    // Colonne « canal » pas encore créée : on envoie comme avant.
+    if (error) ({ data, error } = await admin.from("push_tokens").select("jeton").eq("user_id", userId));
     if (error) throw error;
-    const jetons = (data || []).map((l) => l.jeton);
+    const appareils = data || [];
+    const jetons = appareils.map((l) => l.jeton);
     if (!jetons.length) return { envoyees: 0 };
     const reponse = await fetchImpl(URL_EXPO, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(jetonExpo ? { Authorization: `Bearer ${jetonExpo}` } : {}) },
-      body: JSON.stringify(jetons.map((to) => ({ to, title: uneLigne(titre || texte.titre), body: uneLigne(corps || texte.corps, 180), data: { lien: lien || texte.lien }, channelId: "general", ...(tag ? { tag } : {}) }))),
+      // Un canal inconnu du téléphone = notification invisible : « alertes » seulement pour l'appareil qui l'a déclaré.
+      body: JSON.stringify(appareils.map(({ jeton: to, canal }) => ({ to, priority: "high", sound: "default", title: uneLigne(titre || texte.titre), body: uneLigne(corps || texte.corps, 180), data: { lien: lien || texte.lien }, channelId: canal === "alertes" ? "alertes" : "general", ...(tag ? { tag } : {}) }))),
       signal: AbortSignal.timeout(10_000),
     });
     if (!reponse.ok) throw new Error(`Expo HTTP ${reponse.status}`);
