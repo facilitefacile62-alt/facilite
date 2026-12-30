@@ -13,6 +13,9 @@ export const TEXTES = {
   offre: { titre: "Nouvelle offre", corps: "Une offre peut correspondre à votre profil.", lien: "/offres" },
 };
 
+// La plateforme se lit dans la ligne du haut (« Locaux · Moussa Kane ») ; elle se déduit de la destination du toucher.
+export const avecPlateforme = (titre, lien) => `${String(lien).startsWith("/marketplace") ? "Locaux" : "Facilité"} · ${titre}`;
+
 export async function envoyerNotification(admin, userId, type, { titre, corps, lien, tag, fetchImpl = fetch, jetonExpo = process.env.EXPO_ACCESS_TOKEN } = {}) {
   const texte = TEXTES[type];
   if (!texte || !userId) return { envoyees: 0 };
@@ -28,7 +31,7 @@ export async function envoyerNotification(admin, userId, type, { titre, corps, l
       method: "POST",
       headers: { "Content-Type": "application/json", ...(jetonExpo ? { Authorization: `Bearer ${jetonExpo}` } : {}) },
       // Un canal inconnu du téléphone = notification invisible : « alertes » seulement pour l'appareil qui l'a déclaré.
-      body: JSON.stringify(appareils.map(({ jeton: to, canal }) => ({ to, priority: "high", sound: "default", title: uneLigne(titre || texte.titre), body: uneLigne(corps || texte.corps, 180), data: { lien: lien || texte.lien }, channelId: canal === "alertes" ? "alertes" : "general", ...(tag ? { tag } : {}) }))),
+      body: JSON.stringify(appareils.map(({ jeton: to, canal }) => ({ to, priority: "high", sound: "default", title: uneLigne(avecPlateforme(titre || texte.titre, lien || texte.lien)), body: uneLigne(corps || texte.corps, 180), data: { lien: lien || texte.lien }, channelId: canal === "alertes" ? "alertes" : "general", ...(tag ? { tag } : {}) }))),
       signal: AbortSignal.timeout(10_000),
     });
     if (!reponse.ok) throw new Error(`Expo HTTP ${reponse.status}`);
