@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import { supabase, handleGlobalSignOut, getSignedAvatarUrl } from "@/lib/supabase";
 import { fetchConversationMessages, toggleMessagePin, sendMessage, formatMessageRow, resolveSupportConversation, resolveConversationWith, touchConversation } from "@/lib/messages";
+import { prevenirDestinataire } from "@/lib/push/prevenir";
 import { classerConversationDirecte, repartirConversationsDirectes } from "@/lib/conversationsDirectes";
 import { construireBrouillonArticle } from "@/lib/discussionArticle";
 import { uploadChatAttachment, validateChatFile } from "@/lib/chatAttachments";
@@ -2295,6 +2296,7 @@ export default function MessagerieClient() {
           created_at: new Date().toISOString(),
         }).select().single();
 
+        if (savedRow?.receiver_id) prevenirDestinataire(supabase, savedRow.id);
         if (savedRow) {
           setConversations((prev) =>
             prev.map((c) => {

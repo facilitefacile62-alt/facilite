@@ -103,3 +103,8 @@ android/.gradle/
 AuthKey_*
 *.p12
 *.mobileprovision
+
+# Firebase : jamais dans le dépôt (public)
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
