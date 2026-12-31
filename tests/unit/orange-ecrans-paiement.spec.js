@@ -317,6 +317,31 @@ for (const appareil of Object.keys(APPAREILS)) {
       });
     }
 
+    for (const [cas, annonce] of [["Orange a annoncé le paiement", true], ["Orange n'a encore rien annoncé", false]]) {
+      test(`pas encore confirmé (${cas}) : aucune entrée dans la formation, même après rechargement ; puis « Paiement validé »`, async ({ browser }) => {
+        let statut = attente({ paiementAnnonce: annonce });
+        const etat = { auth: AUTH, inscription: { id: "I6", paye: false, provider_reference: "QR" } };
+        const m = await ouvrir(browser, appareil, { page: PAGE, chemin: "/formation-redaction-cv?statut=succes&commande=I6", etat, reponses: () => ({ json: statut }) });
+        const enAttente = async () => {
+          await expect(m.page.getByTestId("paiement-a-confirmer")).toBeVisible();
+          await m.page.clock.runFor(12000);
+          expect(await navigations(m.page)).toEqual([]);
+          await expect(m.page.getByTestId("paiement-valide")).toHaveCount(0);
+          await sansPaiementPossible(m.page);
+        };
+        await enAttente();
+        await m.page.reload();
+        await enAttente();
+        const payeLe = new Date().toISOString();
+        statut = reussi(payeLe);
+        etat.inscription = inscrit(payeLe);
+        await m.page.clock.runFor(4100);
+        await expect(m.page.getByTestId("paiement-valide")).toContainText("Vous êtes inscrit");
+        expect(await navigations(m.page)).toEqual([]);
+        await m.fermer();
+      });
+    }
+
     test("compte non inscrit : la page d'achat reste, aucune entrée forcée", async ({ browser }) => {
       for (const inscription of [null, { id: "I5", paye: false, provider_reference: null }]) {
         const m = await ouvrir(browser, appareil, {
