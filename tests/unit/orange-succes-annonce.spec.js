@@ -358,6 +358,56 @@ test.describe("les vraies routes interrogées par les pages", () => {
   });
 });
 
+test.describe("tout en même temps", () => {
+  test("notification, page, rattrapage et « Revérifier » au même instant : un seul crédit", async () => {
+    const base = fauxeBase({ jetons_transactions: [uneCommande({ created_at: new Date(Date.now() - HEURE).toISOString() })] });
+    // Aucun des quatre ne reçoit la réponse d'Orange avant que tous l'aient demandée : chacun a donc lu la commande encore « en attente ».
+    let demandes = 0;
+    let ouvrir;
+    const porte = new Promise((ok) => (ouvrir = ok));
+    const ensemble = async () => {
+      demandes += 1;
+      if (demandes === 4) ouvrir();
+      await porte;
+      return orange("SUCCESS")();
+    };
+    const { evaluerConfirmationOrange } = await chargerOrange();
+    const communs = await modulesCommuns(base);
+    const cron = route("src/app/api/cron/rattrapage-achats-jetons/route.js", {
+      ...communs,
+      "@/lib/orangeMoney": { rechercherTransactionOrange: ensemble, evaluerConfirmationOrange },
+      "@/lib/cronAuth": { bearerValide: () => true },
+    });
+    const reverifier = route("src/app/api/admin/commandes-orange/reverifier/route.js", {
+      ...communs,
+      "@/lib/rbac": { isCallerAdmin: async () => true },
+      "@/lib/orangeMoney": { rechercherTransactionOrange: ensemble, evaluerConfirmationOrange, messageUtilisateurOrange: () => "erreur" },
+    });
+    const { envoyer, alertes } = await preparerNotification(base);
+
+    const avant = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = "secret-de-test";
+    try {
+      const [notification, page] = await Promise.all([
+        envoyer("SUCCESS", ensemble),
+        interroger(base, ensemble),
+        cron.GET(REQUETE("https://exemple.test/api/cron")),
+        reverifier.POST(REQUETE("https://exemple.test/api/admin", { type: "jetons", id: REF })),
+      ]);
+      expect(notification.status).toBe(202);
+      expect(page.credite).toBe(true);
+    } finally {
+      if (avant === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = avant;
+    }
+    expect(demandes).toBe(4);
+    expect(base.etat.credits).toBe(1);
+    expect(base.etat.solde).toBe(10);
+    expect(base.commande()).toMatchObject({ status: "success", provider_reference: TX });
+    expect(alertes).toHaveLength(0); // le même paiement vu quatre fois n'est pas un « paiement en double »
+  });
+});
+
 test.describe("les deux pages", () => {
   for (const fichier of ["src/app/premium/PremiumClient.jsx", "src/app/formation-redaction-cv/FormationRedactionCvClient.jsx"]) {
     test(`${fichier} : un paiement annoncé remplace le QR par « confirmation en cours »`, () => {
