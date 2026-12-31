@@ -57,6 +57,7 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
   const intervalRef = useRef(null);
   const interrogerRef = useRef(null);
   const [qrExpire, setQrExpire] = useState(false);
+  const [confirmationEnCours, setConfirmationEnCours] = useState(false); // Orange a annoncé le paiement, pas encore confirmé
   const [reste, setReste] = useState(null); // secondes restantes avant la fin de validité du QR affiché
 
   const chargerTout = useCallback(async () => {
@@ -135,6 +136,7 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
 
       setPaiement(data);
       setQrExpire(false);
+      setConfirmationEnCours(false);
       setReste(data.validForSeconds ?? null);
       setStatutAchat("attente");
 
@@ -150,6 +152,8 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
             setStatutAchat("succes");
             arreterSondage();
             chargerTout();
+          } else if (statusData.paiementAnnonce) {
+            setConfirmationEnCours(true);
           }
         } catch {
           // Panne réseau passagère du sondage : ne casse pas l'affichage,
@@ -302,6 +306,7 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
                     estMobile={estMobile}
                     reste={reste}
                     qrExpire={qrExpire}
+                    confirmationEnCours={confirmationEnCours}
                     libelleBoutonOrdinateur={`Payer ${MONTANT_XOF.toLocaleString("fr-FR")} FCFA avec Orange Money`}
                     boutonRecommencer={renderBoutonGenerer()}
                     onNouveauCode={nouvelEssai}

@@ -139,7 +139,23 @@ test.describe("rendu sur téléphone : bouton, puis QR visible juste dessous", (
       const attente = s.indexOf('statutAchat === "attente" && paiement ? (');
       expect(succes).toBeGreaterThan(-1);
       expect(attente).toBeGreaterThan(succes);
-      expect(s.indexOf("Paiement confirmé", succes)).toBeLessThan(attente);
+      const titre = s.slice(succes, attente);
+      expect(titre).toMatch(/Paiement (reçu|confirmé)/);
     }
   });
+});
+
+test.describe("paiement annoncé par Orange, ou QR expiré", () => {
+  for (const estMobile of [true, false]) {
+    test(`${estMobile ? "téléphone" : "ordinateur"} : « confirmation en cours » sans QR ni bouton ; à l'expiration, « QR code expiré » et mise en garde`, async () => {
+      const attente = await rendre({ estMobile, confirmationEnCours: true, qrExpire: true });
+      expect(attente).toContain("Paiement en cours de confirmation");
+      expect(attente).toContain("Ne payez pas une deuxième fois");
+      expect(attente).not.toMatch(/<img|data:image|ouvrir-maxit|Ouvrir Orange Money|bouton-recommencer/);
+      const expire = await rendre({ estMobile, qrExpire: true });
+      expect(expire).toContain("QR code expiré");
+      expect(expire).toContain("Vous avez déjà payé ? Ne payez pas une deuxième fois");
+      expect(expire).toContain("bouton-recommencer");
+    });
+  }
 });

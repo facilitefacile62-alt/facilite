@@ -97,11 +97,12 @@ test.describe("webhook : SUCCESS annoncé, ligne pas encore retrouvée", () => {
     const { traiterNotificationOrange } = await chargerWebhook();
     const { jeton, empreinte } = genererJetonCallback();
     const retraits = [];
+    const renommages = [];
     const admin = {
       from: () => ({
         insert: async () => ({ error: null }),
         delete: () => ({ eq: async (c, v) => (retraits.push(v), { error: null }) }),
-        update: () => ({ eq: async () => ({ error: null }) }),
+        update: (charge) => ({ eq: async (c, v) => (renommages.push({ ancienne: v, nouvelle: charge.idempotency_key }), { error: null }) }),
       }),
     };
     let credits = 0;
@@ -116,7 +117,7 @@ test.describe("webhook : SUCCESS annoncé, ligne pas encore retrouvée", () => {
     };
     const requete = (corps) =>
       new Request(`https://exemple.test/api/pay/jetons-webhook?t=${jeton}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
-    return { traiterNotificationOrange, admin, adaptateur, requete, retraits, credits: () => credits };
+    return { traiterNotificationOrange, admin, adaptateur, requete, retraits, renommages, credits: () => credits };
   }
 
   test("retrouvée au 3e essai : crédit UNE fois, 202, après deux attentes", async () => {
@@ -136,8 +137,8 @@ test.describe("webhook : SUCCESS annoncé, ligne pas encore retrouvée", () => {
     expect(credits()).toBe(1);
   });
 
-  test("jamais retrouvée : 503 (Orange renverra), journal retiré, aucun crédit, pas de rejet définitif", async () => {
-    const { traiterNotificationOrange, admin, adaptateur, requete, retraits, credits } = await preparer();
+  test("jamais retrouvée : 503 (Orange renverra), clé libérée et trace gardée, aucun crédit, pas de rejet définitif", async () => {
+    const { traiterNotificationOrange, admin, adaptateur, requete, retraits, renommages, credits } = await preparer();
     let appels = 0;
     const r = await traiterNotificationOrange(requete(notification()), adaptateur, {
       admin,
@@ -147,7 +148,10 @@ test.describe("webhook : SUCCESS annoncé, ligne pas encore retrouvée", () => {
     });
     expect(r.status).toBe(503);
     expect(appels).toBe(3);
-    expect(retraits.length).toBe(1); // l'événement est retiré du journal : la renotification sera traitée, pas prise pour un doublon
+    // La clé d'origine est libérée (la renotification sera traitée, pas prise pour un doublon) ; le succès annoncé reste au journal.
+    expect(retraits).toHaveLength(0);
+    expect(renommages).toHaveLength(1);
+    expect(renommages[0].nouvelle.startsWith(`${renommages[0].ancienne}#a-rejouer-`)).toBe(true);
     expect(credits()).toBe(0);
   });
 

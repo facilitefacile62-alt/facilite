@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { rechercherTransactionOrange, evaluerConfirmationOrange } from "@/lib/orangeMoney";
-import { appliquerConfirmationAchat } from "@/lib/jetonsPaiement";
+import { appliquerConfirmationAchat, commandeExpiree } from "@/lib/jetonsPaiement";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 import { bearerValide } from "@/lib/cronAuth";
 
 export const runtime = "nodejs";
 
-// Une commande « pending » n'est reprise qu'après ce délai (le QR code vit 15 minutes et la notification d'Orange arrive
+// Une commande « pending » n'est reprise qu'après ce délai (le QR code vit 5 minutes et la notification d'Orange arrive
 // normalement dans la minute qui suit le paiement). Orange garantit un statut final sous 24 h : au-delà, une commande que ni la
-// recherche ni l'API de statut ne donnent comme payée est marquée « failed » (expirée) — jamais laissée « pending » indéfiniment.
+// recherche ni l'API de statut ne donnent comme payée est marquée « failed » — jamais laissée « pending » indéfiniment. Avant ce
+// délai, un « échec » vu ici ne conclut rien (31/12/2026 : Orange en a répondu un juste après des paiements bien réels).
 const DELAI_MIN_MINUTES = 20;
-const FENETRE_MAX_HEURES = 24;
 const LOT_MAX = 50;
 
 /**
@@ -45,7 +45,6 @@ export async function GET(req) {
 
   const maintenant = Date.now();
   const avant = new Date(maintenant - DELAI_MIN_MINUTES * 60_000).toISOString();
-  const limiteExpiration = maintenant - FENETRE_MAX_HEURES * 3_600_000;
 
   const { data: commandes, error } = await admin
     .from("jetons_transactions")
@@ -72,17 +71,15 @@ export async function GET(req) {
       // conditions que le webhook. Aucun repli sur la notification ici (il n'y en a pas) : sans recherche autorisée, pas de crédit.
       const reponse = await rechercherTransactionOrange({ reference: commande.id });
       const confirmation = evaluerConfirmationOrange(reponse, { reference: commande.id, montantXof: commande.montant_xof });
-      if (confirmation.etat === "attente") {
-        if (new Date(commande.created_at).getTime() < limiteExpiration) {
-          // Plus de 24 h sans paiement abouti : commande expirée (jamais créditée), le client peut en créer une nouvelle.
-          await admin.from("jetons_transactions").update({ status: "failed" }).eq("id", commande.id).eq("status", "pending");
-          bilan.expirees += 1;
-        } else {
-          bilan.en_attente += 1;
-        }
-      } else if (confirmation.etat === "incoherent") {
+      if (confirmation.etat === "incoherent") {
         bilan.incoherentes += 1;
         captureCriticalPaymentError("[Cron Rattrapage Jetons] Confirmation incohérente avec la commande", { reference: commande.id, motif: confirmation.raison });
+      } else if (confirmation.etat !== "succes" && !commandeExpiree(commande, maintenant)) {
+        bilan.en_attente += 1;
+      } else if (confirmation.etat === "attente") {
+        // Plus de 24 h sans paiement abouti : commande expirée (jamais créditée), le client peut en créer une nouvelle.
+        await admin.from("jetons_transactions").update({ status: "failed" }).eq("id", commande.id).eq("status", "pending");
+        bilan.expirees += 1;
       } else {
         const { resultat } = await appliquerConfirmationAchat(admin, commande, confirmation, reponse?.transactionId);
         if (resultat === "credite") bilan.creditees += 1;

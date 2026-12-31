@@ -5,7 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { genererJetonCallback, genererQrCodePaiement, nomQrJetons, QR_VALIDITE_SECONDES, rechercherTransactionOrange, messageUtilisateurOrange } from "@/lib/orangeMoney";
+import { genererJetonCallback, genererQrCodePaiement, nomQrJetons, QR_VALIDITE_SECONDES, messageUtilisateurOrange } from "@/lib/orangeMoney";
+import { appliquerConfirmationAchat } from "@/lib/jetonsPaiement";
+import { suivreCommandeEnAttente } from "@/lib/suiviPaiementOrange";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 import { peutPayerOrange, MESSAGE_ORANGE_FERME } from "@/lib/orangeOuverture";
 import { aLePrixTest, prixJetonFcfa } from "@/lib/prixTestOrange";
@@ -190,9 +192,11 @@ export async function POST(req) {
 }
 
 /**
- * Repli si le webhook n'arrive jamais (statut final garanti par Orange sous
- * 24h) — même raisonnement que l'ancien flux : ne fait AUCUNE écriture, la
- * seule source de vérité qui crédite les jetons reste le webhook signé.
+ * Statut d'une commande, interrogé par la page qui attend le paiement. Si la
+ * commande est encore en attente, Orange est interrogé ; la commande n'est
+ * créditée que s'il confirme le paiement (mêmes contrôles que la notification
+ * et le rattrapage, jamais deux fois) et n'est jamais marquée échouée d'ici
+ * (voir src/lib/suiviPaiementOrange.js).
  */
 export async function GET(req) {
   try {
@@ -248,16 +252,20 @@ export async function GET(req) {
       return NextResponse.json({ status: "pending" });
     }
 
-    try {
-      // provider_reference contient le qrId, pas le transactionId Orange (le statut s'interroge par transactionId) : on cherche par
-      // NOTRE référence. Lecture seule, à titre indicatif : seule la confirmation du webhook / du rattrapage crédite.
-      const reponseOrange = await rechercherTransactionOrange({ reference: transaction.id });
-      return NextResponse.json({ status: transaction.status, orangeStatus: reponseOrange.status || null });
-    } catch (orangeError) {
-      console.error("[Jetons Status] Échec lecture statut :", orangeError.message);
-      // Ne bloque jamais l'affichage : la page continue de montrer "pending".
-      return NextResponse.json({ status: transaction.status });
-    }
+    // Commande complète (montant figé) lue avec le rôle serveur : la propriété vient d'être vérifiée. provider_reference contient le
+    // qrId, pas le transactionId Orange : la recherche se fait par NOTRE référence.
+    const admin = getSupabaseAdmin();
+    const { data: commande } = await admin.from("jetons_transactions").select("*").eq("id", transaction.id).eq("type", "achat").maybeSingle();
+    if (!commande) return NextResponse.json({ status: transaction.status });
+
+    const suivi = await suivreCommandeEnAttente({
+      admin,
+      commande,
+      montantXof: commande.montant_xof,
+      journal: { table: "jetons_webhook_events", colonne: "jetons_transaction_id" },
+      appliquer: appliquerConfirmationAchat,
+    });
+    return NextResponse.json({ status: suivi.credite ? "success" : "pending", orangeStatus: suivi.orangeStatus, paiementAnnonce: suivi.paiementAnnonce });
   } catch (error) {
     console.error("[Jetons Status API Error]", error);
     return NextResponse.json({ error: "Une erreur interne est survenue." }, { status: 500 });
