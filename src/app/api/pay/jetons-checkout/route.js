@@ -7,6 +7,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { genererJetonCallback, genererQrCodePaiement, nomQrJetons, QR_VALIDITE_SECONDES, rechercherTransactionOrange, messageUtilisateurOrange } from "@/lib/orangeMoney";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
+import { peutPayerOrange, MESSAGE_ORANGE_FERME } from "@/lib/orangeOuverture";
 import { aLePrixTest, prixJetonFcfa } from "@/lib/prixTestOrange";
 import { z } from "zod";
 
@@ -48,6 +49,11 @@ export async function POST(req) {
         { error: "Le paiement Orange Money n'est pas encore configuré." },
         { status: 503 }
       );
+    }
+
+    // Essai réel en cours : réservé aux comptes de la liste. Refusé avant toute écriture et avant tout appel à Orange.
+    if (!peutPayerOrange(user.id)) {
+      return NextResponse.json({ error: MESSAGE_ORANGE_FERME }, { status: 403 });
     }
 
     const body = await req.json().catch(() => ({}));
