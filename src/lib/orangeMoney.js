@@ -491,11 +491,10 @@ export async function listerTransactionsOrange({ reference, transactionId, type 
  * viennent de la recherche de transactions, et le statut FINAL vient toujours de l'API de statut — « payé » exige que les DEUX
  * disent SUCCESS.
  *
- * Quand la recherche n'est pas autorisée pour notre application (401 / 403) ou introuvable (404), repli : statut confirmé par
- * l'API de statut, et référence / montant lus dans la notification reçue (`declare`) — qui ne fait QUE servir à vérifier la
- * cohérence avec la commande, jamais à décider seule du paiement. Sans `declare` (rattrapage), pas de repli : pas de crédit.
+ * Quand la recherche n'est pas autorisée pour notre application (401 / 403) ou introuvable (404), on n'a ni référence ni montant
+ * confirmés par Orange : PAS de crédit. La notification reçue ne sert jamais de preuve (webhook non signé, repli supprimé le 31/12/2026).
  */
-export async function rechercherTransactionOrange({ transactionId, reference, declare } = {}) {
+export async function rechercherTransactionOrange({ transactionId, reference } = {}) {
   let trouvee = null;
   let rechercheIndisponible = false;
   if (transactionId || reference) {
@@ -525,8 +524,9 @@ export async function rechercherTransactionOrange({ transactionId, reference, de
     const status = statutFinal === "SUCCESS" && statutRecherche === "SUCCESS" ? "SUCCESS" : statutFinal !== "SUCCESS" ? statutFinal : statutRecherche;
     return { status, reference: trouvee.reference ?? null, amount: trouvee.amount ?? null, transactionId: idFinal, source: "recherche+statut" };
   }
-  if (rechercheIndisponible && declare) {
-    return { status: statutFinal, reference: declare.reference ?? null, amount: declare.amount ?? null, transactionId: idFinal, source: "statut+notification" };
+  if (rechercheIndisponible) {
+    console.error("[orange-money] recherche de transactions refusée par Orange : paiement laissé en attente, rien de crédité.");
+    return { status: statutFinal, reference: null, amount: null, transactionId: idFinal, source: "recherche-indisponible" };
   }
   // Rien trouvé par la recherche : on ne présume rien (référence et montant inconnus → jamais « payé »).
   return { status: statutFinal === "SUCCESS" ? "SUCCESS" : statutFinal, reference: null, amount: null, transactionId: idFinal, source: "statut" };

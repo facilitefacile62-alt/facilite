@@ -103,25 +103,20 @@ test.describe("recherche + statut avant tout crédit", () => {
     }
   });
 
-  test("recherche non autorisée (403) : repli statut + notification ; sans notification, pas de crédit", async () => {
+  test("recherche non autorisée (403) : jamais de crédit, même avec une notification qui annonce la bonne référence et le bon montant", async () => {
     const { rechercherTransactionOrange, evaluerConfirmationOrange } = await charger();
     const routes = () => ({
       "/oauth/v1/token": [[200, { access_token: "t3", expires_in: 3600 }]],
       "/api/eWallet/v1/transactions": [[403, { code: "11" }]],
       [`/api/eWallet/v1/transactions/${TX}/status`]: [[200, { status: "SUCCESS" }]],
     });
-    let m = simulerFetch(routes());
+    const m = simulerFetch(routes());
     try {
       const avec = await rechercherTransactionOrange({ transactionId: TX, reference: REF, declare: { reference: REF, amount: { value: 1500, unit: "XOF" } } });
-      expect(avec.source).toBe("statut+notification");
-      expect(evaluerConfirmationOrange(avec, { reference: REF, montantXof: 1500 }).etat).toBe("succes");
-    } finally {
-      m.restaurer();
-    }
-    m = simulerFetch(routes());
-    try {
-      const sans = await rechercherTransactionOrange({ transactionId: TX, reference: REF });
-      expect(evaluerConfirmationOrange(sans, { reference: REF, montantXof: 1500 }).etat).toBe("attente");
+      expect(avec.source).toBe("recherche-indisponible");
+      expect(avec.reference).toBeNull();
+      expect(avec.amount).toBeNull();
+      expect(evaluerConfirmationOrange(avec, { reference: REF, montantXof: 1500 }).etat).toBe("attente");
     } finally {
       m.restaurer();
     }
