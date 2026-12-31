@@ -153,7 +153,6 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
       const reponseOrange = await rechercher({
         transactionId: orangeTransactionId,
         reference: commande.id,
-        declare: { reference: evenement.reference, amount: evenement.amount },
       });
       confirmation = evaluerConfirmationOrange(reponseOrange, { reference: commande.id, montantXof: adaptateur.montantXof(commande) });
       confirmation.transactionId = reponseOrange.transactionId || orangeTransactionId || null;
