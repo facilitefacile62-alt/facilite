@@ -23,6 +23,8 @@ import { z } from "zod";
 // (jetons_transactions au lieu de transactions/subscriptions).
 const QUANTITE_MIN = 1;
 const QUANTITE_MAX = 100000; // garde-fou large, pas une vraie limite métier
+// Durée pendant laquelle une page rouverte sans retour d'Orange (rechargée, autre appareil, reconnexion) retrouve le paiement du compte.
+const FENETRE_RECENTE_MS = 15 * 60_000;
 
 const corpsSchema = z.object({
   storeId: z.string().uuid(),
@@ -197,6 +199,9 @@ export async function POST(req) {
  * créditée que s'il confirme le paiement (mêmes contrôles que la notification
  * et le rattrapage, jamais deux fois) et n'est jamais marquée échouée d'ici
  * (voir src/lib/suiviPaiementOrange.js).
+ *
+ * `?transactionId=` : cette commande. `?recent=1` : la dernière commande avec
+ * QR des 15 dernières minutes du compte, ou { status: "aucune" }.
  */
 export async function GET(req) {
   try {
@@ -206,8 +211,10 @@ export async function GET(req) {
     const { allowed, error: rateError } = await checkRateLimit(user.id);
     if (!allowed) return rateError;
 
-    const transactionId = new URL(req.url).searchParams.get("transactionId");
-    if (!transactionId) {
+    const parametres = new URL(req.url).searchParams;
+    const recent = parametres.get("recent") === "1";
+    const transactionId = parametres.get("transactionId");
+    if (!recent && !transactionId) {
       return NextResponse.json({ error: "transactionId requis." }, { status: 400 });
     }
 
@@ -217,44 +224,72 @@ export async function GET(req) {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
 
-    const { data: transaction, error: transactionError } = await supabase
-      .from("jetons_transactions")
-      .select("id, status, provider_reference, store_id")
-      .eq("id", transactionId)
-      .single();
+    let transaction;
+    if (recent) {
+      // Uniquement les boutiques de ce compte (la lecture RLS des boutiques actives des autres ne suffit pas).
+      const { data: boutiques } = await supabase.from("marketplace_stores").select("id").eq("owner_id", user.id);
+      const ids = (boutiques ?? []).map((b) => b.id);
+      if (!ids.length) return NextResponse.json({ status: "aucune" });
+      const { data: derniere } = await getSupabaseAdmin()
+        .from("jetons_transactions")
+        .select("id, status, provider_reference, store_id, montant")
+        .in("store_id", ids)
+        .eq("type", "achat")
+        .not("provider_reference", "is", null)
+        .gt("created_at", new Date(Date.now() - FENETRE_RECENTE_MS).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!derniere) return NextResponse.json({ status: "aucune" });
+      transaction = derniere;
+    } else {
+      const { data, error: transactionError } = await supabase
+        .from("jetons_transactions")
+        .select("id, status, provider_reference, store_id, montant")
+        .eq("id", transactionId)
+        .single();
 
-    if (transactionError || !transaction) {
-      return NextResponse.json({ error: "Transaction introuvable." }, { status: 404 });
+      if (transactionError || !data) {
+        return NextResponse.json({ error: "Transaction introuvable." }, { status: 404 });
+      }
+
+      // RLS ("Un vendeur lit l'historique de sa boutique") a déjà filtré la
+      // ligne ci-dessus par propriété — mais avec la clé anon+JWT, une ligne
+      // invisible renvoie simplement "not found" (comportement déjà vérifié
+      // par transactionError ci-dessus), donc arriver ici garantit déjà la
+      // propriété. Vérification explicite tout de même, moins fragile qu'une
+      // dépendance implicite à la policy pour un contrôle d'accès critique.
+      const { data: store } = await supabase
+        .from("marketplace_stores")
+        .select("owner_id")
+        .eq("id", data.store_id)
+        .single();
+      if (!store || store.owner_id !== user.id) {
+        return NextResponse.json({ error: "Transaction introuvable." }, { status: 404 });
+      }
+      transaction = data;
     }
 
-    // RLS ("Un vendeur lit l'historique de sa boutique") a déjà filtré la
-    // ligne ci-dessus par propriété — mais avec la clé anon+JWT, une ligne
-    // invisible renvoie simplement "not found" (comportement déjà vérifié
-    // par transactionError ci-dessus), donc arriver ici garantit déjà la
-    // propriété. Vérification explicite tout de même, moins fragile qu'une
-    // dépendance implicite à la policy pour un contrôle d'accès critique.
-    const { data: store } = await supabase
-      .from("marketplace_stores")
-      .select("owner_id")
-      .eq("id", transaction.store_id)
-      .single();
-    if (!store || store.owner_id !== user.id) {
-      return NextResponse.json({ error: "Transaction introuvable." }, { status: 404 });
-    }
+    const admin = getSupabaseAdmin();
+    // Réponse « réussi » : la quantité achetée et le solde à jour, pour l'écran « Paiement validé ».
+    const valide = async (suite = {}) => {
+      const { data: solde } = await admin.from("jetons_boutique").select("solde_jetons").eq("store_id", transaction.store_id).maybeSingle();
+      return NextResponse.json({ status: "success", transactionId: transaction.id, jetons: transaction.montant, solde: solde?.solde_jetons, ...suite });
+    };
 
     // Déjà tranché localement (webhook déjà reçu) : pas besoin d'appeler
     // Orange à nouveau.
+    if (transaction.status === "success") return valide();
     if (transaction.status !== "pending") {
-      return NextResponse.json({ status: transaction.status });
+      return NextResponse.json({ status: transaction.status, transactionId: transaction.id });
     }
 
     if (!transaction.provider_reference) {
-      return NextResponse.json({ status: "pending" });
+      return NextResponse.json({ status: "pending", transactionId: transaction.id });
     }
 
     // Commande complète (montant figé) lue avec le rôle serveur : la propriété vient d'être vérifiée. provider_reference contient le
     // qrId, pas le transactionId Orange : la recherche se fait par NOTRE référence.
-    const admin = getSupabaseAdmin();
     const { data: commande } = await admin.from("jetons_transactions").select("*").eq("id", transaction.id).eq("type", "achat").maybeSingle();
     if (!commande) return NextResponse.json({ status: transaction.status });
 
@@ -265,7 +300,8 @@ export async function GET(req) {
       journal: { table: "jetons_webhook_events", colonne: "jetons_transaction_id" },
       appliquer: appliquerConfirmationAchat,
     });
-    return NextResponse.json({ status: suivi.credite ? "success" : "pending", orangeStatus: suivi.orangeStatus, paiementAnnonce: suivi.paiementAnnonce });
+    if (suivi.credite) return valide({ orangeStatus: suivi.orangeStatus, paiementAnnonce: suivi.paiementAnnonce });
+    return NextResponse.json({ status: "pending", transactionId: transaction.id, orangeStatus: suivi.orangeStatus, paiementAnnonce: suivi.paiementAnnonce });
   } catch (error) {
     console.error("[Jetons Status API Error]", error);
     return NextResponse.json({ error: "Une erreur interne est survenue." }, { status: 500 });

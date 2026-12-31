@@ -77,6 +77,8 @@ function fauxeBase(tables) {
       eq: (c, v) => (filtres.push((l) => l[c] === v), q),
       in: (c, v) => (filtres.push((l) => v.includes(l[c])), q),
       lt: (c, v) => (filtres.push((l) => l[c] < v), q),
+      gt: (c, v) => (filtres.push((l) => l[c] > v), q),
+      not: () => q,
       ilike: (c, v) => (filtres.push((l) => String(l[c] ?? "").toLowerCase() === v.toLowerCase()), q),
       order: () => q,
       limit: () => q,
@@ -339,11 +341,11 @@ test.describe("les vraies routes interrogées par les pages", () => {
       return (await GET(REQUETE(`https://exemple.test/api/pay/jetons-checkout?transactionId=${REF}`))).body;
     };
     const payee = fauxeBase(tables());
-    expect(await appeler(payee, orange("SUCCESS"))).toEqual({ status: "success", orangeStatus: "SUCCESS", paiementAnnonce: true });
+    expect(await appeler(payee, orange("SUCCESS"))).toEqual({ status: "success", transactionId: REF, jetons: 10, orangeStatus: "SUCCESS", paiementAnnonce: true });
     expect(payee.etat.solde).toBe(10);
 
     const enCours = fauxeBase({ ...tables(), jetons_webhook_events: [{ idempotency_key: "k", jetons_transaction_id: REF, status: "SUCCESS" }] });
-    expect(await appeler(enCours, orange("FAILED"))).toEqual({ status: "pending", orangeStatus: "FAILED", paiementAnnonce: true });
+    expect(await appeler(enCours, orange("FAILED"))).toEqual({ status: "pending", transactionId: REF, orangeStatus: "FAILED", paiementAnnonce: true });
     expect(enCours.commande().status).toBe("pending");
   });
 
@@ -418,10 +420,15 @@ test.describe("les deux pages", () => {
     });
   }
 
-  test("retour après paiement : « ne payez pas une deuxième fois », puis « Paiement reçu » avec le solde ; l'interrogation continue", () => {
-    const s = lire("src/app/premium/PremiumClient.jsx");
-    expect(s).toContain("Paiement en cours de confirmation. Ne payez pas une deuxième fois.");
-    expect(s).toContain("Paiement reçu : vos jetons ont été crédités. Nouveau solde : ${soldeJetons}.");
-    expect(s).toContain("if (essais >= 160) clearInterval(minuteur)");
+  test("retour après paiement : « ne payez pas une deuxième fois », puis « Paiement validé » ; aucun bouton de paiement sur ces écrans", () => {
+    const ecrans = lire("src/components/EcransPaiement.jsx");
+    expect(ecrans).toContain("Paiement en cours de confirmation");
+    expect(ecrans).toContain("Ne payez pas une deuxième fois.");
+    expect(ecrans).toContain("Paiement validé ✓");
+    expect(ecrans).not.toMatch(/onClick|fetch\(|<button|qrCodeBase64|data:image/); // ni bouton ni QR dans ces écrans
+    for (const f of ["src/app/premium/PremiumClient.jsx"]) {
+      expect(lire(f)).toContain("<PaiementAConfirmer");
+      expect(lire(f)).toContain("<PaiementValide");
+    }
   });
 });

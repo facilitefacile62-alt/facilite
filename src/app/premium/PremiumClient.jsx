@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, useEffect, useRef, useCallback } from "react";
 import { useOuvertureAppPaiement } from "@/lib/useOuvertureAppPaiement";
 import AttentePaiementQr from "@/components/AttentePaiementQr";
+import { PaiementAConfirmer, PaiementValide, BOUTON_PRINCIPAL, BOUTON_SECONDAIRE } from "@/components/EcransPaiement";
 import { secondesRestantes } from "@/lib/validiteQr";
 import { aideBoutonPaiement, libelleBoutonPaiement } from "@/lib/ouvertureAppPaiement";
 import Link from "next/link";
@@ -71,9 +72,14 @@ export default function PremiumClient({ orangeActif = false }) {
   const [erreurAchat, setErreurAchat] = useState("");
   const intervalRef = useRef(null);
 
-  // Retour depuis Orange (callbackSuccessUrl / callbackCancelUrl → ?statut=succes|annule&commande=<id>) : la page LIT l'état de la commande,
-  // elle ne crédite jamais sur la seule foi de ce retour (seule la confirmation serveur auprès d'Orange crédite).
-  const [retour, setRetour] = useState(null); // { statut, etat: "verification" | "succes" | "echec" | "annule" }
+  // Paiement connu du serveur en dehors du QR affiché ici : retour depuis Orange (?statut=succes|annule&commande=<id>) ou page rouverte après
+  // un paiement récent. La page LIT l'état de la commande, elle ne crédite jamais sur la seule foi de ce retour (seule la confirmation
+  // serveur auprès d'Orange crédite).
+  const [retour, setRetour] = useState(null); // { etat: "verification" | "recent" | "succes" | "echec" | "annule", commande, jetons? }
+  const [attenteLongue, setAttenteLongue] = useState(false); // plus de 10 minutes sans confirmation : on arrête de redemander
+  const [relance, setRelance] = useState(0); // « Vérifier à nouveau »
+  const retourLu = useRef(false);
+  const achatCommence = useRef(false);
   const [qrExpire, setQrExpire] = useState(false);
   const [confirmationEnCours, setConfirmationEnCours] = useState(false); // Orange a annoncé le paiement, pas encore confirmé
   const [reste, setReste] = useState(null); // secondes restantes avant la fin de validité du QR affiché
@@ -130,38 +136,99 @@ export default function PremiumClient({ orangeActif = false }) {
 
   useEffect(() => () => arreterSondage(), [arreterSondage]);
 
+  const lireCommande = useCallback(
+    async (requete) => {
+      const res = await fetch(`/api/pay/jetons-checkout?${requete}`, { headers: { Authorization: `Bearer ${session?.access_token}` } });
+      return { code: res.status, ...(await res.json().catch(() => ({}))) };
+    },
+    [session]
+  );
+
+  // Vrai si la réponse est définitive (validé ou échoué).
+  const appliquerStatut = useCallback(
+    (data, commande) => {
+      if (data.status === "success") {
+        if (typeof data.solde === "number") setSoldeJetons(data.solde);
+        setRetour({ etat: "succes", commande, jetons: data.jetons });
+        chargerTout();
+        return true;
+      }
+      if (data.status === "failed") {
+        setRetour({ etat: "echec", commande });
+        return true;
+      }
+      return false;
+    },
+    [chargerTout]
+  );
+
+  // À l'ouverture de la page, une seule fois : retour depuis Orange, ou paiement des dernières minutes si la page a été rouverte.
   useEffect(() => {
+    if (!session || retourLu.current) return;
+    retourLu.current = true;
     const params = new URLSearchParams(window.location.search);
     const statut = params.get("statut");
     const commande = params.get("commande");
-    if (!statut || !commande || !session) return undefined;
-    if (statut === "annule") {
-      setRetour({ statut, etat: "annule" });
-      return undefined;
+    if (statut === "succes" && commande) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- état lu une seule fois dans l'adresse (?statut=), absent au rendu serveur
+      setRetour({ etat: "verification", commande });
+      return;
     }
-    setRetour({ statut, etat: "verification" });
+    if (statut === "annule") {
+      setRetour({ etat: "annule", commande });
+      if (!commande) return;
+      lireCommande(`transactionId=${encodeURIComponent(commande)}`)
+        .then((data) => {
+          if (!appliquerStatut(data, commande) && data.paiementAnnonce) setRetour({ etat: "verification", commande });
+        })
+        .catch(() => {});
+      return;
+    }
+    lireCommande("recent=1")
+      .then((data) => {
+        if (achatCommence.current || !data.transactionId) return;
+        if (data.status === "success") appliquerStatut(data, data.transactionId);
+        else if (data.status === "pending") setRetour({ etat: data.paiementAnnonce ? "verification" : "recent", commande: data.transactionId });
+      })
+      .catch(() => {});
+  }, [session, lireCommande, appliquerStatut]);
+
+  // Tant que ce paiement n'est pas tranché : la page le redemande toute seule, et tout de suite quand le client y revient.
+  const commandeSuivie = retour?.etat === "verification" || retour?.etat === "recent" ? retour.commande : null;
+  useEffect(() => {
+    if (!commandeSuivie || !session) return undefined;
     let essais = 0;
-    const minuteur = setInterval(async () => {
-      essais += 1;
-      if (essais > 40 && essais % 8 !== 0) return; // passé ~2 min, un essai toutes les 30 secondes environ
+    let arrete = false;
+    const verifier = async () => {
       try {
-        const res = await fetch(`/api/pay/jetons-checkout?transactionId=${encodeURIComponent(commande)}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-        const data = await res.json().catch(() => ({}));
-        if (data.status === "success") {
-          setRetour({ statut, etat: "succes" });
-          clearInterval(minuteur);
-          chargerTout();
-        } else if (data.status === "failed") {
-          setRetour({ statut, etat: "echec" });
-          clearInterval(minuteur);
-        }
+        const data = await lireCommande(`transactionId=${encodeURIComponent(commandeSuivie)}`);
+        if (arrete) return;
+        if (data.code === 404) setRetour(null); // commande inconnue ou d'un autre compte
+        else if (!appliquerStatut(data, commandeSuivie) && data.paiementAnnonce) setRetour({ etat: "verification", commande: commandeSuivie });
       } catch {
         // Panne passagère : on réessaie au prochain tour.
       }
-      if (essais >= 160) clearInterval(minuteur); // ~10 min ; le rattrapage serveur prend ensuite le relais
+    };
+    verifier();
+    const minuteur = setInterval(() => {
+      essais += 1;
+      if (essais > 40 && essais % 8 !== 0) return; // passé ~2 min, un essai toutes les 30 secondes environ
+      verifier();
+      if (essais >= 160) {
+        clearInterval(minuteur); // ~10 min ; le rattrapage serveur prend ensuite le relais
+        setAttenteLongue(true);
+      }
     }, POLL_INTERVAL_MS);
-    return () => clearInterval(minuteur);
-  }, [session, chargerTout]);
+    const auRetour = () => {
+      if (document.visibilityState !== "hidden") verifier();
+    };
+    document.addEventListener("visibilitychange", auRetour);
+    return () => {
+      arrete = true;
+      clearInterval(minuteur);
+      document.removeEventListener("visibilitychange", auRetour);
+    };
+  }, [commandeSuivie, session, relance, lireCommande, appliquerStatut]);
 
   // Validité du QR (5 minutes) : compte à rebours ; à zéro, le QR est MASQUÉ (plus scannable depuis la page) et le bouton est proposé de nouveau.
   // L'interrogation du statut continue : un paiement réussi, même confirmé après ce délai, est crédité par le serveur et s'affiche ici.
@@ -181,6 +248,8 @@ export default function PremiumClient({ orangeActif = false }) {
 
   const genererPaiement = async () => {
     if (!session || !boutique) return;
+    achatCommence.current = true;
+    setRetour(null);
     setErreurAchat("");
     setStatutAchat("chargement");
 
@@ -216,6 +285,7 @@ export default function PremiumClient({ orangeActif = false }) {
           const statusData = await statusRes.json().catch(() => ({}));
 
           if (statusData.status === "success") {
+            if (typeof statusData.solde === "number") setSoldeJetons(statusData.solde);
             setStatutAchat("succes");
             arreterSondage();
             chargerTout();
@@ -265,9 +335,15 @@ export default function PremiumClient({ orangeActif = false }) {
   );
 
   const nouvelAchat = () => {
+    arreterSondage();
     setPaiement(null);
     setStatutAchat("inactif");
+    setRetour(null);
+    setAttenteLongue(false);
     setErreurAchat("");
+    setErreurActivation("");
+    // Retire ?statut=…&commande=… : recharger la page ne doit pas réafficher l'ancien retour.
+    window.history.replaceState(null, "", window.location.pathname);
   };
 
   const activerPremium = async () => {
@@ -286,6 +362,11 @@ export default function PremiumClient({ orangeActif = false }) {
 
   const jetonsRequis = taux?.jetons_requis_premium_an ?? null;
   const soldeSuffisant = jetonsRequis != null && soldeJetons >= jetonsRequis;
+  const jetonsAjoutes = statutAchat === "succes" ? paiement?.quantiteJetons : retour?.jetons;
+  const paiementValide = statutAchat === "succes" || retour?.etat === "succes";
+  const aConfirmer = retour?.etat === "verification" && statutAchat === "inactif";
+  const activationPossible = !chargement && Boolean(boutique) && !premiumActif && soldeSuffisant;
+  const phraseAjout = jetonsAjoutes === 1 ? "Votre jeton a été ajouté" : jetonsAjoutes ? `Vos ${jetonsAjoutes} jetons ont été ajoutés` : "Vos jetons ont été ajoutés";
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 px-4 py-12 sm:py-16">
@@ -316,6 +397,56 @@ export default function PremiumClient({ orangeActif = false }) {
             <p className="text-sm text-center text-gray-500 dark:text-gray-400 py-4">
               Connectez-vous pour gérer les jetons de votre boutique.
             </p>
+          ) : paiementValide ? (
+            <PaiementValide message={`${phraseAjout}. Nouveau solde : ${soldeJetons} jeton${soldeJetons > 1 ? "s" : ""}.`}>
+              {premiumActif && <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-1">Premium Locaux est actif.</p>}
+              {activationPossible && (
+                <>
+                  <button
+                    type="button"
+                    onClick={activerPremium}
+                    disabled={activationEnCours}
+                    className="w-full py-3.5 px-6 rounded-2xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition-colors"
+                  >
+                    {activationEnCours ? (
+                      <span className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin"></span>
+                    ) : (
+                      <i className="fa-solid fa-crown"></i>
+                    )}
+                    Activer Premium
+                  </button>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-1">Utilise {jetonsRequis} jetons.</p>
+                </>
+              )}
+              {erreurActivation && <p className="text-xs text-red-600 dark:text-red-400">{erreurActivation}</p>}
+              <button type="button" onClick={nouvelAchat} className={BOUTON_PRINCIPAL}>
+                Acheter d&apos;autres jetons
+              </button>
+              <Link href="/" className={BOUTON_SECONDAIRE}>
+                Aller à l&apos;accueil
+              </Link>
+            </PaiementValide>
+          ) : aConfirmer ? (
+            <PaiementAConfirmer
+              enAttente={!attenteLongue}
+              message={attenteLongue ? "La confirmation prend plus de temps que prévu : revenez sur cette page plus tard." : undefined}
+            >
+              {attenteLongue && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttenteLongue(false);
+                    setRelance((n) => n + 1);
+                  }}
+                  className={BOUTON_PRINCIPAL}
+                >
+                  Vérifier à nouveau
+                </button>
+              )}
+              <Link href="/" className={BOUTON_SECONDAIRE}>
+                Aller à l&apos;accueil
+              </Link>
+            </PaiementAConfirmer>
           ) : chargement ? (
             <div className="text-center py-10">
               <span className="w-6 h-6 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
@@ -395,42 +526,18 @@ export default function PremiumClient({ orangeActif = false }) {
               <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
                 <p className="text-sm font-bold text-gray-900 dark:text-white mb-3">Acheter des jetons</p>
 
-                {retour && (
-                  <div
-                    className={`mb-3 rounded-xl px-3 py-2.5 text-xs font-bold ${
-                      retour.etat === "succes"
-                        ? "bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400"
-                        : retour.etat === "verification"
-                          ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
-                          : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
-                    }`}
-                    role="status"
-                  >
-                    {retour.etat === "verification" && "Paiement en cours de confirmation. Ne payez pas une deuxième fois."}
-                    {retour.etat === "succes" && `Paiement reçu : vos jetons ont été crédités. Nouveau solde : ${soldeJetons}.`}
-                    {retour.etat === "echec" && "Le paiement n'a pas abouti. Vous pouvez recommencer."}
-                    {retour.etat === "annule" && "Paiement annulé. Aucun montant n'a été débité."}
-                  </div>
+                {retour?.etat === "recent" && (
+                  <p className="mb-3 rounded-xl px-3 py-2.5 text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" role="status">
+                    Vous venez de payer ? Ne payez pas une deuxième fois : attendez, cette page se met à jour toute seule.
+                  </p>
+                )}
+                {(retour?.etat === "echec" || retour?.etat === "annule") && statutAchat === "inactif" && (
+                  <p className="mb-3 rounded-xl px-3 py-2.5 text-xs font-bold bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" role="status">
+                    {retour.etat === "echec" ? "Le paiement n'a pas abouti. Vous pouvez recommencer." : "Paiement annulé. Aucun montant n'a été débité."}
+                  </p>
                 )}
 
-                {statutAchat === "succes" ? (
-                  <div className="text-center py-4">
-                    <div className="w-12 h-12 bg-green-50 dark:bg-green-950/40 text-green-600 dark:text-green-400 rounded-xl flex items-center justify-center mx-auto mb-3 text-lg">
-                      <i className="fa-solid fa-check"></i>
-                    </div>
-                    <p className="text-sm font-bold text-gray-900 dark:text-white">Paiement reçu</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-3">
-                      Vos jetons ont été crédités. Nouveau solde : {soldeJetons} jeton{soldeJetons > 1 ? "s" : ""}.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={nouvelAchat}
-                      className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                    >
-                      Acheter d&apos;autres jetons
-                    </button>
-                  </div>
-                ) : statutAchat === "attente" && paiement ? (
+                {statutAchat === "attente" && paiement ? (
                   <AttentePaiementQr
                     paiement={paiement}
                     resume={`${paiement.quantiteJetons} jeton${paiement.quantiteJetons > 1 ? "s" : ""} · ${paiement.montantXof} FCFA`}

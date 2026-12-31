@@ -25,7 +25,7 @@ function evaluer(fichier, modulesRelatifs = {}) {
 }
 const charger = async () => {
   const validite = evaluer("src/lib/validiteQr.js");
-  return evaluer("src/components/AttentePaiementQr.jsx", { "../lib/validiteQr": validite });
+  return evaluer("src/components/AttentePaiementQr.jsx", { "../lib/validiteQr": validite, "./EcransPaiement": evaluer("src/components/EcransPaiement.jsx") });
 };
 const PAIEMENT = {
   qrId: "QR1",
@@ -140,7 +140,7 @@ test.describe("rendu sur téléphone : bouton, puis QR visible juste dessous", (
       expect(succes).toBeGreaterThan(-1);
       expect(attente).toBeGreaterThan(succes);
       const titre = s.slice(succes, attente);
-      expect(titre).toMatch(/Paiement (reçu|confirmé)/);
+      expect(titre).toMatch(/<PaiementValide|Paiement (reçu|confirmé)/);
     }
   });
 });
