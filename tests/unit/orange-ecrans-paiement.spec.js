@@ -249,17 +249,131 @@ for (const appareil of Object.keys(APPAREILS)) {
       }
     });
 
-    test("inscription payée il y a longtemps : écran habituel « Vous êtes inscrit », sans bouton de paiement", async ({ browser }) => {
+    // Entrée dans la formation : un inscrit ne revoit ni la page d'achat ni « Paiement validé ».
+    const MODULES = "/formation-redaction-cv/modules";
+    const navigations = (page) => page.evaluate(() => window.__navigations || []);
+    const entreDansLaFormation = async (page) => {
+      await expect.poll(() => navigations(page)).toEqual([["replace", MODULES]]);
+      await expect(page.getByTestId("paiement-valide")).toHaveCount(0);
+      await sansPaiementPossible(page);
+    };
+    const inscrit = (payeLe) => ({ id: "I4", paye: true, paye_le: payeLe, certifie: false });
+    const reussi = (payeLe) => ({ status: "success", certifie: false, payeLe, prixXof: 10 });
+    const ILYALONGTEMPS = "2026-01-02T10:00:00Z";
+
+    test("déjà inscrit : lien rouvert, autre appareil, ancien lien de retour ou serveur en panne → directement dans la formation", async ({ browser }) => {
+      for (const [chemin, payeLe, reponse] of [
+        ["/formation-redaction-cv", ILYALONGTEMPS, { json: reussi(ILYALONGTEMPS) }],
+        ["/formation-redaction-cv", new Date().toISOString(), { json: reussi(new Date().toISOString()) }], // payé à l'instant, sur un autre appareil
+        ["/formation-redaction-cv?statut=succes&commande=I4", ILYALONGTEMPS, { json: reussi(ILYALONGTEMPS) }],
+        ["/formation-redaction-cv?statut=annule&commande=I4", ILYALONGTEMPS, { json: reussi(ILYALONGTEMPS) }],
+        ["/formation-redaction-cv", ILYALONGTEMPS, { status: 500, json: { error: "panne" } }],
+      ]) {
+        const m = await ouvrir(browser, appareil, { page: PAGE, chemin, etat: { auth: AUTH, inscription: inscrit(payeLe) }, reponses: () => reponse });
+        await entreDansLaFormation(m.page);
+        expect(m.erreurs).toEqual([]);
+        await m.fermer();
+      }
+    });
+
+    test("retour de Max it : « Paiement validé » une seule fois ; page rechargée → formation", async ({ browser }) => {
+      const payeLe = new Date().toISOString();
       const m = await ouvrir(browser, appareil, {
         page: PAGE,
-        chemin: "/formation-redaction-cv",
-        etat: { auth: AUTH, inscription: { id: "I4", paye: true, paye_le: "2026-01-02T10:00:00Z", certifie: false } },
-        reponses: () => ({ json: { status: "success", payeLe: "2026-01-02T10:00:00Z", prixXof: 15000 } }),
+        chemin: "/formation-redaction-cv?statut=succes&commande=I4",
+        etat: { auth: AUTH, inscription: inscrit(payeLe) },
+        reponses: () => ({ json: reussi(payeLe) }),
       });
-      await expect(m.page.getByText("Vous êtes inscrit à la formation", { exact: true })).toBeVisible();
-      await expect(m.page.getByTestId("paiement-valide")).toHaveCount(0);
-      await sansPaiementPossible(m.page);
+      await expect(m.page.getByTestId("paiement-valide")).toContainText("Vous êtes inscrit");
+      await expect(m.page.getByRole("link", { name: "Commencer la formation" })).toHaveAttribute("href", MODULES);
+      expect(await navigations(m.page)).toEqual([]);
+      await m.page.reload();
+      await entreDansLaFormation(m.page);
       await m.fermer();
+    });
+
+    for (const [cas, rechargeAvantSucces] of [["QR resté à l'écran", false], ["onglet rechargé sans retour d'Orange", true]]) {
+      test(`achat lancé ici, ${cas} : « Paiement validé » une fois, puis formation au rechargement`, async ({ browser }) => {
+        let statut = attente();
+        const etat = { auth: AUTH, inscription: null };
+        const m = await ouvrir(browser, appareil, {
+          page: PAGE,
+          chemin: "/formation-redaction-cv",
+          etat,
+          reponses: (url, methode) => ({ json: methode === "POST" ? { ...LIENS, inscriptionId: "I4", montantXof: 10 } : statut }),
+        });
+        await boutonPaiement(m.page).click();
+        await expect(m.page.getByTestId("qr-paiement")).toBeVisible();
+        const payeLe = new Date().toISOString();
+        statut = reussi(payeLe);
+        etat.inscription = inscrit(payeLe);
+        if (rechargeAvantSucces) await m.page.reload();
+        else await m.page.clock.runFor(4100);
+        await expect(m.page.getByTestId("paiement-valide")).toContainText("Vous êtes inscrit");
+        expect(await navigations(m.page)).toEqual([]);
+        await m.page.reload();
+        await entreDansLaFormation(m.page);
+        await m.fermer();
+      });
+    }
+
+    for (const [cas, annonce] of [["Orange a annoncé le paiement", true], ["Orange n'a encore rien annoncé", false]]) {
+      test(`pas encore confirmé (${cas}) : aucune entrée dans la formation, même après rechargement ; puis « Paiement validé »`, async ({ browser }) => {
+        let statut = attente({ paiementAnnonce: annonce });
+        const etat = { auth: AUTH, inscription: { id: "I6", paye: false, provider_reference: "QR" } };
+        const m = await ouvrir(browser, appareil, { page: PAGE, chemin: "/formation-redaction-cv?statut=succes&commande=I6", etat, reponses: () => ({ json: statut }) });
+        const enAttente = async () => {
+          await expect(m.page.getByTestId("paiement-a-confirmer")).toBeVisible();
+          await m.page.clock.runFor(12000);
+          expect(await navigations(m.page)).toEqual([]);
+          await expect(m.page.getByTestId("paiement-valide")).toHaveCount(0);
+          await sansPaiementPossible(m.page);
+        };
+        await enAttente();
+        await m.page.reload();
+        await enAttente();
+        const payeLe = new Date().toISOString();
+        statut = reussi(payeLe);
+        etat.inscription = inscrit(payeLe);
+        await m.page.clock.runFor(4100);
+        await expect(m.page.getByTestId("paiement-valide")).toContainText("Vous êtes inscrit");
+        expect(await navigations(m.page)).toEqual([]);
+        await m.fermer();
+      });
+    }
+
+    test("compte non inscrit : la page d'achat reste, aucune entrée forcée", async ({ browser }) => {
+      for (const inscription of [null, { id: "I5", paye: false, provider_reference: null }]) {
+        const m = await ouvrir(browser, appareil, {
+          page: PAGE,
+          chemin: "/formation-redaction-cv",
+          etat: { auth: AUTH, inscription },
+          reponses: () => ({ json: attente() }),
+        });
+        await expect(boutonPaiement(m.page)).toBeVisible();
+        expect(await navigations(m.page)).toEqual([]);
+        await m.fermer();
+      }
+    });
+
+    test("page des modules : un inscrit revient vers la liste des formations, pas vers la page d'achat (pas de boucle)", async ({ browser }) => {
+      for (const [inscription, lien, certifie] of [
+        [{ paye: true, certifie: true }, "/formations", true],
+        [{ paye: true, certifie: false }, "/formations", false],
+        [null, "/formation-redaction-cv", false],
+      ]) {
+        const m = await ouvrir(browser, appareil, {
+          page: "@/app/formation-redaction-cv/modules/ModulesFormationCvClient",
+          chemin: MODULES,
+          etat: { auth: AUTH, inscription, modules: [{ id: "m1", titre: "Structure du CV", ordre: 1 }] },
+          reponses: () => ({ json: {} }),
+        });
+        await expect(m.page.getByRole("heading", { name: "Structure du CV" })).toBeVisible();
+        await expect(m.page.locator("a", { hasText: /^Formation/ })).toHaveAttribute("href", lien);
+        await expect(m.page.getByText("Vous êtes certifié « Rédacteur CV ».")).toHaveCount(certifie ? 1 : 0);
+        expect(m.erreurs).toEqual([]);
+        await m.fermer();
+      }
     });
   });
 }

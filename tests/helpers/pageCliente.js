@@ -21,7 +21,18 @@ const REMPLACEMENTS = {
       d.premium = { date_expiration: new Date(Date.now() + 31536000000).toISOString() };
       d.solde -= d.taux.jetons_requis_premium_an;
     };`,
-  "@/lib/formationCvData": `exports.obtenirMonInscriptionFormationCv = async () => window.__etat.inscription;`,
+  "@/lib/formationCvData": `
+    exports.obtenirMonInscriptionFormationCv = async () => window.__etat.inscription;
+    exports.obtenirModulesFormationCv = async () => window.__etat.modules || [];
+    exports.obtenirMaProgressionFormationCv = async () => window.__etat.progression || [];`,
+  // Les navigations sont notées dans window.__navigations et l'adresse change, sans recharger la page.
+  "next/navigation": `
+    const aller = (mode) => (url) => {
+      (window.__navigations = window.__navigations || []).push([mode, url]);
+      window.history[mode === "replace" ? "replaceState" : "pushState"](null, "", url);
+    };
+    const routeur = { replace: aller("replace"), push: aller("push") };
+    exports.useRouter = () => routeur;`,
   "next/link": `
     const React = require("react");
     exports.__esModule = true;

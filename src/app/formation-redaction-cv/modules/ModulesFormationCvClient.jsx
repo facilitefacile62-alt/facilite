@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { obtenirModulesFormationCv, obtenirMaProgressionFormationCv } from "@/lib/formationCvData";
+import { obtenirModulesFormationCv, obtenirMaProgressionFormationCv, obtenirMonInscriptionFormationCv } from "@/lib/formationCvData";
 
 // Accès temporairement ouvert à tout compte connecté (demande explicite de
 // l'utilisateur, migration 20260925160000) : pas de vérification paye ici,
@@ -15,6 +15,7 @@ export default function ModulesFormationCvClient() {
   const [chargement, setChargement] = useState(true);
   const [modules, setModules] = useState([]);
   const [progression, setProgression] = useState([]);
+  const [inscription, setInscription] = useState(null);
   const [erreur, setErreur] = useState("");
 
   const chargerTout = useCallback(async () => {
@@ -25,12 +26,14 @@ export default function ModulesFormationCvClient() {
     setChargement(true);
     setErreur("");
     try {
-      const [listeModules, maProgression] = await Promise.all([
+      const [listeModules, maProgression, monInscription] = await Promise.all([
         obtenirModulesFormationCv(),
         obtenirMaProgressionFormationCv(),
+        obtenirMonInscriptionFormationCv().catch(() => null), // sert au lien de retour et à la mention « certifié »
       ]);
       setModules(listeModules);
       setProgression(maProgression);
+      setInscription(monInscription);
     } catch (err) {
       setErreur(err.message || "Impossible de charger les modules.");
     } finally {
@@ -48,12 +51,13 @@ export default function ModulesFormationCvClient() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 px-4 py-10 sm:py-14">
       <div className="max-w-7xl mx-auto">
+        {/* Un inscrit serait renvoyé ici par la page d'achat : son retour va à la liste des formations. */}
         <Link
-          href="/formation-redaction-cv"
+          href={inscription?.paye ? "/formations" : "/formation-redaction-cv"}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 mb-6"
         >
           <i className="fa-solid fa-arrow-left"></i>
-          <span>Formation Rédaction de CV</span>
+          <span>{inscription?.paye ? "Formations" : "Formation Rédaction de CV"}</span>
         </Link>
 
         <div className="mb-8">
@@ -62,6 +66,9 @@ export default function ModulesFormationCvClient() {
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
               {totalReussis} / {modules.length} module{modules.length > 1 ? "s" : ""} validé{totalReussis > 1 ? "s" : ""}
             </p>
+          )}
+          {inscription?.certifie && (
+            <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1">Vous êtes certifié « Rédacteur CV ».</p>
           )}
         </div>
 

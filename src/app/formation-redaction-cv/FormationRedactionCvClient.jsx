@@ -7,6 +7,7 @@ import { PaiementAConfirmer, PaiementValide, BOUTON_PRINCIPAL, BOUTON_SECONDAIRE
 import { secondesRestantes } from "@/lib/validiteQr";
 import { aideBoutonPaiement, libelleBoutonPaiement } from "@/lib/ouvertureAppPaiement";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { estDansAppPlay } from "@/lib/contextePlay";
 import { obtenirMonInscriptionFormationCv } from "@/lib/formationCvData";
@@ -24,7 +25,31 @@ import { obtenirMonInscriptionFormationCv } from "@/lib/formationCvData";
 // Google).
 const MONTANT_XOF = 15000; // prix normal ; le serveur renvoie le prix réel du compte (10 F pour un compte de test)
 const POLL_INTERVAL_MS = 4000;
-const PAYE_RECEMMENT_MS = 15 * 60_000; // page rouverte peu après le paiement : on montre encore « Paiement validé »
+const PAYE_RECEMMENT_MS = 15 * 60_000; // « juste après le paiement » : au-delà, un inscrit entre directement dans la formation
+const DANS_LA_FORMATION = "/formation-redaction-cv/modules";
+// Mémoire de CET appareil : un achat lancé ici et pas encore annoncé ; « Paiement validé » déjà montré.
+const CLE_ACHAT = "facilite_formation_cv_achat";
+const CLE_SUCCES_VU = "facilite_formation_cv_succes_vu";
+
+function noter(cle) {
+  try {
+    localStorage.setItem(cle, String(Date.now()));
+  } catch {
+    // Stockage refusé (navigation privée) : l'écran de succès pourra reparaître, rien d'autre.
+  }
+}
+function oublier(cle) {
+  try {
+    localStorage.removeItem(cle);
+  } catch {}
+}
+function noteRecente(cle) {
+  try {
+    return Date.now() - Number(localStorage.getItem(cle) || 0) < PAYE_RECEMMENT_MS;
+  } catch {
+    return false;
+  }
+}
 
 const CONTENU_FORMATION = [
   "Structurer un CV qui retient l'attention en moins de 10 secondes",
@@ -33,12 +58,9 @@ const CONTENU_FORMATION = [
   "Adapter son CV à chaque offre plutôt qu'un modèle unique",
 ];
 
-function formatDateFr(iso) {
-  return new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-}
-
 export default function FormationRedactionCvClient({ orangeActif = false }) {
-  const { user, session } = useAuth();
+  const { user, session, loading: connexionEnCours } = useAuth();
+  const router = useRouter();
 
   // Même raisonnement que PremiumClient.jsx : document.referrer/sessionStorage
   // ne peuvent pas être lus au rendu serveur, useSyncExternalStore évite
@@ -70,6 +92,8 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
   const [relance, setRelance] = useState(0); // « Vérifier à nouveau »
   const retourLu = useRef(false);
   const achatCommence = useRef(false);
+  const succesMontre = useRef(false);
+  const [statutLu, setStatutLu] = useState(false); // premier état de l'inscription reçu du serveur (ou lecture ratée)
 
   const chargerTout = useCallback(async () => {
     if (!user?.id) {
@@ -113,15 +137,31 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
     return res.json().catch(() => ({}));
   }, [session]);
 
+  // « Paiement validé » une seule fois, juste après le paiement ; sinon l'inscrit entre directement dans la formation.
+  const paiementConfirme = useCallback(
+    (payeLe) => {
+      if (succesMontre.current) return;
+      if (Date.now() - Date.parse(payeLe) < PAYE_RECEMMENT_MS && !noteRecente(CLE_SUCCES_VU)) {
+        succesMontre.current = true;
+        noter(CLE_SUCCES_VU);
+        oublier(CLE_ACHAT);
+        setRetour({ etat: "succes" });
+      } else {
+        setRetour(null);
+      }
+      chargerTout();
+    },
+    [chargerTout]
+  );
+
   // Vrai si le paiement est validé.
   const appliquerStatut = useCallback(
     (data) => {
       if (data.status !== "success") return false;
-      setRetour({ etat: "succes" });
-      chargerTout();
+      paiementConfirme(data.payeLe);
       return true;
     },
-    [chargerTout]
+    [paiementConfirme]
   );
 
   // À l'ouverture de la page, une seule fois : prix du compte, retour depuis Orange, ou paiement des dernières minutes.
@@ -137,11 +177,14 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
         if (typeof data.prixXof === "number") setPrixXof(data.prixXof);
         if (achatCommence.current) return;
         if (data.status === "success") {
-          if (statut || Date.now() - Date.parse(data.payeLe) < PAYE_RECEMMENT_MS) appliquerStatut(data);
+          // Retour depuis Orange, ou achat lancé sur cet appareil (onglet rechargé) : on l'annonce. Sinon : déjà inscrit.
+          if (statut === "succes" || noteRecente(CLE_ACHAT)) appliquerStatut(data);
+          else setRetour(null);
         } else if (data.paiementAnnonce) setRetour({ etat: "verification" });
         else if (!statut && data.qrRecent) setRetour({ etat: "recent" });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setStatutLu(true));
   }, [session, lireStatut, appliquerStatut]);
 
   // Tant que ce paiement n'est pas tranché : la page le redemande toute seule, et tout de suite quand le client y revient.
@@ -224,6 +267,8 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
         return;
       }
 
+      noter(CLE_ACHAT);
+      oublier(CLE_SUCCES_VU);
       setPaiement(data);
       setQrExpire(false);
       setConfirmationEnCours(false);
@@ -239,6 +284,9 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
           const statusData = await statusRes.json().catch(() => ({}));
 
           if (statusData.status === "success") {
+            succesMontre.current = true;
+            noter(CLE_SUCCES_VU);
+            oublier(CLE_ACHAT);
             setStatutAchat("succes");
             arreterSondage();
             chargerTout();
@@ -290,6 +338,19 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
     setErreurAchat("");
   };
 
+  const afficheSucces = statutAchat === "succes" || retour?.etat === "succes";
+  // Déjà inscrit et rien à annoncer : directement dans la formation (« replace » : le bouton retour ne renvoie pas ici).
+  const entrer = Boolean(user && inscription?.paye && statutLu && !afficheSucces && !dansAppPlay);
+  useEffect(() => {
+    if (entrer) router.replace(DANS_LA_FORMATION);
+  }, [entrer, router]);
+
+  const enAttente = (
+    <div className="text-center py-10" data-testid="attente-page">
+      <span className="w-6 h-6 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 px-4 py-12 sm:py-16">
       <div className="max-w-xl mx-auto">
@@ -324,6 +385,8 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
                 Cette formation n&apos;est pas proposée ici pour le moment.
               </p>
             </div>
+          ) : connexionEnCours ? (
+            enAttente
           ) : !user ? (
             <div className="text-center py-6">
               <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
@@ -336,15 +399,17 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
                 Se connecter
               </Link>
             </div>
-          ) : statutAchat === "succes" || retour?.etat === "succes" ? (
+          ) : afficheSucces ? (
             <PaiementValide message="Vous êtes inscrit à la formation Rédaction de CV.">
-              <Link href="/formation-redaction-cv/modules" className={BOUTON_PRINCIPAL}>
+              <Link href={DANS_LA_FORMATION} className={BOUTON_PRINCIPAL}>
                 Commencer la formation
               </Link>
               <Link href="/" className={BOUTON_SECONDAIRE}>
                 Aller à l&apos;accueil
               </Link>
             </PaiementValide>
+          ) : inscription?.paye ? (
+            enAttente
           ) : retour?.etat === "verification" && statutAchat === "inactif" ? (
             <PaiementAConfirmer
               enAttente={!attenteLongue}
@@ -367,26 +432,9 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
               </Link>
             </PaiementAConfirmer>
           ) : chargement ? (
-            <div className="text-center py-10">
-              <span className="w-6 h-6 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
-            </div>
+            enAttente
           ) : erreurChargement ? (
             <p className="text-xs text-red-600 dark:text-red-400 text-center py-4">{erreurChargement}</p>
-          ) : inscription?.paye ? (
-            <div className="text-center py-6 space-y-3">
-              <div className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center mx-auto text-lg">
-                <i className="fa-solid fa-check"></i>
-              </div>
-              <p className="text-sm font-black text-gray-900 dark:text-white">
-                Vous êtes inscrit à la formation
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                Payé le {formatDateFr(inscription.paye_le)}.
-                {inscription.certifie
-                  ? " Vous êtes certifié «Rédacteur CV»."
-                  : " La liste des modules arrive dans un prochain écran."}
-              </p>
-            </div>
           ) : (
             <div className="space-y-6">
               {/* Contenu de la formation */}
