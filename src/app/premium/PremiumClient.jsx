@@ -75,6 +75,7 @@ export default function PremiumClient({ orangeActif = false }) {
   // elle ne crédite jamais sur la seule foi de ce retour (seule la confirmation serveur auprès d'Orange crédite).
   const [retour, setRetour] = useState(null); // { statut, etat: "verification" | "succes" | "echec" | "annule" }
   const [qrExpire, setQrExpire] = useState(false);
+  const [confirmationEnCours, setConfirmationEnCours] = useState(false); // Orange a annoncé le paiement, pas encore confirmé
   const [reste, setReste] = useState(null); // secondes restantes avant la fin de validité du QR affiché
   const interrogerRef = useRef(null);
 
@@ -142,6 +143,7 @@ export default function PremiumClient({ orangeActif = false }) {
     let essais = 0;
     const minuteur = setInterval(async () => {
       essais += 1;
+      if (essais > 40 && essais % 8 !== 0) return; // passé ~2 min, un essai toutes les 30 secondes environ
       try {
         const res = await fetch(`/api/pay/jetons-checkout?transactionId=${encodeURIComponent(commande)}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         const data = await res.json().catch(() => ({}));
@@ -156,7 +158,7 @@ export default function PremiumClient({ orangeActif = false }) {
       } catch {
         // Panne passagère : on réessaie au prochain tour.
       }
-      if (essais >= 40) clearInterval(minuteur); // ~2 min ; le rattrapage serveur prend ensuite le relais
+      if (essais >= 160) clearInterval(minuteur); // ~10 min ; le rattrapage serveur prend ensuite le relais
     }, POLL_INTERVAL_MS);
     return () => clearInterval(minuteur);
   }, [session, chargerTout]);
@@ -201,6 +203,7 @@ export default function PremiumClient({ orangeActif = false }) {
 
       setPaiement(data);
       setQrExpire(false);
+      setConfirmationEnCours(false);
       setReste(data.validForSeconds ?? null);
       setStatutAchat("attente");
 
@@ -219,6 +222,8 @@ export default function PremiumClient({ orangeActif = false }) {
           } else if (statusData.status === "failed") {
             setStatutAchat("echec");
             arreterSondage();
+          } else if (statusData.paiementAnnonce) {
+            setConfirmationEnCours(true);
           }
         } catch {
           // Panne réseau passagère du sondage : ne casse pas l'affichage,
@@ -401,8 +406,8 @@ export default function PremiumClient({ orangeActif = false }) {
                     }`}
                     role="status"
                   >
-                    {retour.etat === "verification" && "Vérification de votre paiement auprès d'Orange Money…"}
-                    {retour.etat === "succes" && "Paiement confirmé : vos jetons ont été crédités."}
+                    {retour.etat === "verification" && "Paiement en cours de confirmation. Ne payez pas une deuxième fois."}
+                    {retour.etat === "succes" && `Paiement reçu : vos jetons ont été crédités. Nouveau solde : ${soldeJetons}.`}
                     {retour.etat === "echec" && "Le paiement n'a pas abouti. Vous pouvez recommencer."}
                     {retour.etat === "annule" && "Paiement annulé. Aucun montant n'a été débité."}
                   </div>
@@ -413,9 +418,9 @@ export default function PremiumClient({ orangeActif = false }) {
                     <div className="w-12 h-12 bg-green-50 dark:bg-green-950/40 text-green-600 dark:text-green-400 rounded-xl flex items-center justify-center mx-auto mb-3 text-lg">
                       <i className="fa-solid fa-check"></i>
                     </div>
-                    <p className="text-sm font-bold text-gray-900 dark:text-white">Paiement confirmé</p>
+                    <p className="text-sm font-bold text-gray-900 dark:text-white">Paiement reçu</p>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 mb-3">
-                      Vos jetons ont été crédités.
+                      Vos jetons ont été crédités. Nouveau solde : {soldeJetons} jeton{soldeJetons > 1 ? "s" : ""}.
                     </p>
                     <button
                       type="button"
@@ -432,6 +437,7 @@ export default function PremiumClient({ orangeActif = false }) {
                     estMobile={estMobile}
                     reste={reste}
                     qrExpire={qrExpire}
+                    confirmationEnCours={confirmationEnCours}
                     libelleBoutonOrdinateur="Générer mon QR de paiement Orange Money"
                     boutonRecommencer={renderBoutonGenerer()}
                   />

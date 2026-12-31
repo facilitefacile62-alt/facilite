@@ -415,6 +415,9 @@ export function jetonCallbackValide(jetonRecu, empreinteStockee) {
 // INITIATED, PENDING, PRE_INITIATED) et tout statut inconnu = « en attente » : on ne change rien. Seul SUCCESS est « payé ».
 const STATUTS_ECHEC = new Set(["FAILED", "CANCELLED", "CANCELED", "REJECTED", "EXPIRED"]);
 
+/** Le statut est-il un échec final (FAILED, CANCELLED, REJECTED…) ? */
+export const estStatutEchec = (statut) => STATUTS_ECHEC.has(String(statut ?? "").toUpperCase());
+
 /**
  * Juge la réponse de recherche de transaction d'Orange face à la commande.
  * Retourne { etat, raison } avec etat ∈ "succes" | "echec" | "attente" | "incoherent".
@@ -522,7 +525,8 @@ export async function rechercherTransactionOrange({ transactionId, reference } =
     const statutRecherche = String(trouvee.status ?? "").toUpperCase();
     // Les deux sources doivent dire SUCCESS ; sinon on garde le statut non-SUCCESS (attente ou échec), jamais SUCCESS.
     const status = statutFinal === "SUCCESS" && statutRecherche === "SUCCESS" ? "SUCCESS" : statutFinal !== "SUCCESS" ? statutFinal : statutRecherche;
-    return { status, reference: trouvee.reference ?? null, amount: trouvee.amount ?? null, transactionId: idFinal, source: "recherche+statut" };
+    // `detail` : ce que chacune des deux sources a répondu, pour les journaux (31/12/2026 : on ne savait pas laquelle avait dit « échec »).
+    return { status, reference: trouvee.reference ?? null, amount: trouvee.amount ?? null, transactionId: idFinal, source: "recherche+statut", detail: { recherche: statutRecherche, statut: statutFinal } };
   }
   if (rechercheIndisponible) {
     console.error("[orange-money] recherche de transactions refusée par Orange : paiement laissé en attente, rien de crédité.");

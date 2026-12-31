@@ -47,7 +47,9 @@ async function payer(route, userId) {
     "@/lib/env": { SUPABASE_URL: "http://base.test", SUPABASE_ANON_KEY: "cle-test" },
     "@/lib/supabaseAdmin": { getSupabaseAdmin: () => base },
     "@/lib/sentryAlert": { captureCriticalPaymentError: () => {} },
-    "@/lib/formationCvPaiement": { MONTANT_FORMATION_CV_XOF: 15000 },
+    "@/lib/formationCvPaiement": { MONTANT_FORMATION_CV_XOF: 15000, appliquerConfirmationInscription: async () => ({}) },
+    "@/lib/jetonsPaiement": { appliquerConfirmationAchat: async () => ({}) },
+    "@/lib/suiviPaiementOrange": { suivreCommandeEnAttente: async () => ({}) },
     "@/lib/prixTestOrange": transpiler("src/lib/prixTestOrange.js", {}),
     "@/lib/orangeOuverture": reglePaiement(),
     "@/lib/orangeMoney": {

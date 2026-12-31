@@ -6,15 +6,28 @@ import { formaterCompteARebours, phraseTempsEcoule, texteValidite } from "../lib
  * Tant que le paiement n'est ni confirmé ni expiré, le QR reste VISIBLE. Téléphone : « Ouvrir MAXIT » (compact), directement dessous le QR avec
  * « Un autre téléphone ? Scannez ce code avec Max it », puis « Ouvrir Orange Money » (discret), puis l'état d'attente. Ordinateur : le QR d'abord,
  * puis « Scannez ce QR code… » et les deux boutons. Le QR ne disparaît qu'au paiement confirmé (la page affiche
- * alors « Paiement confirmé » à la place de ce composant) ou à l'expiration des 5 minutes : il est alors masqué, avec la phrase « Le temps est
- * écoulé… » et le bouton pour recommencer.
+ * alors le succès à la place de ce composant), à l'expiration des 5 minutes (il est alors masqué, avec « QR code expiré » et le bouton pour
+ * recommencer), ou dès qu'Orange annonce un paiement pas encore confirmé (`confirmationEnCours` : plus de QR ni de bouton, pour que le
+ * client ne paie pas deux fois).
  */
-export default function AttentePaiementQr({ paiement, resume, estMobile, reste, qrExpire, libelleBoutonOrdinateur, boutonRecommencer, onNouveauCode }) {
+export default function AttentePaiementQr({ paiement, resume, estMobile, reste, qrExpire, confirmationEnCours, libelleBoutonOrdinateur, boutonRecommencer, onNouveauCode }) {
+  if (confirmationEnCours) {
+    return (
+      <div className="text-center py-4" data-testid="paiement-a-confirmer" role="status">
+        <span className="inline-block w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></span>
+        <p className="text-sm font-bold text-gray-900 dark:text-white mt-3">Paiement en cours de confirmation</p>
+        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">Ne payez pas une deuxième fois. Cette page se met à jour toute seule.</p>
+      </div>
+    );
+  }
+
   if (qrExpire) {
     return (
       <div className="text-center py-3" data-testid="paiement-expire">
+        <p className="text-sm font-black text-gray-900 dark:text-white mb-1">QR code expiré</p>
         <p className="text-sm font-bold text-gray-900 dark:text-white mb-3">{phraseTempsEcoule(estMobile, libelleBoutonOrdinateur)}</p>
         {boutonRecommencer}
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Vous avez déjà payé ? Ne payez pas une deuxième fois : regardez d&apos;abord votre historique Max it.</p>
       </div>
     );
   }

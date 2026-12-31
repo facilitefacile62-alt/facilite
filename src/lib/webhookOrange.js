@@ -1,5 +1,6 @@
 import {
   controlerBasicCallback,
+  estStatutEchec,
   evaluerConfirmationOrange,
   hasherJetonCallback,
   jetonCallbackValide,
@@ -25,10 +26,17 @@ async function alerteReelle(...args) {
 //  - un 2xx marque la notification livrée (202 au corps VIDE recommandé) ; un 4xx est un REFUS DÉFINITIF, sans nouvel essai ;
 //    un 5xx ou un délai dépassé déclenche de nouveaux essais avec attente croissante. Règle appliquée ici : 4xx seulement pour un rejet
 //    définitif (corps illisible, commande inconnue, jeton invalide), 5xx pour TOUT problème passager (base ou API Orange indisponible,
-//    statut pas encore final alors que la notification annonce un succès).
+//    statut pas encore confirmé alors que la notification annonce un succès).
 //
 // Une notification n'est jamais un crédit : c'est un DÉCLENCHEUR. L'état réel du paiement est confirmé auprès d'Orange (recherche de
-// transactions + API de statut, jeton OAuth) ; sans cette confirmation, rien n'est crédité. X-Sonatel-Signature n'est PAS vérifiée :
+// transactions + API de statut, jeton OAuth) ; sans cette confirmation, rien n'est crédité.
+//
+// Ici, une COMMANDE n'est marquée « échouée » que si la notification annonce elle-même l'échec. Le 31/12/2026, en production, la
+// vérification a répondu « échec » juste après deux paiements bien réels, annoncés réussis : classées échouées, ces commandes n'étaient
+// plus jamais reprises. Un « échec » vu seulement à la vérification laisse donc la commande en attente (nouvel essai, page du client,
+// rattrapage ; 24 h au plus).
+//
+// X-Sonatel-Signature n'est PAS vérifiée :
 // l'algorithme et le secret ne sont pas documentés (on ne les invente pas) ; l'en-tête est seulement noté dans les journaux.
 //
 // `adaptateur` décrit la commande concernée :
@@ -46,9 +54,16 @@ const refusDefinitif = (statut, message) => reponse(statut, { error: message });
 const problemePassager = (statut = 503) => reponse(statut, { error: "Indisponible, réessayez." });
 
 // Le journal des événements sert de mécanisme d'idempotence (clé UNIQUE) : il est écrit AVANT le traitement. Si le traitement échoue
-// (5xx), Orange relance avec la même clé : l'événement est retiré du journal pour que la relance ne soit pas prise pour un doublon.
-async function retirerJournal(admin, tableJournal, cle) {
+// (5xx), Orange relance avec la même clé : la clé est libérée pour que la relance ne soit pas prise pour un doublon. Un succès annoncé
+// reste au journal sous une autre clé : c'est la trace qu'un paiement a eu lieu, lue par la page d'attente (« ne payez pas deux fois »).
+// Tout autre événement est retiré.
+async function libererCle(admin, tableJournal, cle, { garderTrace }) {
   try {
+    if (garderTrace) {
+      const { error } = await admin.from(tableJournal).update({ idempotency_key: `${cle}#a-rejouer-${Date.now()}` }).eq("idempotency_key", cle);
+      if (!error) return;
+      console.error("[Webhook Orange] Impossible de garder la trace de l'événement :", error.message);
+    }
     await admin.from(tableJournal).delete().eq("idempotency_key", cle);
   } catch (erreur) {
     console.error("[Webhook Orange] Impossible de retirer l'événement du journal :", erreur?.message);
@@ -143,11 +158,11 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
 
   // La notification est enregistrée durablement. Confirmation auprès d'Orange (recherche + statut), avec ou sans transactionId.
   let confirmation;
+  const annonceSucces = String(statut || "").toUpperCase() === "SUCCESS";
   try {
-    // La notification arrive parfois moins d'une seconde après le paiement, avant que la recherche d'Orange ne liste la transaction. Si elle
-    // annonce un SUCCESS et que la ligne reste introuvable, on réessaie à courts intervalles avant de répondre 503 (Orange renverra alors la
-    // notification, et le rattrapage reprend la commande). Aucun crédit tant qu'Orange n'a pas confirmé référence ET montant.
-    const annonceSucces = String(statut || "").toUpperCase() === "SUCCESS";
+    // La notification arrive parfois moins d'une seconde après le paiement, avant que la recherche d'Orange ne liste la transaction, ou
+    // alors qu'elle la dit encore « échouée ». Si elle annonce un SUCCESS, on réessaie à courts intervalles avant de répondre 503 (Orange
+    // renverra alors la notification ; la page du client et le rattrapage reprennent la commande). Aucun crédit sans confirmation.
     for (let essai = 0; essai <= DELAIS_REESSAI_MS.length; essai += 1) {
       if (essai > 0) await attendre(DELAIS_REESSAI_MS[essai - 1]);
       const reponseOrange = await rechercher({
@@ -157,15 +172,25 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
       confirmation = evaluerConfirmationOrange(reponseOrange, { reference: commande.id, montantXof: adaptateur.montantXof(commande) });
       confirmation.transactionId = reponseOrange.transactionId || orangeTransactionId || null;
       confirmation.source = reponseOrange.source;
+      confirmation.orange = reponseOrange.detail ?? { statut: reponseOrange.status ?? null };
       const nonRetrouvee = confirmation.etat === "attente" && /pas encore retrouvée/.test(confirmation.raison);
-      if (!(annonceSucces && nonRetrouvee)) break;
-      console.warn(`[${nom}] SUCCESS annoncé mais transaction pas encore retrouvée par la recherche (essai ${essai + 1}/${DELAIS_REESSAI_MS.length + 1}).`);
+      if (!(annonceSucces && (nonRetrouvee || confirmation.etat === "echec"))) break;
+      const vu = nonRetrouvee ? "transaction pas encore retrouvée par la recherche" : `vérification : ${reponseOrange.status}`;
+      console.warn(`[${nom}] SUCCESS annoncé mais ${vu} (essai ${essai + 1}/${DELAIS_REESSAI_MS.length + 1}).`);
     }
   } catch (erreur) {
-    // API Orange indisponible, limitée (429) ou « en attente » (51) : PASSAGER → 5xx, journal retiré pour que la relance soit traitée.
+    // API Orange indisponible, limitée (429) ou « en attente » (51) : PASSAGER → 5xx, clé libérée pour que la relance soit traitée.
     console.error(`[${nom}] Confirmation auprès d'Orange impossible :`, erreur.message);
-    await retirerJournal(admin, adaptateur.tableJournal, cle);
+    await libererCle(admin, adaptateur.tableJournal, cle, { garderTrace: annonceSucces });
     return problemePassager(502);
+  }
+
+  // Échec vu à la vérification mais pas annoncé par Orange : rien de définitif (voir l'en-tête de ce fichier).
+  if (confirmation.etat === "echec" && !estStatutEchec(statut)) {
+    const vu = { reference, transactionId: confirmation.transactionId, annonce: statut || null, verification: confirmation.orange };
+    console.warn(`[${nom}] Échec vu à la vérification, non annoncé par Orange : commande laissée en attente.`, JSON.stringify(vu));
+    if (annonceSucces) alerter(`[${nom}] Succès annoncé par Orange mais pas encore confirmé`, vu);
+    confirmation.etat = "attente";
   }
 
   if (confirmation.etat === "incoherent") {
@@ -175,16 +200,16 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
     return accepte();
   }
   if (confirmation.etat === "attente") {
-    await retirerJournal(admin, adaptateur.tableJournal, cle);
+    await libererCle(admin, adaptateur.tableJournal, cle, { garderTrace: annonceSucces });
     // La notification annonce un SUCCESS mais Orange ne le confirme pas encore : PASSAGER → 5xx pour qu'Orange réessaie. Une notification
     // à statut intermédiaire (PENDING…) n'appelle aucun nouvel essai : le statut final arrivera dans une autre notification.
-    if (String(statut || "").toUpperCase() === "SUCCESS") return problemePassager(503);
+    if (annonceSucces) return problemePassager(503);
     return accepte();
   }
 
   const { resultat } = await adaptateur.appliquer(admin, commande, confirmation, confirmation.transactionId);
   if (resultat === "erreur") {
-    await retirerJournal(admin, adaptateur.tableJournal, cle);
+    await libererCle(admin, adaptateur.tableJournal, cle, { garderTrace: annonceSucces });
     return problemePassager(500);
   }
   // « Déjà traité » alors qu'Orange confirme un SUCCESS (référence ET montant) : si la commande a été créditée par une AUTRE transaction, le client a

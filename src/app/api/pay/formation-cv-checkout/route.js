@@ -5,8 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { MONTANT_FORMATION_CV_XOF } from "@/lib/formationCvPaiement";
-import { genererJetonCallback, genererQrCodePaiement, NOM_QR_FORMATION_CV, QR_VALIDITE_SECONDES, rechercherTransactionOrange, messageUtilisateurOrange } from "@/lib/orangeMoney";
+import { appliquerConfirmationInscription, MONTANT_FORMATION_CV_XOF } from "@/lib/formationCvPaiement";
+import { genererJetonCallback, genererQrCodePaiement, NOM_QR_FORMATION_CV, QR_VALIDITE_SECONDES, messageUtilisateurOrange } from "@/lib/orangeMoney";
+import { suivreCommandeEnAttente } from "@/lib/suiviPaiementOrange";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 import { peutPayerOrange, MESSAGE_ORANGE_FERME } from "@/lib/orangeOuverture";
 
@@ -152,9 +153,9 @@ export async function POST(req) {
 }
 
 /**
- * Repli si le webhook n'arrive jamais — même raisonnement que
- * jetons-checkout : ne fait AUCUNE écriture, seul le webhook signé fait
- * passer paye à true.
+ * Statut de l'inscription, interrogé par la page qui attend le paiement —
+ * même règle que jetons-checkout : validée seulement si Orange confirme le
+ * paiement (voir src/lib/suiviPaiementOrange.js).
  */
 export async function GET(req) {
   try {
@@ -170,7 +171,7 @@ export async function GET(req) {
 
     const { data: inscription, error: lectureError } = await supabase
       .from("formation_redaction_cv_inscriptions")
-      .select("paye, provider_reference, certifie")
+      .select("id, paye, provider_reference, certifie")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -186,13 +187,15 @@ export async function GET(req) {
       return NextResponse.json({ status: "pending" });
     }
 
-    try {
-      const statutOrange = await rechercherTransactionOrange({ reference: inscription.id });
-      return NextResponse.json({ status: "pending", orangeStatus: statutOrange.status || null });
-    } catch (orangeError) {
-      console.error("[Formation CV Status] Échec lecture statut :", orangeError.message);
-      return NextResponse.json({ status: "pending" });
-    }
+    const suivi = await suivreCommandeEnAttente({
+      admin: getSupabaseAdmin(),
+      commande: { ...inscription, user_id: user.id },
+      montantXof: MONTANT_FORMATION_CV_XOF,
+      journal: { table: "formation_redaction_cv_webhook_events", colonne: "inscription_id" },
+      appliquer: appliquerConfirmationInscription,
+    });
+    if (suivi.credite) return NextResponse.json({ status: "success", certifie: inscription.certifie });
+    return NextResponse.json({ status: "pending", orangeStatus: suivi.orangeStatus, paiementAnnonce: suivi.paiementAnnonce });
   } catch (error) {
     console.error("[Formation CV Status API Error]", error);
     return NextResponse.json({ error: "Une erreur interne est survenue." }, { status: 500 });

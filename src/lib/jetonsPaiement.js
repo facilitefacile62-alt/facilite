@@ -8,6 +8,11 @@ async function captureCriticalPaymentError(...args) {
   }
 }
 
+// Une commande sans succès confirmé n'est tenue pour échouée par le serveur qu'après ce délai (Orange garantit un statut final sous 24 h).
+// Avant, seule une notification d'Orange qui annonce l'échec la classe « échouée ».
+const DELAI_ECHEC_DEFINITIF_MS = 24 * 3_600_000;
+export const commandeExpiree = (commande, maintenant = Date.now()) => new Date(commande.created_at).getTime() < maintenant - DELAI_ECHEC_DEFINITIF_MS;
+
 /**
  * Applique à une commande de jetons la confirmation d'Orange (voir evaluerConfirmationOrange dans orangeMoney.js) : la
  * même logique sert au webhook ET au rattrapage, pour que les deux garanties (mêmes conditions, même idempotence)

@@ -4,7 +4,7 @@ import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { isCallerAdmin } from "@/lib/rbac";
 import { rechercherTransactionOrange, evaluerConfirmationOrange, messageUtilisateurOrange } from "@/lib/orangeMoney";
-import { appliquerConfirmationAchat } from "@/lib/jetonsPaiement";
+import { appliquerConfirmationAchat, commandeExpiree } from "@/lib/jetonsPaiement";
 import { appliquerConfirmationInscription, MONTANT_FORMATION_CV_XOF } from "@/lib/formationCvPaiement";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 
@@ -67,6 +67,10 @@ export async function POST(req) {
     if (confirmation.etat === "incoherent") {
       captureCriticalPaymentError("[Admin Commandes Orange] Confirmation incohérente avec la commande", { reference: commande.id, motif: confirmation.raison });
       return NextResponse.json({ resultat: "incoherent", message: confirmation.raison });
+    }
+    // Commande de moins de 24 h : un « échec » d'Orange peut encore changer, la commande n'est pas classée « échouée ».
+    if (confirmation.etat === "echec" && type === "jetons" && !commandeExpiree(commande)) {
+      return NextResponse.json({ resultat: "attente", message: "Orange indique un échec pour le moment : rien n'est changé, revérifiez plus tard." });
     }
 
     const { resultat } =
