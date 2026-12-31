@@ -1,3 +1,5 @@
+import { aLePrixTest, PRIX_TEST_FORMATION_CV_XOF } from "./prixTestOrange.js";
+
 // Alerte chargée à la demande (comme webhookOrange.js) : le module se teste sous Node, hors du serveur Next ; en production l'alerte part comme avant.
 async function captureCriticalPaymentError(...args) {
   try {
@@ -8,10 +10,19 @@ async function captureCriticalPaymentError(...args) {
   }
 }
 
-// Prix de la formation « Rédaction de CV » — constante SERVEUR, jamais lue dans la ligne d'inscription : la colonne
-// montant_xof y est posée à l'insertion par le client lui-même (politique d'insertion de l'utilisateur), donc non
-// fiable pour contrôler un paiement. Le checkout et le webhook comparent tous deux à CETTE valeur.
+// Prix de la formation « Rédaction de CV » — constante SERVEUR. Le montant exigé d'Orange ne se lit jamais tel quel dans la ligne
+// d'inscription (défense en profondeur) : voir montantAttenduFormation.
 export const MONTANT_FORMATION_CV_XOF = 15000;
+
+/**
+ * Montant à exiger d'Orange pour cette inscription : 10 F seulement si la ligne porte 10 F ET que son compte a le prix de test
+ * (ORANGE_TEST_PRIX_USER_IDS, côté serveur) ; dans tous les autres cas, 15 000 F.
+ */
+export function montantAttenduFormation(inscription, env = process.env) {
+  return inscription?.montant_xof === PRIX_TEST_FORMATION_CV_XOF && aLePrixTest(inscription.user_id, env)
+    ? PRIX_TEST_FORMATION_CV_XOF
+    : MONTANT_FORMATION_CV_XOF;
+}
 
 /**
  * Applique à une inscription la confirmation d'Orange (voir evaluerConfirmationOrange dans orangeMoney.js) — même

@@ -140,7 +140,7 @@ test.describe("rendu sur téléphone : bouton, puis QR visible juste dessous", (
       expect(succes).toBeGreaterThan(-1);
       expect(attente).toBeGreaterThan(succes);
       const titre = s.slice(succes, attente);
-      expect(titre).toMatch(/<PaiementValide|Paiement (reçu|confirmé)/);
+      expect(titre).toContain("<PaiementValide"); // écran « Paiement validé ✓ »
     }
   });
 });

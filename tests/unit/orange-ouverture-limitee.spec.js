@@ -47,7 +47,8 @@ async function payer(route, userId) {
     "@/lib/env": { SUPABASE_URL: "http://base.test", SUPABASE_ANON_KEY: "cle-test" },
     "@/lib/supabaseAdmin": { getSupabaseAdmin: () => base },
     "@/lib/sentryAlert": { captureCriticalPaymentError: () => {} },
-    "@/lib/formationCvPaiement": { MONTANT_FORMATION_CV_XOF: 15000, appliquerConfirmationInscription: async () => ({}) },
+    "@/lib/formationCvPaiement": transpiler("src/lib/formationCvPaiement.js", { "./prixTestOrange.js": transpiler("src/lib/prixTestOrange.js", {}) }),
+    "@/lib/requeteApplication": transpiler("src/lib/requeteApplication.js", {}),
     "@/lib/jetonsPaiement": { appliquerConfirmationAchat: async () => ({}) },
     "@/lib/suiviPaiementOrange": { suivreCommandeEnAttente: async () => ({}) },
     "@/lib/prixTestOrange": transpiler("src/lib/prixTestOrange.js", {}),
@@ -86,13 +87,13 @@ test("un compte HORS de la liste est refusé, sans écriture ni appel à Orange"
   });
 });
 
-test("le compte DE la liste passe et obtient son QR (jetons au prix de test)", async () => {
+test("le compte DE la liste passe et obtient son QR (jetons et formation au prix de test)", async () => {
   await avecListe(`${MOI}, ${BOUTIQUE}`, async () => {
     for (const route of ROUTES) {
       const r = await payer(route, MOI);
       expect([r.status, r.body.qrId]).toEqual([200, "qr"]);
       expect(r.qr).toHaveLength(1);
-      expect(r.qr[0].montantXof).toBe(route === "jetons-checkout" ? 10 : 15000);
+      expect(r.qr[0].montantXof).toBe(10); // 10 jetons à 1 F ; formation à 10 F
     }
   });
 });
@@ -114,5 +115,8 @@ test("variable supprimée : tout compte connecté peut payer, au prix normal", a
     const r = await payer("jetons-checkout", AUTRE);
     expect(r.status).toBe(200);
     expect(r.qr[0].montantXof).toBe(1000);
+    const formation = await payer("formation-cv-checkout", AUTRE);
+    expect(formation.status).toBe(200);
+    expect(formation.qr[0].montantXof).toBe(15000);
   });
 });

@@ -8,7 +8,8 @@ import { evaluerConfirmationOrange, rechercherTransactionOrange } from "./orange
  * Retourne { credite, orangeStatus, paiementAnnonce }. `paiementAnnonce` : Orange a annoncé un paiement réussi (notification au journal,
  * ou statut SUCCESS) sans qu'il soit encore validé ; la page demande alors de ne pas payer une deuxième fois.
  *
- * `journal` : { table, colonne } du journal des notifications de ce type de commande. `rechercher` remplace Orange dans les tests.
+ * `journal` : { table, colonne, depuisMs? } du journal des notifications de ce type de commande (`depuisMs` : on ignore les annonces plus
+ * anciennes, pour une ligne réutilisée comme l'inscription à la formation). `rechercher` remplace Orange dans les tests.
  */
 export async function suivreCommandeEnAttente({ admin, commande, montantXof, journal, appliquer }, { rechercher = rechercherTransactionOrange } = {}) {
   let orangeStatus = null;
@@ -25,6 +26,8 @@ export async function suivreCommandeEnAttente({ admin, commande, montantXof, jou
     console.error("[Suivi Orange] Vérification impossible :", erreur.message);
   }
 
-  const { count } = await admin.from(journal.table).select("id", { count: "exact", head: true }).eq(journal.colonne, commande.id).ilike("status", "success");
+  let annonces = admin.from(journal.table).select("id", { count: "exact", head: true }).eq(journal.colonne, commande.id).ilike("status", "success");
+  if (journal.depuisMs) annonces = annonces.gt("received_at", new Date(Date.now() - journal.depuisMs).toISOString());
+  const { count } = await annonces;
   return { credite: false, orangeStatus, paiementAnnonce: (count ?? 0) > 0 || String(orangeStatus).toUpperCase() === "SUCCESS" };
 }

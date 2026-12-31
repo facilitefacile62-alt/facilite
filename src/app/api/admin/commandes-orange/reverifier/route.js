@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { isCallerAdmin } from "@/lib/rbac";
 import { rechercherTransactionOrange, evaluerConfirmationOrange, messageUtilisateurOrange } from "@/lib/orangeMoney";
 import { appliquerConfirmationAchat, commandeExpiree } from "@/lib/jetonsPaiement";
-import { appliquerConfirmationInscription, MONTANT_FORMATION_CV_XOF } from "@/lib/formationCvPaiement";
+import { appliquerConfirmationInscription, montantAttenduFormation } from "@/lib/formationCvPaiement";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 
 export const runtime = "nodejs";
@@ -53,7 +53,7 @@ export async function POST(req) {
       if (!data) return NextResponse.json({ error: "Commande introuvable." }, { status: 404 });
       if (data.paye) return NextResponse.json({ resultat: "deja_traite" });
       commande = data;
-      montantXof = MONTANT_FORMATION_CV_XOF;
+      montantXof = montantAttenduFormation(data);
     }
 
     let reponse;

@@ -328,7 +328,8 @@ test.describe("les vraies routes interrogées par les pages", () => {
       "@/lib/orangeMoneyActif": { orangeMoneyActif: () => true },
       "@/lib/ouvertureAppPaiement": { formeLien: () => "-" },
       "@/lib/orangeOuverture": { peutPayerOrange: () => true, MESSAGE_ORANGE_FERME: "" },
-      "@/lib/prixTestOrange": { aLePrixTest: () => false, prixJetonFcfa: () => 1 },
+      "@/lib/prixTestOrange": await import("../../src/lib/prixTestOrange.js"),
+      "@/lib/requeteApplication": await import("../../src/lib/requeteApplication.js"),
       "@/lib/orangeMoney": {},
       "@/lib/suiviPaiementOrange": await suiviAvec(rechercher, references),
     };
@@ -354,7 +355,7 @@ test.describe("les vraies routes interrogées par les pages", () => {
     const references = [];
     const confirme = orange("SUCCESS", { amount: { value: 15000, unit: "XOF" } });
     const { GET } = route("src/app/api/pay/formation-cv-checkout/route.js", await modulesPage(base, confirme, references));
-    expect((await GET(REQUETE("https://exemple.test/api/pay/formation-cv-checkout"))).body).toEqual({ status: "success", certifie: false });
+    expect((await GET(REQUETE("https://exemple.test/api/pay/formation-cv-checkout"))).body).toMatchObject({ status: "success", certifie: false, prixXof: 15000 });
     expect(references).toEqual([REF]);
     expect(base.etat.tables.formation_redaction_cv_inscriptions[0].paye).toBe(true);
   });
@@ -426,7 +427,7 @@ test.describe("les deux pages", () => {
     expect(ecrans).toContain("Ne payez pas une deuxième fois.");
     expect(ecrans).toContain("Paiement validé ✓");
     expect(ecrans).not.toMatch(/onClick|fetch\(|<button|qrCodeBase64|data:image/); // ni bouton ni QR dans ces écrans
-    for (const f of ["src/app/premium/PremiumClient.jsx"]) {
+    for (const f of ["src/app/premium/PremiumClient.jsx", "src/app/formation-redaction-cv/FormationRedactionCvClient.jsx"]) {
       expect(lire(f)).toContain("<PaiementAConfirmer");
       expect(lire(f)).toContain("<PaiementValide");
     }

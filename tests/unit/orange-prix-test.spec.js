@@ -80,9 +80,11 @@ test.describe("rien ne peut venir du navigateur ; seule la route des jetons est 
     expect(route).not.toContain("process.env.ORANGE_TEST_PRIX_USER_IDS"); // lu uniquement dans prixTestOrange.js
   });
 
-  test("la formation CV et les autres produits n'utilisent pas le prix de test", () => {
-    expect(lire("src/app/api/pay/formation-cv-checkout/route.js")).not.toContain("prixTestOrange");
-    expect(lire("src/lib/formationCvPaiement.js")).not.toContain("prixTestOrange");
+  test("la formation CV a son propre prix de test (10 F) pour les mêmes comptes ; jamais le prix d'un jeton", () => {
+    const route = lire("src/app/api/pay/formation-cv-checkout/route.js");
+    expect(route).toContain("prixFormationCvXof({ userId: user.id");
+    expect(route).not.toContain("prixJetonFcfa");
+    expect(route).not.toContain("process.env.ORANGE_TEST_PRIX_USER_IDS");
     expect(lire("src/lib/jetonsPaiement.js")).not.toContain("prixTestOrange");
   });
 
