@@ -8,6 +8,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { MONTANT_FORMATION_CV_XOF } from "@/lib/formationCvPaiement";
 import { genererJetonCallback, genererQrCodePaiement, NOM_QR_FORMATION_CV, QR_VALIDITE_SECONDES, rechercherTransactionOrange, messageUtilisateurOrange } from "@/lib/orangeMoney";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
+import { peutPayerOrange, MESSAGE_ORANGE_FERME } from "@/lib/orangeOuverture";
 
 // Paiement de la formation "Rédaction de CV" (15 000 FCFA, accès permanent)
 // — réutilise l'intégration Orange Money "Paiement Marchand" déjà codée
@@ -46,6 +47,11 @@ export async function POST(req) {
         { error: "Le paiement Orange Money n'est pas encore configuré." },
         { status: 503 }
       );
+    }
+
+    // Essai réel en cours : réservé aux comptes de la liste. Refusé avant toute écriture et avant tout appel à Orange.
+    if (!peutPayerOrange(user.id)) {
+      return NextResponse.json({ error: MESSAGE_ORANGE_FERME }, { status: 403 });
     }
 
     const authHeader = req.headers.get("authorization") || "";

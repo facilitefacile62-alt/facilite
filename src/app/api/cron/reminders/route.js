@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendReminderEmail } from "@/lib/notifications";
+import { recruteursPouvantRepondre } from "@/lib/relanceCandidatures";
 
 export const runtime = "nodejs";
 // Le cron parcourt potentiellement plusieurs dizaines de lignes et envoie un
@@ -16,7 +17,7 @@ const APP_URL = (process.env.NEXT_PUBLIC_APP_URL && process.env.NEXT_PUBLIC_APP_
 /**
  * Relances automatiques quotidiennes (Vercel Cron, voir vercel.json) :
  * - candidatures restées "pending" sans action du recruteur depuis
- *   PENDING_CANDIDATURE_REMINDER_DAYS jours ;
+ *   PENDING_CANDIDATURE_REMINDER_DAYS jours, seulement quand un recruteur vérifié peut répondre ;
  * - brouillons de CV créés mais jamais finalisés (aucune commande "paid"
  *   associée) depuis ABANDONED_CV_DRAFT_REMINDER_DAYS jours ;
  * - notifications « Joyeux anniversaire » (souhaiter_anniversaires).
@@ -65,9 +66,19 @@ export async function GET(req) {
 async function remindStalePendingCandidatures(admin) {
   const cutoff = new Date(Date.now() - PENDING_CANDIDATURE_REMINDER_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
+  let recruteurs;
+  try {
+    recruteurs = await recruteursPouvantRepondre(admin);
+  } catch (e) {
+    console.error("[Cron Reminders] Échec lecture des recruteurs :", e.message);
+    return { sent: 0, errors: 1 };
+  }
+  if (!recruteurs.length) return { sent: 0, errors: 0 };
+
   const { data: staleCandidatures, error } = await admin
     .from("candidatures")
     .select("id, full_name, email, job_title, company")
+    .in("recruiter_id", recruteurs)
     .eq("status", "pending")
     .is("reminder_sent_at", null)
     .lt("created_at", cutoff);
