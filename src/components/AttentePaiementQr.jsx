@@ -1,4 +1,5 @@
 import { formaterCompteARebours, phraseTempsEcoule, texteValidite } from "../lib/validiteQr";
+import { PaiementAConfirmer } from "./EcransPaiement";
 
 /**
  * Écran d'ATTENTE d'un paiement Orange Money, commun aux jetons et à la formation CV.
@@ -11,15 +12,7 @@ import { formaterCompteARebours, phraseTempsEcoule, texteValidite } from "../lib
  * client ne paie pas deux fois).
  */
 export default function AttentePaiementQr({ paiement, resume, estMobile, reste, qrExpire, confirmationEnCours, libelleBoutonOrdinateur, boutonRecommencer, onNouveauCode }) {
-  if (confirmationEnCours) {
-    return (
-      <div className="text-center py-4" data-testid="paiement-a-confirmer" role="status">
-        <span className="inline-block w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></span>
-        <p className="text-sm font-bold text-gray-900 dark:text-white mt-3">Paiement en cours de confirmation</p>
-        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">Ne payez pas une deuxième fois. Cette page se met à jour toute seule.</p>
-      </div>
-    );
-  }
+  if (confirmationEnCours) return <PaiementAConfirmer />;
 
   if (qrExpire) {
     return (

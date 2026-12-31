@@ -223,7 +223,7 @@ test.describe("bouton « Payer avec MAXIT » (téléphone) et texte d'aide", () 
     const premium = lire("src/app/premium/PremiumClient.jsx");
     const formation = lire("src/app/formation-redaction-cv/FormationRedactionCvClient.jsx");
     expect(premium).toContain('libelleBoutonPaiement(estMobile, "Générer mon QR de paiement Orange Money")');
-    expect(formation).toContain('libelleBoutonPaiement(estMobile, `Payer ${MONTANT_XOF.toLocaleString("fr-FR")} FCFA avec Orange Money`)');
+    expect(formation).toContain('libelleBoutonPaiement(estMobile, `Payer ${prixXof.toLocaleString("fr-FR")} FCFA avec Orange Money`)');
     for (const s of [premium, formation]) {
       expect(s).toContain("aideBoutonPaiement(estMobile)");
       expect(s).toContain("fa-qrcode"); // même icône

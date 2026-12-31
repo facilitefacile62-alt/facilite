@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, useEffect, useRef, useCallback } from "react";
 import { useOuvertureAppPaiement } from "@/lib/useOuvertureAppPaiement";
 import AttentePaiementQr from "@/components/AttentePaiementQr";
+import { PaiementAConfirmer, PaiementValide, BOUTON_PRINCIPAL, BOUTON_SECONDAIRE } from "@/components/EcransPaiement";
 import { secondesRestantes } from "@/lib/validiteQr";
 import { aideBoutonPaiement, libelleBoutonPaiement } from "@/lib/ouvertureAppPaiement";
 import Link from "next/link";
@@ -21,8 +22,9 @@ import { obtenirMonInscriptionFormationCv } from "@/lib/formationCvData";
 //    PricingModal.js et PremiumClient.jsx.
 // Aucune mention d'un autre moyen de payer dans ce cas (règle anti-steering
 // Google).
-const MONTANT_XOF = 15000;
+const MONTANT_XOF = 15000; // prix normal ; le serveur renvoie le prix réel du compte (10 F pour un compte de test)
 const POLL_INTERVAL_MS = 4000;
+const PAYE_RECEMMENT_MS = 15 * 60_000; // page rouverte peu après le paiement : on montre encore « Paiement validé »
 
 const CONTENU_FORMATION = [
   "Structurer un CV qui retient l'attention en moins de 10 secondes",
@@ -59,6 +61,15 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
   const [qrExpire, setQrExpire] = useState(false);
   const [confirmationEnCours, setConfirmationEnCours] = useState(false); // Orange a annoncé le paiement, pas encore confirmé
   const [reste, setReste] = useState(null); // secondes restantes avant la fin de validité du QR affiché
+
+  const [prixXof, setPrixXof] = useState(MONTANT_XOF);
+  // Paiement connu du serveur en dehors du QR affiché ici (retour depuis Orange, page rouverte). La page LIT l'état de l'inscription, elle
+  // ne valide jamais sur la seule foi de ce retour.
+  const [retour, setRetour] = useState(null); // { etat: "verification" | "recent" | "succes" | "annule" }
+  const [attenteLongue, setAttenteLongue] = useState(false); // plus de 10 minutes sans confirmation : on arrête de redemander
+  const [relance, setRelance] = useState(0); // « Vérifier à nouveau »
+  const retourLu = useRef(false);
+  const achatCommence = useRef(false);
 
   const chargerTout = useCallback(async () => {
     if (!user?.id) {
@@ -97,6 +108,78 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
 
   useEffect(() => () => arreterSondage(), [arreterSondage]);
 
+  const lireStatut = useCallback(async () => {
+    const res = await fetch("/api/pay/formation-cv-checkout", { headers: { Authorization: `Bearer ${session?.access_token}` } });
+    return res.json().catch(() => ({}));
+  }, [session]);
+
+  // Vrai si le paiement est validé.
+  const appliquerStatut = useCallback(
+    (data) => {
+      if (data.status !== "success") return false;
+      setRetour({ etat: "succes" });
+      chargerTout();
+      return true;
+    },
+    [chargerTout]
+  );
+
+  // À l'ouverture de la page, une seule fois : prix du compte, retour depuis Orange, ou paiement des dernières minutes.
+  useEffect(() => {
+    if (!session || retourLu.current) return;
+    retourLu.current = true;
+    const statut = new URLSearchParams(window.location.search).get("statut");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- état lu une seule fois dans l'adresse (?statut=), absent au rendu serveur
+    if (statut === "succes") setRetour({ etat: "verification" });
+    if (statut === "annule") setRetour({ etat: "annule" });
+    lireStatut()
+      .then((data) => {
+        if (typeof data.prixXof === "number") setPrixXof(data.prixXof);
+        if (achatCommence.current) return;
+        if (data.status === "success") {
+          if (statut || Date.now() - Date.parse(data.payeLe) < PAYE_RECEMMENT_MS) appliquerStatut(data);
+        } else if (data.paiementAnnonce) setRetour({ etat: "verification" });
+        else if (!statut && data.qrRecent) setRetour({ etat: "recent" });
+      })
+      .catch(() => {});
+  }, [session, lireStatut, appliquerStatut]);
+
+  // Tant que ce paiement n'est pas tranché : la page le redemande toute seule, et tout de suite quand le client y revient.
+  const suivre = retour?.etat === "verification" || retour?.etat === "recent";
+  useEffect(() => {
+    if (!suivre || !session) return undefined;
+    let essais = 0;
+    let arrete = false;
+    const verifier = async () => {
+      try {
+        const data = await lireStatut();
+        if (arrete) return;
+        if (!appliquerStatut(data) && data.paiementAnnonce) setRetour({ etat: "verification" });
+      } catch {
+        // Panne passagère : on réessaie au prochain tour.
+      }
+    };
+    verifier();
+    const minuteur = setInterval(() => {
+      essais += 1;
+      if (essais > 40 && essais % 8 !== 0) return; // passé ~2 min, un essai toutes les 30 secondes environ
+      verifier();
+      if (essais >= 160) {
+        clearInterval(minuteur); // ~10 min
+        setAttenteLongue(true);
+      }
+    }, POLL_INTERVAL_MS);
+    const auRetour = () => {
+      if (document.visibilityState !== "hidden") verifier();
+    };
+    document.addEventListener("visibilitychange", auRetour);
+    return () => {
+      arrete = true;
+      clearInterval(minuteur);
+      document.removeEventListener("visibilitychange", auRetour);
+    };
+  }, [suivre, session, relance, lireStatut, appliquerStatut]);
+
   // Validité du QR (5 minutes) : compte à rebours ; à zéro, le QR est MASQUÉ et le bouton est proposé de nouveau. L'interrogation du statut
   // continue : un paiement réussi, même confirmé après ce délai, est validé par le serveur et s'affiche ici.
   useEffect(() => {
@@ -115,6 +198,8 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
 
   const genererPaiement = async () => {
     if (!session) return;
+    achatCommence.current = true;
+    setRetour(null);
     setErreurAchat("");
     setStatutAchat("chargement");
 
@@ -129,6 +214,11 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data.qrId) {
+        if (data.enConfirmation) {
+          setRetour({ etat: "verification" }); // un paiement attend déjà sa confirmation : pas de nouveau QR
+          setStatutAchat("inactif");
+          return;
+        }
         setErreurAchat(data.error || "Impossible de générer le QR de paiement. Réessayez.");
         setStatutAchat("inactif");
         return;
@@ -185,7 +275,7 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
       ) : (
         <i className="fa-solid fa-qrcode"></i>
       )}
-      {libelleBoutonPaiement(estMobile, `Payer ${MONTANT_XOF.toLocaleString("fr-FR")} FCFA avec Orange Money`)}
+      {libelleBoutonPaiement(estMobile, `Payer ${prixXof.toLocaleString("fr-FR")} FCFA avec Orange Money`)}
     </button>
     {aideBoutonPaiement(estMobile) && (
       <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-2">{aideBoutonPaiement(estMobile)}</p>
@@ -246,6 +336,36 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
                 Se connecter
               </Link>
             </div>
+          ) : statutAchat === "succes" || retour?.etat === "succes" ? (
+            <PaiementValide message="Vous êtes inscrit à la formation Rédaction de CV.">
+              <Link href="/formation-redaction-cv/modules" className={BOUTON_PRINCIPAL}>
+                Commencer la formation
+              </Link>
+              <Link href="/" className={BOUTON_SECONDAIRE}>
+                Aller à l&apos;accueil
+              </Link>
+            </PaiementValide>
+          ) : retour?.etat === "verification" && statutAchat === "inactif" ? (
+            <PaiementAConfirmer
+              enAttente={!attenteLongue}
+              message={attenteLongue ? "La confirmation prend plus de temps que prévu : revenez sur cette page plus tard." : undefined}
+            >
+              {attenteLongue && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttenteLongue(false);
+                    setRelance((n) => n + 1);
+                  }}
+                  className={BOUTON_PRINCIPAL}
+                >
+                  Vérifier à nouveau
+                </button>
+              )}
+              <Link href="/" className={BOUTON_SECONDAIRE}>
+                Aller à l&apos;accueil
+              </Link>
+            </PaiementAConfirmer>
           ) : chargement ? (
             <div className="text-center py-10">
               <span className="w-6 h-6 border-2 border-gray-300 dark:border-gray-700 border-t-transparent rounded-full animate-spin inline-block"></span>
@@ -284,22 +404,23 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
 
               <div className="rounded-2xl p-4 border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 flex items-center justify-between">
                 <span className="text-sm font-bold text-gray-700 dark:text-gray-300">Accès permanent</span>
-                <span className="text-xl font-extrabold text-gray-900 dark:text-white">{MONTANT_XOF.toLocaleString("fr-FR")} FCFA</span>
+                <span className="text-xl font-extrabold text-gray-900 dark:text-white">{prixXof.toLocaleString("fr-FR")} FCFA</span>
               </div>
+              {prixXof !== MONTANT_XOF && <p className="text-[11px] font-bold text-orange-600 dark:text-orange-400 -mt-4">Prix de test, pour votre compte seulement.</p>}
 
               {/* Paiement */}
               <div className="pt-2 border-t border-gray-100 dark:border-gray-800">
-                {statutAchat === "succes" ? (
-                  <div className="text-center py-4">
-                    <div className="w-12 h-12 bg-green-50 dark:bg-green-950/40 text-green-600 dark:text-green-400 rounded-xl flex items-center justify-center mx-auto mb-3 text-lg">
-                      <i className="fa-solid fa-check"></i>
-                    </div>
-                    <p className="text-sm font-bold text-gray-900 dark:text-white">Paiement confirmé</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      Votre inscription est active.
-                    </p>
-                  </div>
-                ) : statutAchat === "attente" && paiement ? (
+                {retour?.etat === "recent" && (
+                  <p className="mb-3 rounded-xl px-3 py-2.5 text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" role="status">
+                    Vous venez de payer ? Ne payez pas une deuxième fois : attendez, cette page se met à jour toute seule.
+                  </p>
+                )}
+                {retour?.etat === "annule" && statutAchat === "inactif" && (
+                  <p className="mb-3 rounded-xl px-3 py-2.5 text-xs font-bold bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300" role="status">
+                    Paiement annulé. Aucun montant n&apos;a été débité.
+                  </p>
+                )}
+                {statutAchat === "attente" && paiement ? (
                   <AttentePaiementQr
                     paiement={paiement}
                     resume={`${paiement.montantXof.toLocaleString("fr-FR")} FCFA`}
@@ -307,7 +428,7 @@ export default function FormationRedactionCvClient({ orangeActif = false }) {
                     reste={reste}
                     qrExpire={qrExpire}
                     confirmationEnCours={confirmationEnCours}
-                    libelleBoutonOrdinateur={`Payer ${MONTANT_XOF.toLocaleString("fr-FR")} FCFA avec Orange Money`}
+                    libelleBoutonOrdinateur={`Payer ${prixXof.toLocaleString("fr-FR")} FCFA avec Orange Money`}
                     boutonRecommencer={renderBoutonGenerer()}
                     onNouveauCode={nouvelEssai}
                   />

@@ -5,13 +5,15 @@ import { createClient } from "@supabase/supabase-js";
 import { requireUser, checkRateLimit } from "@/lib/apiAuth";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { appliquerConfirmationInscription, MONTANT_FORMATION_CV_XOF } from "@/lib/formationCvPaiement";
+import { appliquerConfirmationInscription, MONTANT_FORMATION_CV_XOF, montantAttenduFormation } from "@/lib/formationCvPaiement";
+import { prixFormationCvXof } from "@/lib/prixTestOrange";
+import { estRequeteApplication } from "@/lib/requeteApplication";
 import { genererJetonCallback, genererQrCodePaiement, NOM_QR_FORMATION_CV, QR_VALIDITE_SECONDES, messageUtilisateurOrange } from "@/lib/orangeMoney";
 import { suivreCommandeEnAttente } from "@/lib/suiviPaiementOrange";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 import { peutPayerOrange, MESSAGE_ORANGE_FERME } from "@/lib/orangeOuverture";
 
-// Paiement de la formation "Rédaction de CV" (15 000 FCFA, accès permanent)
+// Paiement de la formation "Rédaction de CV" (15 000 FCFA, accès permanent ; 10 FCFA pour les seuls comptes de test)
 // — réutilise l'intégration Orange Money "Paiement Marchand" déjà codée
 // (src/lib/orangeMoney.js), même patron que jetons-checkout/route.js. PAS le
 // flux générique "transactions/subscriptions" (abandonné le 2026-08-28, voir
@@ -24,8 +26,9 @@ import { peutPayerOrange, MESSAGE_ORANGE_FERME } from "@/lib/orangeOuverture";
 // Une seule ligne d'inscription par utilisateur (user_id UNIQUE,
 // contrairement aux jetons rechargeables) : elle EST la transaction, pas
 // besoin d'une table séparée. Réutilisée telle quelle en cas de nouvelle
-// tentative (QR expiré, paiement annulé) plutôt que d'en recréer une.
-const MONTANT_XOF = MONTANT_FORMATION_CV_XOF;
+// tentative (QR expiré, paiement annulé) plutôt que d'en recréer une ; montant_xof y est réécrit avec le prix de CHAQUE QR.
+const DUREE_ANNONCE_MS = 24 * 60 * 60_000; // un succès annoncé par Orange bloque un nouveau QR pendant 24 h au plus
+const QR_RECENT_MS = 15 * 60_000; // « vous venez de payer ? » : seulement pour un QR récent
 
 export const runtime = "nodejs";
 
@@ -42,6 +45,11 @@ export async function POST(req) {
 
     const { allowed, error: rateError } = await checkRateLimit(user.id);
     if (!allowed) return rateError;
+
+    // Jamais depuis l'application (règle Apple 3.1.1 et règle de Google Play) : message neutre, sans prix ni autre moyen de payer.
+    if (estRequeteApplication(req)) {
+      return NextResponse.json({ error: "Cette fonction n'est pas disponible sur cet appareil." }, { status: 403 });
+    }
 
     if (!orangeMoneyActif()) {
       return NextResponse.json(
@@ -74,12 +82,30 @@ export async function POST(req) {
       return NextResponse.json({ error: "Vous êtes déjà inscrit à cette formation.", dejaInscrit: true }, { status: 409 });
     }
 
+    // Un paiement déjà annoncé par Orange attend sa confirmation : pas de nouveau QR (il remplacerait le jeton de la notification attendue
+    // et ferait payer deux fois).
+    if (existante?.id) {
+      const { count: annonces } = await getSupabaseAdmin()
+        .from("formation_redaction_cv_webhook_events")
+        .select("id", { count: "exact", head: true })
+        .eq("inscription_id", existante.id)
+        .ilike("status", "success")
+        .gt("received_at", new Date(Date.now() - DUREE_ANNONCE_MS).toISOString());
+      if ((annonces ?? 0) > 0) {
+        return NextResponse.json({ error: "Un paiement est en cours de confirmation. Ne payez pas une deuxième fois.", enConfirmation: true }, { status: 409 });
+      }
+    }
+
+    // Prix de test SEULEMENT pour les comptes listés côté serveur ; rien ne vient du navigateur. Ce montant est celui enregistré dans
+    // l'inscription, envoyé à Orange, puis exigé à la confirmation.
+    const montantXof = prixFormationCvXof({ userId: user.id, tarifNormalXof: MONTANT_FORMATION_CV_XOF });
+
     let inscriptionId = existante?.id;
     if (!inscriptionId) {
       // Rôle serveur (utilisateur déjà authentifié ci-dessus) : le client n'a plus aucun droit d'écriture sur cette table.
       const { data: nouvelle, error: insertError } = await getSupabaseAdmin()
         .from("formation_redaction_cv_inscriptions")
-        .insert({ user_id: user.id, paye: false, montant_xof: MONTANT_XOF })
+        .insert({ user_id: user.id, paye: false, montant_xof: montantXof })
         .select("id")
         .single();
 
@@ -98,7 +124,7 @@ export async function POST(req) {
     const { jeton: jetonCallback, empreinte: empreinteCallback } = genererJetonCallback();
     const { error: jetonError } = await getSupabaseAdmin()
       .from("formation_redaction_cv_inscriptions")
-      .update({ callback_token_hash: empreinteCallback })
+      .update({ callback_token_hash: empreinteCallback, montant_xof: montantXof })
       .eq("id", inscriptionId)
       .eq("user_id", user.id);
     if (jetonError) {
@@ -111,7 +137,7 @@ export async function POST(req) {
     try {
       qrCode = await genererQrCodePaiement({
         reference: inscriptionId,
-        montantXof: MONTANT_XOF,
+        montantXof,
         // Champ `name` lu par Orange seulement : court et sans accent (voir nomQrOrange).
         nom: NOM_QR_FORMATION_CV,
         validiteSecondes: QR_VALIDITE_SECONDES,
@@ -132,13 +158,13 @@ export async function POST(req) {
 
     await getSupabaseAdmin()
       .from("formation_redaction_cv_inscriptions")
-      .update({ provider_reference: qrCode.qrId })
+      .update({ provider_reference: qrCode.qrId, updated_at: new Date().toISOString() })
       .eq("id", inscriptionId)
       .eq("user_id", user.id);
 
     return NextResponse.json({
       inscriptionId,
-      montantXof: MONTANT_XOF,
+      montantXof,
       qrId: qrCode.qrId,
       qrCodeBase64: qrCode.qrCodeBase64,
       deepLinkMaxit: qrCode.deepLinkMaxit,
@@ -169,33 +195,37 @@ export async function GET(req) {
     const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
     const supabase = clientAvecJeton(token);
 
+    // Le prix de CE compte, affiché par la page avant le paiement (10 F seulement pour un compte de test).
+    const prixXof = prixFormationCvXof({ userId: user.id, tarifNormalXof: MONTANT_FORMATION_CV_XOF });
+
     const { data: inscription, error: lectureError } = await supabase
       .from("formation_redaction_cv_inscriptions")
-      .select("id, paye, provider_reference, certifie")
+      .select("id, paye, paye_le, provider_reference, certifie, montant_xof, updated_at")
       .eq("user_id", user.id)
       .maybeSingle();
 
     if (lectureError || !inscription) {
-      return NextResponse.json({ status: "pending" });
+      return NextResponse.json({ status: "pending", prixXof });
     }
 
     if (inscription.paye) {
-      return NextResponse.json({ status: "success", certifie: inscription.certifie });
+      return NextResponse.json({ status: "success", certifie: inscription.certifie, payeLe: inscription.paye_le, prixXof });
     }
 
     if (!inscription.provider_reference) {
-      return NextResponse.json({ status: "pending" });
+      return NextResponse.json({ status: "pending", prixXof });
     }
 
     const suivi = await suivreCommandeEnAttente({
       admin: getSupabaseAdmin(),
       commande: { ...inscription, user_id: user.id },
-      montantXof: MONTANT_FORMATION_CV_XOF,
-      journal: { table: "formation_redaction_cv_webhook_events", colonne: "inscription_id" },
+      montantXof: montantAttenduFormation({ user_id: user.id, montant_xof: inscription.montant_xof }),
+      journal: { table: "formation_redaction_cv_webhook_events", colonne: "inscription_id", depuisMs: DUREE_ANNONCE_MS },
       appliquer: appliquerConfirmationInscription,
     });
-    if (suivi.credite) return NextResponse.json({ status: "success", certifie: inscription.certifie });
-    return NextResponse.json({ status: "pending", orangeStatus: suivi.orangeStatus, paiementAnnonce: suivi.paiementAnnonce });
+    if (suivi.credite) return NextResponse.json({ status: "success", certifie: inscription.certifie, payeLe: new Date().toISOString(), prixXof });
+    const qrRecent = Boolean(inscription.updated_at) && Date.now() - Date.parse(inscription.updated_at) < QR_RECENT_MS;
+    return NextResponse.json({ status: "pending", orangeStatus: suivi.orangeStatus, paiementAnnonce: suivi.paiementAnnonce, qrRecent, prixXof });
   } catch (error) {
     console.error("[Formation CV Status API Error]", error);
     return NextResponse.json({ error: "Une erreur interne est survenue." }, { status: 500 });

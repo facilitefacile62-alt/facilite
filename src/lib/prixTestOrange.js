@@ -1,5 +1,5 @@
-// Prix de TEST de l'achat de jetons, réservé à des comptes précis : 1 FCFA par jeton au lieu du tarif configuré, pour pouvoir tester un
-// paiement Orange Money de bout en bout avec un très petit montant.
+// Prix de TEST, réservé à des comptes précis, pour pouvoir tester un paiement Orange Money de bout en bout avec un très petit montant :
+// 1 FCFA par jeton au lieu du tarif configuré, et 10 FCFA pour la formation Rédaction de CV au lieu de 15 000.
 //
 // Sécurité : la liste des comptes vient UNIQUEMENT de la variable d'environnement serveur ORANGE_TEST_PRIX_USER_IDS (identifiants
 // d'utilisateurs séparés par des virgules, espaces ou points-virgules) et on la compare à l'identifiant de l'utilisateur authentifié côté
@@ -22,6 +22,14 @@ export function idsPrixTest(env = process.env) {
 export function aLePrixTest(userId, env = process.env) {
   if (typeof userId !== "string" || !UUID.test(userId)) return false;
   return idsPrixTest(env).includes(userId.toLowerCase());
+}
+
+/** Prix de test de la formation Rédaction de CV (FCFA). */
+export const PRIX_TEST_FORMATION_CV_XOF = 10;
+
+/** Prix de la formation pour ce compte : 10 pour un compte de test, sinon le prix normal. */
+export function prixFormationCvXof({ userId, tarifNormalXof, env = process.env }) {
+  return aLePrixTest(userId, env) ? PRIX_TEST_FORMATION_CV_XOF : tarifNormalXof;
 }
 
 /** Prix d'un jeton en FCFA : 1 pour un compte de test, sinon le tarif configuré (jetons_config). */
