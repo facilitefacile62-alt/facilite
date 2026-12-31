@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/env";
 import { roleHomePath } from "@/lib/roles";
+import { destinationApp } from "@/lib/lienApp";
 
 /**
  * Protection des routes en REFUS PAR DÉFAUT.
@@ -62,6 +63,8 @@ const PUBLIC_ROUTES = [
   // d'installer ("Erreur d'analyse"). Le binaire lui-même (/facilite.apk)
   // est exclu du middleware via le matcher plus bas, comme sw.js.
   "/telecharger-android",
+  // Lien unique de téléchargement, partagé hors du site : voir la redirection en tête de proxy().
+  "/app",
 ];
 
 // Routes visibles SANS connexion (pour Googlebot et les visiteurs anonymes)
@@ -203,6 +206,22 @@ export default async function proxy(req) {
     const res = NextResponse.redirect(url);
     res.cookies.set("app_embed", "1", { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax" });
     return res;
+  }
+
+  // Lien unique de téléchargement : la boutique de l'appareil quand on en est sûr, sinon la page à deux boutons.
+  // Redirection TEMPORAIRE (307, jamais gardée en cache) pour pouvoir changer les destinations plus tard.
+  if (pathname === "/app") {
+    const destination = destinationApp(req.headers.get("user-agent"));
+    if (destination) {
+      const res = NextResponse.redirect(destination, 307);
+      res.headers.set("Cache-Control", "no-store");
+      res.headers.set("Vary", "User-Agent");
+      return res;
+    }
+    // Page seule : ni en-tête du site, ni fenêtres flottantes, ni mesure d'audience (voir app/layout.js).
+    const entetes = new Headers(req.headers);
+    entetes.set("x-page-seule", "1");
+    return NextResponse.next({ request: { headers: entetes } });
   }
 
   // 1. Si la route est publique, court-circuit immédiat sans aucun appel réseau

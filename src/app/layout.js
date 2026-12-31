@@ -219,10 +219,14 @@ export default async function RootLayout({ children }) {
   } catch {}
   // Clarity et Plausible : jamais dans l'application (voir lib/mesureAudience).
   let avecMesure = !dansAppMobile;
+  // /app (lien de téléchargement) : page seule, sans en-tête, menu, fenêtres flottantes ni mesure d'audience (voir proxy.js).
+  let pageSeule = false;
   try {
     const enTetes = await headers();
-    avecMesure = mesureAudienceAutorisee({ cookieAppEmbed: dansAppMobile ? "1" : "", userAgent: enTetes.get("user-agent") });
+    pageSeule = enTetes.get("x-page-seule") === "1";
+    avecMesure = !pageSeule && mesureAudienceAutorisee({ cookieAppEmbed: dansAppMobile ? "1" : "", userAgent: enTetes.get("user-agent") });
   } catch {}
+  const sansHabillage = dansAppMobile || pageSeule;
 
   return (
     <html lang="fr" className={`${inter.variable} scroll-smooth`} suppressHydrationWarning>
@@ -239,11 +243,11 @@ export default async function RootLayout({ children }) {
             <AuthProvider>
               {/* Ancre des bandeaux d'information (voir PhoneVerificationBanner) : dans le flux, au-dessus de l'en-tête. */}
               <div id="bandeau-global"></div>
-              {!dansAppMobile && <AvisSuppressionPrevue />}
-              {!dansAppMobile && <Header />}
+              {!sansHabillage && <AvisSuppressionPrevue />}
+              {!sansHabillage && <Header />}
               {children}
-              {!dansAppMobile && <Footer />}
-              <GlobalModals />
+              {!sansHabillage && <Footer />}
+              {!pageSeule && <GlobalModals />}
             </AuthProvider>
           </ThemeProvider>
         </div>
