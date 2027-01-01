@@ -227,6 +227,7 @@ export default function ConfidentialitePage() {
                     <li>Vous pouvez couper les notifications à tout moment dans les réglages de votre téléphone.</li>
                     <li>Une notification montre le nom de la personne qui vous écrit et le début de son message. Pour une candidature, elle montre le nom du candidat et l&apos;offre. Pour un entretien, l&apos;entreprise, l&apos;offre et l&apos;heure.</li>
                     <li>Ces textes passent par les services d&apos;Expo, puis de Google (Android) ou d&apos;Apple (iPhone), pour arriver sur votre téléphone.</li>
+                    <li>Sur Android, une notification peut aussi montrer la photo de la personne, ou le logo de l&apos;entreprise ou de la boutique. L&apos;image et son adresse ne voyagent pas avec la notification, seulement un numéro technique de la personne (par Expo, puis Google). Votre téléphone télécharge l&apos;image lui-même, depuis Facilité.</li>
                     <li>Ils peuvent s&apos;afficher sur l&apos;écran verrouillé. Les réglages de votre téléphone permettent de les cacher.</li>
                     <li>Nous gardons un identifiant de votre appareil pour les envoyer (un code propre à votre téléphone, le « jeton »).</li>
                   </ul>
