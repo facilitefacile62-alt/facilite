@@ -22,6 +22,8 @@ import InformationsPersonnellesContent from "@/components/InformationsPersonnell
 import { openFaciliteWhatsApp, getFaciliteWhatsAppUrl } from "@/lib/whatsappHelp";
 import { chargerNiveauxEtudes, trouverNiveau, deduireNiveauDepuisFormations } from "@/lib/niveauxEtudes";
 import SelecteurMetier from "@/components/SelecteurMetier";
+import IconeDocument, { EtiquetteDocument } from "@/components/IconeDocument";
+import ApercuTexteWord from "@/components/ApercuTexteWord";
 
 /**
  * Convertit une data URI base64 (sortie de canvas.toDataURL) en Blob, sans
@@ -4237,14 +4239,14 @@ export default function ProfilPage() {
                             ) : (
                               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 flex-shrink-0" title="Analyse terminée"></span>
                             )}
-                            <div className="w-9 h-9 rounded-xl bg-emerald-100/80 text-[#047857] flex items-center justify-center flex-shrink-0 font-bold">
-                              <i className="fa-solid fa-file-pdf text-sm"></i>
-                            </div>
+                            <IconeDocument doc={doc} />
                             <div className="min-w-0 flex-1">
-                              <p className="text-xs font-bold text-gray-900 truncate">
+                              <p className="text-xs font-bold text-gray-900 break-words">
                                 {doc.title || "Document_Professionnel"}
                               </p>
-                              <div className="flex items-center space-x-2 text-[10px] text-gray-500 font-semibold mt-0.5">
+                              <ApercuTexteWord doc={doc} />
+                              <div className="flex flex-wrap items-center gap-2 text-[10px] text-gray-500 font-semibold mt-1">
+                                <EtiquetteDocument doc={doc} />
                                 <span className="bg-white text-gray-700 px-2 py-0.5 rounded-md border border-gray-200">
                                   {doc.type || (doc.title?.toLowerCase().includes("lettre") ? "Lettre de motivation" : "CV")}
                                 </span>

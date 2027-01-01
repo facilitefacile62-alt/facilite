@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { supabase, getSignedAvatarUrl, getSignedCoverUrl } from "@/lib/supabase";
 import { finaliserCandidaturesEnAttente } from "@/lib/candidatureIntentions";
+import { oublierApercusWord } from "@/lib/vignetteWord";
 
 // Fréquentation réelle du site web (page admin /admin/sessions, voir
 // 20260926050000_presence_heartbeats.sql) : un battement toutes les 60s
@@ -172,7 +173,9 @@ export function AuthProvider({ children }) {
     // 2. Écoute unique des changements d'authentification
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // Les débuts de documents gardés dans ce navigateur (aperçu des Word) sont effacés à la déconnexion.
+      if (event === "SIGNED_OUT") oublierApercusWord();
       if (mounted) {
         fetchUserData(newSession);
       }
