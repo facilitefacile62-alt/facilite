@@ -224,10 +224,11 @@ export default function ConfidentialitePage() {
                   <ul className="list-disc pl-5 space-y-2">
                     <li>Sur Android, les notifications sont activées par défaut ; votre téléphone peut vous demander votre accord. Sur iPhone, elles arrivent seulement si vous acceptez.</li>
                     <li>Vous pouvez les couper à tout moment dans votre profil : « Modifier infos », « Paramètres », « Notifications ».</li>
+                    <li>Vous pouvez couper les notifications à tout moment dans les réglages de votre téléphone.</li>
                     <li>Une notification montre le nom de la personne qui vous écrit et le début de son message. Pour une candidature, elle montre le nom du candidat et l&apos;offre. Pour un entretien, l&apos;entreprise, l&apos;offre et l&apos;heure.</li>
                     <li>Ces textes passent par les services d&apos;Expo, puis de Google (Android) ou d&apos;Apple (iPhone), pour arriver sur votre téléphone.</li>
                     <li>Ils peuvent s&apos;afficher sur l&apos;écran verrouillé. Les réglages de votre téléphone permettent de les cacher.</li>
-                    <li>Pour envoyer les notifications, nous gardons un code propre à votre téléphone (le « jeton »).</li>
+                    <li>Nous gardons un identifiant de votre appareil pour les envoyer (un code propre à votre téléphone, le « jeton »).</li>
                   </ul>
                 </div>
               </div>
