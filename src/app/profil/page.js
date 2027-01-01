@@ -23,6 +23,7 @@ import { openFaciliteWhatsApp, getFaciliteWhatsAppUrl } from "@/lib/whatsappHelp
 import { chargerNiveauxEtudes, trouverNiveau, deduireNiveauDepuisFormations } from "@/lib/niveauxEtudes";
 import SelecteurMetier from "@/components/SelecteurMetier";
 import IconeDocument, { EtiquetteDocument } from "@/components/IconeDocument";
+import ApercuTexteWord from "@/components/ApercuTexteWord";
 
 /**
  * Convertit une data URI base64 (sortie de canvas.toDataURL) en Blob, sans
@@ -4243,6 +4244,7 @@ export default function ProfilPage() {
                               <p className="text-xs font-bold text-gray-900 break-words">
                                 {doc.title || "Document_Professionnel"}
                               </p>
+                              <ApercuTexteWord doc={doc} />
                               <div className="flex flex-wrap items-center gap-2 text-[10px] text-gray-500 font-semibold mt-1">
                                 <EtiquetteDocument doc={doc} />
                                 <span className="bg-white text-gray-700 px-2 py-0.5 rounded-md border border-gray-200">
