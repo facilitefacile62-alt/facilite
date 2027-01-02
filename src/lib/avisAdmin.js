@@ -98,3 +98,17 @@ export async function signalerVente(
     delaiMs
   );
 }
+
+/**
+ * Comme signalerVente, sans faire attendre l'appelant : ni le crédit ni la réponse ne dépendent de l'envoi. « after » garde la fonction Vercel en vie
+ * jusqu'à la fin de l'envoi ; une panne est seulement notée.
+ */
+export async function signalerVenteSansAttendre(admin, vente, options) {
+  const travail = signalerVente(admin, vente, options).catch(noter("vente"));
+  try {
+    const { after } = await import("next/server");
+    after(travail);
+  } catch {
+    // hors d'une requête (tests, script) : l'envoi suit son cours
+  }
+}

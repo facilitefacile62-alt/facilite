@@ -11,8 +11,8 @@ async function captureCriticalPaymentError(...args) {
 // Avis de vente à l'administrateur : chargé à la demande, ne change jamais le résultat du paiement.
 async function avisDeVente(admin, vente) {
   try {
-    const { signalerVente } = await import("./avisAdmin.js");
-    await signalerVente(admin, vente);
+    const { signalerVenteSansAttendre } = await import("./avisAdmin.js");
+    await signalerVenteSansAttendre(admin, vente);
   } catch (err) {
     console.error("[Paiement] avis de vente non envoyé :", err?.message);
   }

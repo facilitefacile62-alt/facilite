@@ -107,13 +107,18 @@ test("un envoi bloqué ne retient pas le paiement", async () => {
   expect(Date.now() - debut).toBeLessThan(2000);
 });
 
+/** Le temps que les envois partis après la réponse se terminent. */
+const laisserPartir = () => new Promise((ok) => setTimeout(ok, 300));
+
 /** Comme sur Vercel, mais sans clé d'e-mail : seule la cloche (base simulée) est écrite. */
 async function surVercel(travail) {
   const avant = { VERCEL: process.env.VERCEL, RESEND_API_KEY: process.env.RESEND_API_KEY };
   process.env.VERCEL = "1";
   delete process.env.RESEND_API_KEY;
   try {
-    return await travail();
+    const resultat = await travail();
+    await laisserPartir();
+    return resultat;
   } finally {
     for (const [nom, valeur] of Object.entries(avant)) {
       if (valeur === undefined) delete process.env[nom];
@@ -139,9 +144,63 @@ test("formation : un seul avis, au moment où l'inscription est payée ; aucun s
   const b = base({ formation_redaction_cv_inscriptions: [{ ...inscription }] });
   await surVercel(async () => {
     await appliquerConfirmationInscription(b.admin, inscription, { etat: "echec" });
+    await laisserPartir();
     expect(b.etat.tables.notifications).toHaveLength(0);
     await appliquerConfirmationInscription(b.admin, inscription, { etat: "succes" }, "TX-2");
     await appliquerConfirmationInscription(b.admin, inscription, { etat: "succes" }, "TX-2");
   });
   expect(b.etat.tables.notifications.map((n) => n.content)).toEqual(["Vente : 15 000 F, formation CV (réf. 2a883270)"]);
+});
+
+/** Base dont la lecture des administrateurs ne répond jamais, ou casse : le reste (commande, solde) fonctionne. */
+const avisEnEchec = (b, lecture) => {
+  const credits = [];
+  const admin = {
+    rpc: async (...a) => (credits.push(a), { error: null }),
+    from: (table) => (table === "user_roles" ? { select: () => ({ eq: lecture }) } : b.admin.from(table)),
+  };
+  return { admin, credits };
+};
+const jamais = () => new Promise(() => {});
+const casse = async () => {
+  throw new Error("avis en panne");
+};
+const COMMANDE = { id: REF, type: "achat", store_id: "boutique-1", montant: 10, montant_xof: 10, status: "pending" };
+const INSCRIPTION = { id: REF, user_id: CLIENT, paye: false, montant_xof: 15000 };
+
+test("envoi bloqué : le crédit est écrit et la réponse n'attend pas l'avis (jetons et formation)", async () => {
+  const { appliquerConfirmationAchat } = await import("../../src/lib/jetonsPaiement.js");
+  const { appliquerConfirmationInscription } = await import("../../src/lib/formationCvPaiement.js");
+  await avis();
+  const b = base({ jetons_transactions: [{ ...COMMANDE }], formation_redaction_cv_inscriptions: [{ ...INSCRIPTION }] });
+  const { admin, credits } = avisEnEchec(b, jamais);
+  await surVercel(async () => {
+    const debut = Date.now();
+    expect((await appliquerConfirmationAchat(admin, COMMANDE, { etat: "succes" }, "TX-1", { origine: "webhook" })).resultat).toBe("credite");
+    expect((await appliquerConfirmationInscription(admin, INSCRIPTION, { etat: "succes" }, "TX-2", { origine: "page" })).resultat).toBe("credite");
+    // Attendre l'envoi prendrait au moins 5 secondes par paiement.
+    expect(Date.now() - debut).toBeLessThan(2000);
+  });
+  expect(credits).toHaveLength(1);
+  expect(b.etat.tables.jetons_transactions[0].status).toBe("success");
+  expect(b.etat.tables.formation_redaction_cv_inscriptions[0].paye).toBe(true);
+});
+
+test("envoi en panne : le crédit passe quand même et l'erreur est seulement notée", async () => {
+  const { appliquerConfirmationAchat } = await import("../../src/lib/jetonsPaiement.js");
+  const b = base({ jetons_transactions: [{ ...COMMANDE }] });
+  const { admin, credits } = avisEnEchec(b, casse);
+  const notes = [];
+  const consoleDOrigine = console.error;
+  console.error = (...a) => notes.push(a.join(" "));
+  try {
+    await surVercel(async () => {
+      expect((await appliquerConfirmationAchat(admin, COMMANDE, { etat: "succes" }, "TX-1", { origine: "webhook" })).resultat).toBe("credite");
+      await expect.poll(() => notes.some((n) => n.includes("avis en panne"))).toBe(true);
+    });
+  } finally {
+    console.error = consoleDOrigine;
+  }
+  expect(credits).toHaveLength(1);
+  expect(b.etat.tables.jetons_transactions[0].status).toBe("success");
 });
