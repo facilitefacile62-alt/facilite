@@ -1,3 +1,4 @@
+import { autoriserEmailAlerte, PLAFOND_ALERTES_PAR_JOUR } from "./limiteEmailsAlerte.js";
 /**
  * Alerte email admin pour les erreurs critiques capturées par Sentry.
  *
@@ -104,7 +105,7 @@ export async function envoyerEmailAdmin({ sujet, html }) {
   if (error) console.error("[sentryAlert] E-mail à l'administrateur refusé :", error.message);
 }
 
-export async function sendCriticalAlertEmail(event) {
+export async function sendCriticalAlertEmail(event, { autoriser = autoriserEmailAlerte } = {}) {
   const reglages = reglagesEmailAdmin();
   if (!reglages) {
     console.warn("[sentryAlert] RESEND_API_KEY absente, alerte non envoyée.");
@@ -112,6 +113,13 @@ export async function sendCriticalAlertEmail(event) {
   }
 
   const { route, method, title, level, eventId, extraEntries } = summarizeEvent(event);
+
+  // Un e-mail par problème et par heure, et un plafond par jour : les alertes ne doivent jamais épuiser les e-mails de candidature.
+  const { envoyer, motif, dernier } = await autoriser(title);
+  if (!envoyer) {
+    console.warn(`[sentryAlert] E-mail d'alerte non envoyé (${motif}).`);
+    return;
+  }
 
   try {
     const { Resend } = await import("resend");
@@ -130,6 +138,7 @@ export async function sendCriticalAlertEmail(event) {
             <tr><td style="padding: 6px; font-weight: bold;">Sentry event ID :</td><td style="padding: 6px; font-family: monospace;">${eventId}</td></tr>
           </table>
           ${extraEntries ? `<pre style="background:#f9f9f9; padding:12px; border-radius:8px; font-size:12px;">${extraEntries}</pre>` : ""}
+          ${dernier ? `<p><strong>Plafond de ${PLAFOND_ALERTES_PAR_JOUR} e-mails d'alerte atteint pour aujourd'hui :</strong> les suivantes restent dans Sentry, et sur la cloche pour les paiements.</p>` : ""}
           <p style="font-size:12px; color:#777;">Données déjà passées par le scrubbing Sentry (jamais de cookies, jetons, ni champs sensibles).</p>
         </div>
       `,
