@@ -74,29 +74,39 @@ function summarizeEvent(event) {
  * échouer la capture Sentry elle-même (beforeSend doit toujours retourner
  * l'event, même si ce mail échoue).
  */
+// Réglages des e-mails envoyés à l'administrateur (alertes et ventes). null : aucune clé, rien à envoyer.
+function reglagesEmailAdmin(env = process.env) {
+  const cle = env.RESEND_API_KEY;
+  if (!cle || cle === "re_dummy_key") return null;
+  const adresse = env.ADMIN_ALERT_EMAIL || "facilitefacile62@gmail.com";
+  const expediteur = env.RESEND_FROM_ALERTS || (env.NODE_ENV === "production" ? "Facilite Alertes <alertes@ffacilite.com>" : "Facilite <onboarding@resend.dev>");
+  const destinataire = expediteur.includes("onboarding@resend.dev") ? env.RESEND_TEST_RECIPIENT || env.RESEND_VERIFIED_EMAIL || adresse : adresse;
+  return { cle, expediteur, destinataire };
+}
+
+export async function envoyerEmailAdmin({ sujet, html }) {
+  const reglages = reglagesEmailAdmin();
+  if (!reglages) return;
+  const { Resend } = await import("resend");
+  const { error } = await new Resend(reglages.cle).emails.send({ from: reglages.expediteur, to: reglages.destinataire, subject: sujet, html });
+  if (error) console.error("[sentryAlert] E-mail à l'administrateur refusé :", error.message);
+}
+
 export async function sendCriticalAlertEmail(event) {
-  const resendApiKey = process.env.RESEND_API_KEY;
-  if (!resendApiKey || resendApiKey === "re_dummy_key") {
+  const reglages = reglagesEmailAdmin();
+  if (!reglages) {
     console.warn("[sentryAlert] RESEND_API_KEY absente, alerte non envoyée.");
     return;
   }
-
-  const adminEmail = process.env.ADMIN_ALERT_EMAIL || "facilitefacile62@gmail.com";
-  const isProd = process.env.NODE_ENV === "production";
-  const sender =
-    process.env.RESEND_FROM_ALERTS ||
-    (isProd ? "Facilite Alertes <alertes@ffacilite.com>" : "Facilite <onboarding@resend.dev>");
-  const isOnboarding = sender.includes("onboarding@resend.dev");
-  const recipient = isOnboarding ? process.env.RESEND_TEST_RECIPIENT || process.env.RESEND_VERIFIED_EMAIL || adminEmail : adminEmail;
 
   const { route, method, title, level, eventId, extraEntries } = summarizeEvent(event);
 
   try {
     const { Resend } = await import("resend");
-    const resend = new Resend(resendApiKey);
+    const resend = new Resend(reglages.cle);
     await resend.emails.send({
-      from: sender,
-      to: recipient,
+      from: reglages.expediteur,
+      to: reglages.destinataire,
       subject: `🚨 [Facilite] Erreur critique (${level}) — ${title.slice(0, 80)}`,
       html: `
         <div style="font-family: sans-serif; line-height: 1.5; color: #333;">

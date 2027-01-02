@@ -21,7 +21,7 @@ export async function POST(req) {
     },
     empreinteJeton: (commande) => commande.callback_token_hash,
     montantXof: (commande) => montantAttenduFormation(commande),
-    appliquer: (admin, commande, confirmation, orangeTransactionId) => appliquerConfirmationInscription(admin, commande, confirmation, orangeTransactionId),
+    appliquer: (admin, commande, confirmation, orangeTransactionId, options) => appliquerConfirmationInscription(admin, commande, confirmation, orangeTransactionId, options),
     // Transaction Orange qui a validé l'inscription ; null si elle n'est pas payée.
     transactionCrediteur: async (admin, commande) => {
       const { data } = await admin.from("formation_redaction_cv_inscriptions").select("paye, orange_transaction_id").eq("id", commande.id).maybeSingle();

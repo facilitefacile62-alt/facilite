@@ -75,8 +75,8 @@ export async function POST(req) {
 
     const { resultat } =
       type === "jetons"
-        ? await appliquerConfirmationAchat(admin, commande, confirmation, reponse?.transactionId)
-        : await appliquerConfirmationInscription(admin, commande, confirmation, reponse?.transactionId);
+        ? await appliquerConfirmationAchat(admin, commande, confirmation, reponse?.transactionId, { origine: "admin" })
+        : await appliquerConfirmationInscription(admin, commande, confirmation, reponse?.transactionId, { origine: "admin" });
     return NextResponse.json({ resultat });
   } catch (err) {
     console.error("[Admin Reverifier Orange Error]", err);

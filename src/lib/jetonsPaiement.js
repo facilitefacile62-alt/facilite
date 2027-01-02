@@ -8,6 +8,16 @@ async function captureCriticalPaymentError(...args) {
   }
 }
 
+// Avis de vente à l'administrateur : chargé à la demande, ne change jamais le résultat du paiement.
+async function avisDeVente(admin, vente) {
+  try {
+    const { signalerVente } = await import("./avisAdmin.js");
+    await signalerVente(admin, vente);
+  } catch (err) {
+    console.error("[Paiement] avis de vente non envoyé :", err?.message);
+  }
+}
+
 // Une commande sans succès confirmé n'est tenue pour échouée par le serveur qu'après ce délai (Orange garantit un statut final sous 24 h).
 // Avant, seule une notification d'Orange qui annonce l'échec la classe « échouée ».
 const DELAI_ECHEC_DEFINITIF_MS = 24 * 3_600_000;
@@ -24,7 +34,7 @@ export const commandeExpiree = (commande, maintenant = Date.now()) => new Date(c
  *
  * Retourne { resultat } : "credite" | "echec_enregistre" | "deja_traite" | "doublon_transaction" | "erreur".
  */
-export async function appliquerConfirmationAchat(supabaseAdmin, transaction, confirmation, orangeTransactionId) {
+export async function appliquerConfirmationAchat(supabaseAdmin, transaction, confirmation, orangeTransactionId, { origine } = {}) {
   try {
     if (confirmation.etat === "echec") {
       // Échec final confirmé par Orange (FAILED, EXPIRED…) : reflète l'état réel plutôt que de laisser la
@@ -76,6 +86,7 @@ export async function appliquerConfirmationAchat(supabaseAdmin, transaction, con
       await supabaseAdmin.from("jetons_transactions").update({ status: "pending" }).eq("id", transaction.id).eq("status", "success");
       return { resultat: "erreur" };
     }
+    await avisDeVente(supabaseAdmin, { type: "jetons", montantXof: maj.montant_xof, jetons: maj.montant, reference: maj.id, origine });
     return { resultat: "credite" };
   } catch (error) {
     console.error("[Jetons Paiement] Erreur interne :", error);

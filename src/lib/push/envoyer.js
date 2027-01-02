@@ -11,6 +11,8 @@ export const TEXTES = {
   candidatureRecue: { titre: "Candidature reçue", corps: "Vous avez reçu une candidature.", lien: "/messagerie" },
   entretien: { titre: "Entretien programmé", corps: "Ouvrez FFacilite pour les détails.", lien: "/messagerie" },
   offre: { titre: "Nouvelle offre", corps: "Une offre peut correspondre à votre profil.", lien: "/offres" },
+  vente: { titre: "Vente", corps: "Un paiement a été reçu.", lien: "/admin/commandes-orange" },
+  alerte: { titre: "Alerte paiement", corps: "Un paiement demande votre attention.", lien: "/admin/commandes-orange" },
 };
 
 // La plateforme se lit dans la ligne du haut (« Locaux · Moussa Kane ») ; elle se déduit de la destination du toucher.

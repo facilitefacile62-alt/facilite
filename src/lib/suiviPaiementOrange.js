@@ -18,7 +18,7 @@ export async function suivreCommandeEnAttente({ admin, commande, montantXof, jou
     orangeStatus = reponse.status || null;
     const confirmation = evaluerConfirmationOrange(reponse, { reference: commande.id, montantXof });
     if (confirmation.etat === "succes" && reponse.transactionId) {
-      const { resultat } = await appliquer(admin, commande, confirmation, reponse.transactionId);
+      const { resultat } = await appliquer(admin, commande, confirmation, reponse.transactionId, { origine: "page" });
       if (resultat === "credite" || resultat === "deja_traite") return { credite: true, orangeStatus, paiementAnnonce: true };
     }
   } catch (erreur) {

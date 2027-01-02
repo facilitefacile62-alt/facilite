@@ -81,7 +81,7 @@ export async function GET(req) {
         await admin.from("jetons_transactions").update({ status: "failed" }).eq("id", commande.id).eq("status", "pending");
         bilan.expirees += 1;
       } else {
-        const { resultat } = await appliquerConfirmationAchat(admin, commande, confirmation, reponse?.transactionId);
+        const { resultat } = await appliquerConfirmationAchat(admin, commande, confirmation, reponse?.transactionId, { origine: "rattrapage" });
         if (resultat === "credite") bilan.creditees += 1;
         else if (resultat === "echec_enregistre") bilan.echecs += 1;
         else if (resultat === "erreur") bilan.erreurs += 1;

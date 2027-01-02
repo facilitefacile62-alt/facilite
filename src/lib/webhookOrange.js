@@ -207,7 +207,7 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
     return accepte();
   }
 
-  const { resultat } = await adaptateur.appliquer(admin, commande, confirmation, confirmation.transactionId);
+  const { resultat } = await adaptateur.appliquer(admin, commande, confirmation, confirmation.transactionId, { origine: "webhook" });
   if (resultat === "erreur") {
     await libererCle(admin, adaptateur.tableJournal, cle, { garderTrace: annonceSucces });
     return problemePassager(500);

@@ -10,6 +10,16 @@ async function captureCriticalPaymentError(...args) {
   }
 }
 
+// Avis de vente à l'administrateur : chargé à la demande, ne change jamais le résultat du paiement.
+async function avisDeVente(admin, vente) {
+  try {
+    const { signalerVente } = await import("./avisAdmin.js");
+    await signalerVente(admin, vente);
+  } catch (err) {
+    console.error("[Paiement] avis de vente non envoyé :", err?.message);
+  }
+}
+
 // Prix de la formation « Rédaction de CV » — constante SERVEUR. Le montant exigé d'Orange ne se lit jamais tel quel dans la ligne
 // d'inscription (défense en profondeur) : voir montantAttenduFormation.
 export const MONTANT_FORMATION_CV_XOF = 15000;
@@ -33,7 +43,7 @@ export function montantAttenduFormation(inscription, env = process.env) {
  * Un échec final ne change rien : paye reste false, l'utilisateur peut regénérer un QR (même ligne réutilisée).
  * Retourne { resultat } : "credite" | "echec_enregistre" | "deja_traite" | "doublon_transaction" | "erreur".
  */
-export async function appliquerConfirmationInscription(supabaseAdmin, inscription, confirmation, orangeTransactionId = null) {
+export async function appliquerConfirmationInscription(supabaseAdmin, inscription, confirmation, orangeTransactionId = null, { origine } = {}) {
   try {
     if (confirmation.etat === "echec") return { resultat: "echec_enregistre" };
 
@@ -56,6 +66,7 @@ export async function appliquerConfirmationInscription(supabaseAdmin, inscriptio
       return { resultat: "erreur" };
     }
     if (!misesAJour || misesAJour.length === 0) return { resultat: "deja_traite" };
+    await avisDeVente(supabaseAdmin, { type: "formation", montantXof: montantAttenduFormation(inscription), reference: inscription.id, origine });
     return { resultat: "credite" };
   } catch (err) {
     console.error("[Formation CV Paiement] Erreur interne :", err);
