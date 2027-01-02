@@ -44,6 +44,8 @@ async function alerteReelle(...args) {
 //   montantXof(commande), appliquer(admin, commande, confirmation, orangeTransactionId) → { resultat }, champsJournal(commande).
 
 const REFERENCE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Forme de nos jetons de commande (genererJetonCallback : 32 octets en base64url).
+const FORME_JETON = /^[A-Za-z0-9_-]{43}$/;
 // Attentes entre les essais de confirmation quand la transaction annoncée n'est pas encore listée par la recherche (3 essais au total).
 const DELAIS_REESSAI_MS = [1500, 3000];
 /** Statut inscrit dans le journal d'un événement SUCCESS reçu pour une commande DÉJÀ payée par une autre transaction. */
@@ -78,6 +80,14 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
   const alerter = dependances.alerter ?? alerteReelle;
   // NOMS des en-têtes reçus (jamais leurs valeurs) : sert à voir ce qu'Orange envoie réellement (X-Sonatel-Signature, Authorization…).
   console.info(`[${nom}] en-têtes reçus :`, [...req.headers.keys()].sort().join(", "));
+
+  // Premier tri, avant de lire le corps ou la base : tous nos QR donnent à Orange une adresse portant le jeton de la commande (?t=) ; l'autre
+  // entrée est notre secret (?s=). Un appel sans l'un ni l'autre serait de toute façon refusé plus bas : il l'est ici, sans alerte.
+  const parametres = new URL(req.url).searchParams;
+  if (!FORME_JETON.test(parametres.get("t") ?? "") && !secretCallbackGlobalValide(parametres.get("s"), process.env.ORANGE_MONEY_CALLBACK_SECRET)) {
+    console.warn(`[${nom}] Appel sans jeton ni secret : refusé.`);
+    return refusDefinitif(404, "Introuvable.");
+  }
 
   const corpsBrut = await req.text();
   let evenement;
@@ -131,7 +141,6 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
 
   // Première barrière : le jeton propre à la commande (?t=) OU le secret global de l'URL de callback (?s=, ORANGE_MONEY_CALLBACK_SECRET).
   // Réponse 404 sans détail et JAMAIS d'appel à Orange : sinon n'importe qui pourrait nous faire interroger Orange à volonté.
-  const parametres = new URL(req.url).searchParams;
   const filtreOk =
     jetonCallbackValide(parametres.get("t"), commande ? adaptateur.empreinteJeton(commande) : null) ||
     secretCallbackGlobalValide(parametres.get("s"), process.env.ORANGE_MONEY_CALLBACK_SECRET);
