@@ -89,6 +89,7 @@ function base(tables) {
           return c;
         },
         order: (k, o) => ((lignes = [...lignes].sort((a, b) => (a[k] < b[k] ? -1 : 1) * (o?.ascending === false ? -1 : 1))), c),
+        lt: (k, v) => ((lignes = lignes.filter((l) => l[k] < v)), c),
         or: () => c,
         limit: (n) => ((lignes = lignes.slice(0, n)), c),
         maybeSingle: async () => ({ data: lignes[0] || null, error: null }),
