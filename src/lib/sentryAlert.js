@@ -45,6 +45,18 @@ export function captureCriticalPaymentError(message, extra = {}) {
   } catch (err) {
     console.error("[sentryAlert] Échec captureCriticalPaymentError:", err?.message);
   }
+  // L'e-mail part par Sentry (sendCriticalAlertEmail). La cloche et le téléphone de l'administrateur partent d'ici, seulement sur Vercel.
+  if (process.env.VERCEL) prevenirAdministrateur(message, extra);
+}
+
+function prevenirAdministrateur(message, extra) {
+  const travail = import("./avisAdmin.js")
+    .then(({ signalerAlerte }) => signalerAlerte(message, extra))
+    .catch((err) => console.error("[sentryAlert] Avis à l'administrateur :", err?.message));
+  // « after » garde la fonction Vercel en vie jusqu'à la fin de l'envoi, sans retarder la réponse.
+  import("next/server")
+    .then(({ after }) => after(travail))
+    .catch(() => {}); // hors d'une requête : l'envoi suit son cours
 }
 
 export function isCriticalSentryEvent(event) {

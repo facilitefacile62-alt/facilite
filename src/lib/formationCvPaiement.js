@@ -59,6 +59,7 @@ export async function appliquerConfirmationInscription(supabaseAdmin, inscriptio
       // Contrainte d'unicité (migration 20261023200000) : un même transactionId Orange ne peut valider QU'UNE inscription.
       if (error.code === "23505") {
         console.error("[Formation CV Paiement] transactionId Orange déjà utilisé par une autre inscription — aucune validation.");
+        captureCriticalPaymentError("[Formation CV Paiement] transactionId Orange en double", { inscriptionId: inscription.id });
         return { resultat: "doublon_transaction" };
       }
       console.error("[Formation CV Paiement] Échec mise à jour de l'inscription :", error.message);

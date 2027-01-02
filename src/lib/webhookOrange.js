@@ -125,6 +125,7 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
   if (erreurLecture) {
     // Base indisponible : PASSAGER → 5xx pour qu'Orange réessaie (surtout pas un 404 définitif).
     console.error(`[${nom}] Lecture de la commande impossible :`, erreurLecture.message);
+    alerter(`[${nom}] Notification non traitée : commande illisible`, { reference, message: erreurLecture.message });
     return problemePassager(503);
   }
 
@@ -159,6 +160,21 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
   // La notification est enregistrée durablement. Confirmation auprès d'Orange (recherche + statut), avec ou sans transactionId.
   let confirmation;
   const annonceSucces = String(statut || "").toUpperCase() === "SUCCESS";
+
+  // Un succès annoncé qui reste non validé = un paiement reçu mais pas crédité : signalé une fois par commande (chaque renvoi d'Orange laisse au
+  // journal une trace « a-rejouer »).
+  let dejaSignale = false;
+  const signalerNonCredite = async (verification) => {
+    if (dejaSignale) return;
+    dejaSignale = true;
+    try {
+      const { data } = await admin.from(adaptateur.tableJournal).select("idempotency_key").eq("reference", reference);
+      if ((data || []).some((ligne) => String(ligne.idempotency_key).includes("#a-rejouer-"))) return;
+    } catch {
+      // journal illisible : mieux vaut alerter deux fois que pas du tout
+    }
+    alerter(`[${nom}] Succès annoncé par Orange mais pas encore confirmé`, { reference, annonce: statut, verification });
+  };
   try {
     // La notification arrive parfois moins d'une seconde après le paiement, avant que la recherche d'Orange ne liste la transaction, ou
     // alors qu'elle la dit encore « échouée ». Si elle annonce un SUCCESS, on réessaie à courts intervalles avant de répondre 503 (Orange
@@ -181,6 +197,7 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
   } catch (erreur) {
     // API Orange indisponible, limitée (429) ou « en attente » (51) : PASSAGER → 5xx, clé libérée pour que la relance soit traitée.
     console.error(`[${nom}] Confirmation auprès d'Orange impossible :`, erreur.message);
+    if (annonceSucces) await signalerNonCredite("Orange injoignable");
     await libererCle(admin, adaptateur.tableJournal, cle, { garderTrace: annonceSucces });
     return problemePassager(502);
   }
@@ -189,7 +206,10 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
   if (confirmation.etat === "echec" && !estStatutEchec(statut)) {
     const vu = { reference, transactionId: confirmation.transactionId, annonce: statut || null, verification: confirmation.orange };
     console.warn(`[${nom}] Échec vu à la vérification, non annoncé par Orange : commande laissée en attente.`, JSON.stringify(vu));
-    if (annonceSucces) alerter(`[${nom}] Succès annoncé par Orange mais pas encore confirmé`, vu);
+    if (annonceSucces) {
+      alerter(`[${nom}] Succès annoncé par Orange mais pas encore confirmé`, vu);
+      dejaSignale = true;
+    }
     confirmation.etat = "attente";
   }
 
@@ -200,6 +220,7 @@ export async function traiterNotificationOrange(req, adaptateur, dependances = {
     return accepte();
   }
   if (confirmation.etat === "attente") {
+    if (annonceSucces) await signalerNonCredite(confirmation.raison);
     await libererCle(admin, adaptateur.tableJournal, cle, { garderTrace: annonceSucces });
     // La notification annonce un SUCCESS mais Orange ne le confirme pas encore : PASSAGER → 5xx pour qu'Orange réessaie. Une notification
     // à statut intermédiaire (PENDING…) n'appelle aucun nouvel essai : le statut final arrivera dans une autre notification.

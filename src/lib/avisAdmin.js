@@ -52,6 +52,23 @@ export async function prevenirAdministrateurs(admin, { type, titre, texte }, { e
 }
 
 /**
+ * Une alerte de paiement, sur la cloche et le téléphone (l'e-mail part par sentryAlert.js). De `extra`, seule la référence de la commande ou de la
+ * transaction est reprise, jamais un identifiant de personne.
+ */
+export async function signalerAlerte(message, extra = {}, { actif = Boolean(process.env.VERCEL), admin, envoyerPush, delaiMs = DELAI_MAX_MS } = {}) {
+  if (!actif) return;
+  const reference = extra.reference || extra.transactionId || extra.inscriptionId;
+  const texte = `Alerte paiement : ${message}${reference ? ` (réf. ${referenceCourte(reference)})` : ""}`;
+  await attendre(
+    (async () => {
+      const base = admin ?? (await import("./supabaseAdmin.js")).getSupabaseAdmin();
+      await prevenirAdministrateurs(base, { type: "alerte", titre: "Alerte paiement", texte }, { envoyerPush });
+    })().catch(noter("alerte")),
+    delaiMs
+  );
+}
+
+/**
  * Une vente : le paiement est reçu ET crédité. À appeler une seule fois, au moment où la commande passe à « payée ».
  * `vente` : { type: "jetons" | "formation", montantXof, jetons, reference, origine: "webhook" | "page" | "rattrapage" | "admin" }.
  */
