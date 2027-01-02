@@ -11,10 +11,10 @@ import { fetchConversationMessages, toggleMessagePin, sendMessage, formatMessage
 import { prevenirDestinataire } from "@/lib/push/prevenir";
 import NoteCandidature from "@/components/NoteCandidature";
 import { classerConversationDirecte, repartirConversationsDirectes, visibleDansCandidature } from "@/lib/conversationsDirectes";
-import { construireBrouillonArticle } from "@/lib/discussionArticle";
+import { articleDuMessage, construireBrouillonArticle, construireReferenceArticle, creerEnvoiUnique, dernierArticleCite } from "@/lib/discussionArticle";
 import { uploadChatAttachment, validateChatFile } from "@/lib/chatAttachments";
 import ChatAttachmentUrl from "@/components/ChatAttachmentUrl";
-import CarteArticleMessage, { articleDuMessage } from "@/components/CarteArticleMessage";
+import CarteArticleMessage from "@/components/CarteArticleMessage";
 import MarkdownLeger from "@/lib/markdownLeger";
 import CarteItineraire from "@/components/CarteItineraire";
 
@@ -430,6 +430,8 @@ export default function MessagerieClient() {
   const messageNodesRef = useRef({});
   // Compteur d'ids temporaires pour les messages en cours d'envoi
   const tempIdCounterRef = useRef(0);
+  // Carte de l'article (arrivée depuis « Discuter ») : elle précède tout premier envoi dans sa conversation.
+  const carteArticleRef = useRef(null);
 
   // Toast System
   const [toast, setToast] = useState({ show: false, message: "", icon: "" });
@@ -1059,53 +1061,52 @@ export default function MessagerieClient() {
           setActiveConvId(recipientParam);
           if (estContexteMarketplace) {
             setDiscussionTypeFilter("MARKETPLACE");
-            // Arrivée depuis "Discuter sur la plateforme" (fiche produit) : l'article
-            // accompagne la discussion. Message prérempli (modifiable) qui nomme
-            // l'article, son prix et son lien, pour que le vendeur sache quel
-            // produit est visé. Jamais écrasé si l'utilisateur a déjà tapé.
-            const brouillon = construireBrouillonArticle({
+            // Arrivée depuis "Discuter" (fiche produit) : la CARTE de l'article (photo, nom, prix) part aussitôt, pour que le
+            // vendeur sache quel produit est visé, même si l'acheteur répond par un vocal ou une photo. Pas de nouvelle carte
+            // tant que l'article ne change pas.
+            const valeurs = {
               titre: searchParams.get("article"),
               articleId: searchParams.get("articleId"),
               prix: searchParams.get("prix"),
               origine: window.location.origin,
-            });
-            if (brouillon) setMessageText((courant) => courant || brouillon);
-
-            // Photo de l'article envoyée automatiquement — demande explicite :
-            // "Discuter" doit toujours accompagner la discussion de l'image du
-            // produit, pas seulement du texte. URL déjà publique (bucket
-            // marketplace, voir MarketplaceClient.jsx/nettoyerUrl) : passée
-            // telle quelle en attachment_url, getChatAttachmentSignedUrl la
-            // reconnaît déjà et la laisse inchangée (chatAttachments.js).
-            // Jamais renvoyée une seconde fois pour la même conversation —
-            // sinon rouvrir ce fil recréerait la photo à chaque visite.
-            const photoParam = searchParams.get("photo");
-            if (photoParam && !formattedMsgs.some((m) => m.attachment_url === photoParam)) {
-              const { data: savedPhoto } = await supabase
-                .from("messages")
-                .insert({
-                  sender_id: session.user.id,
-                  receiver_id: recipientParam,
-                  conversation_id: result.conversationId,
-                  content: "📎 Photo de l'article",
-                  attachment_url: photoParam,
-                  attachment_type: "image",
-                  type_discussion: "MARKETPLACE",
-                  created_at: new Date().toISOString(),
-                })
-                .select()
-                .single();
-
-              if (savedPhoto) {
-                const messagePhoto = formatMessageRow(savedPhoto, session.user.id);
-                setConversations((prev) =>
-                  prev.map((c) =>
-                    c.id === recipientParam
-                      ? { ...c, messages: [...c.messages, messagePhoto], lastMessage: messagePhoto.text }
-                      : c
-                  )
-                );
+            };
+            const carte = construireReferenceArticle(valeurs);
+            if (!carte) {
+              // Lien sans identifiant d'article : aucune carte possible, le message prérempli (modifiable) nomme l'article.
+              const brouillon = construireBrouillonArticle(valeurs);
+              if (brouillon) setMessageText((courant) => courant || brouillon);
+            } else if (dernierArticleCite(formattedMsgs) !== valeurs.articleId.toLowerCase()) {
+              const conversationId = result.conversationId;
+              const cle = `${conversationId}:${valeurs.articleId}`;
+              if (carteArticleRef.current?.cle !== cle) {
+                carteArticleRef.current = {
+                  cle,
+                  conversationId,
+                  envoyer: creerEnvoiUnique(async () => {
+                    const { data: ligne } = await sendMessage({
+                      senderId: session.user.id,
+                      receiverId: recipientParam,
+                      conversationId,
+                      content: carte,
+                      typeDiscussion: "MARKETPLACE",
+                    });
+                    if (!ligne) return false;
+                    const message = formatMessageRow(ligne, session.user.id);
+                    setConversations((prev) =>
+                      prev.map((c) => {
+                        if (c.id !== recipientParam || c.messages.some((m) => m.id === message.id)) return c;
+                        // La carte se place AVANT un message déjà affiché mais pas encore enregistré.
+                        const i = c.messages.findIndex((m) => String(m.id).startsWith("temp-"));
+                        const messages = i < 0 ? [...c.messages, message] : [...c.messages.slice(0, i), message, ...c.messages.slice(i)];
+                        return { ...c, messages, lastMessage: messages[messages.length - 1].text };
+                      })
+                    );
+                    touchConversation(conversationId, carte);
+                    return true;
+                  }),
+                };
               }
+              await carteArticleRef.current.envoyer();
             }
           }
         });
@@ -1762,6 +1763,12 @@ export default function MessagerieClient() {
   //   dans le fil actif, et on résout/crée la conversation avec lui à la
   //   volée — sans quoi (bug corrigé ici) l'admin s'auto-assignait comme
   //   destinataire de ses propres réponses.
+  // La carte part AVANT le premier envoi (texte, vocal, photo, document) : on attend son envoi en cours, ou on le retente.
+  const envoyerLaCarteDAbord = async (conversationId, typeDiscussion) => {
+    const carte = carteArticleRef.current;
+    if (carte && typeDiscussion === "MARKETPLACE" && carte.conversationId === conversationId) await carte.envoyer();
+  };
+
   const resolveReplyTarget = async () => {
     // Conversation directe ouverte via ?recipient= (vitrine recruteur) :
     // destinataire fixe, indépendant du rôle et du fil Support.
@@ -1903,6 +1910,8 @@ export default function MessagerieClient() {
           }));
           return;
         }
+
+        await envoyerLaCarteDAbord(replyTarget.conversationId, optimisticTypeDiscussion);
 
         const { data: savedRow, error: sendError } = await sendMessage({
           senderId: session.user.id,
@@ -2301,7 +2310,10 @@ export default function MessagerieClient() {
           return;
         }
 
+        await envoyerLaCarteDAbord(replyTarget.conversationId, optimisticTypeDiscussion);
+
         const captionText = attachmentType === "audio" ? "🎙️ Note vocale" : `📎 Fichier joint : ${fileName}`;
+        // Pas de « created_at » posé par le navigateur : l'heure de la base garde la carte avant la pièce jointe.
         const { data: savedRow } = await supabase.from("messages").insert({
           sender_id: userSession.user.id,
           receiver_id: replyTarget.receiverId,
@@ -2312,7 +2324,6 @@ export default function MessagerieClient() {
           file_name: fileName,
           file_size: fileSizeText,
           type_discussion: optimisticTypeDiscussion,
-          created_at: new Date().toISOString(),
         }).select().single();
 
         if (savedRow?.receiver_id) prevenirDestinataire(supabase, savedRow.id);

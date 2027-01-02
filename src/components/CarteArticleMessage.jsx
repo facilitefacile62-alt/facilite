@@ -5,16 +5,8 @@ import Link from "next/link";
 import { obtenirArticleParId } from "@/lib/marketplaceData";
 
 // Carte d'article dans une bulle de message : la PHOTO, le nom et le prix de l'article qui intéresse la personne, touchable pour
-// rouvrir l'article. Elle remplace le texte « intéressé(e) par votre article… Lien : … » : beaucoup de commerçants ne lisent pas, ils
-// reconnaissent leur article en le voyant.
-const ID_ARTICLE = /marketplace\?article=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
-
-/** Identifiant de l'article cité dans le message de prise de contact, ou null. */
-export function articleDuMessage(texte) {
-  if (typeof texte !== "string" || !/intéressé\(e\) par votre article/i.test(texte)) return null;
-  return texte.match(ID_ARTICLE)?.[1] ?? null;
-}
-
+// rouvrir l'article. Elle remplace le texte « intéressé(e) par votre article… Lien : … » (reconnu par articleDuMessage, dans
+// lib/discussionArticle.js) : beaucoup de commerçants ne lisent pas, ils reconnaissent leur article en le voyant.
 function formaterPrix(n) {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }

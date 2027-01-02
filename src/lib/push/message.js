@@ -3,9 +3,31 @@ import { apercuMessage, uneLigne } from "./apercu.js";
 import { conversationEntre, estDeLocaux, lienDiscussion } from "./destination.js";
 import { envoyerNotification } from "./envoyer.js";
 import { nomAffiche } from "./identite.js";
+import { articleDuMessage } from "../discussionArticle.js";
+import { titreParDefaut } from "../produitPublic.js";
 
 const FRAICHEUR_MS = 5 * 60 * 1000;
 const dejaSignales = new Set(); // mémoire du processus : évite qu'un même message sonne deux fois
+
+// Locaux : de quel article parle la discussion (le dernier cité), pour que le vendeur le sache sans l'ouvrir. Un titre posé par
+// défaut (« Article Boutique ») ne dit rien : on donne alors le prix. Rien de cité, ou lecture ratée : "".
+async function articleDeLaDiscussion(admin, m, conversation) {
+  try {
+    let id = articleDuMessage(m.content);
+    if (!id && conversation) {
+      const { data } = await admin.from("messages").select("content").eq("conversation_id", conversation).ilike("content", "%par votre article%marketplace?article=%").order("created_at", { ascending: false }).limit(1);
+      id = articleDuMessage(data?.[0]?.content);
+    }
+    if (!id) return "";
+    const { data: article } = await admin.from("marketplace_items").select("titre, prix_xof").eq("id", id).maybeSingle();
+    if (!article) return "";
+    if (article.titre && !titreParDefaut(article.titre)) return uneLigne(article.titre, 40);
+    const prix = Math.round(Number(article.prix_xof));
+    return prix > 0 ? `un article à ${String(prix).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} FCFA` : "un article";
+  } catch {
+    return "";
+  }
+}
 
 // Titre = qui écrit ; texte = le début du message. Plusieurs messages non lus de la même personne : la notification est REMPLACÉE
 // (même « tag ») par une seule, « 3 nouveaux messages · dernier message ». Une lecture ratée laisse les textes par défaut.
@@ -32,8 +54,10 @@ async function contenu(admin, m) {
     const count = !place ? tous - locaux : m.type_discussion === "MARKETPLACE" ? locaux : tous;
     if (count > 1) nonLus = count;
   } catch {}
-  const apercu = apercuMessage(m);
-  if (apercu) options.corps = [offre, nonLus > 1 ? `${nonLus} nouveaux messages` : "", apercu].filter(Boolean).join(" · ");
+  const article = place ? await articleDeLaDiscussion(admin, m, conversation) : "";
+  // La carte de l'article n'a pas de texte à montrer : « À propos de » dit tout.
+  const apercu = article && !m.attachment_type && articleDuMessage(m.content) ? "" : apercuMessage(m);
+  if (apercu || article) options.corps = [article && `À propos de : ${article}`, offre, nonLus > 1 ? `${nonLus} nouveaux messages` : "", apercu].filter(Boolean).join(" · ");
   return options;
 }
 

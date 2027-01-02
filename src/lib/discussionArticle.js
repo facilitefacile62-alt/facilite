@@ -1,9 +1,10 @@
 /**
  * "Discuter sur la plateforme" depuis la fiche produit du Marketplace :
- * état des boutons, lien vers la messagerie, brouillon qui accompagne l'article.
+ * état des boutons, lien vers la messagerie, carte de l'article envoyée au vendeur.
  */
 
 const ID_ARTICLE_VALIDE = /^[0-9A-Za-z_-]{6,64}$/;
+const ID_ARTICLE_CITE = /marketplace\?article=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 
 /**
  * - "chargement" : propriétaire de la boutique pas encore connu (pas de lien
@@ -20,10 +21,8 @@ export function etatDiscussionArticle({ userId, proprietaireId }) {
 
 /**
  * Lien vers la messagerie Marketplace avec le vendeur. L'article (titre, id,
- * prix, photo) voyage dans l'URL pour accompagner la discussion : voir
- * construireBrouillonArticle côté messagerie pour le texte, et
- * MessagerieClient.js pour l'envoi automatique de la photo (demande
- * explicite : "Discuter" doit toujours joindre l'image du produit).
+ * prix) voyage dans l'URL : MessagerieClient.js en fait la carte envoyée au
+ * vendeur (construireReferenceArticle).
  */
 export function construireLienDiscussion({ proprietaireId, article, prixUnitaire, photoUrl }) {
   const params = new URLSearchParams({ recipient: proprietaireId, contexte: "marketplace" });
@@ -65,4 +64,53 @@ export function construireBrouillonArticle({ titre, articleId, prix, origine }) 
   }
   lignes.push("Est-il toujours disponible ?");
   return lignes.join("\n");
+}
+
+/** Identifiant de l'article cité dans le message de prise de contact, ou null. */
+export function articleDuMessage(texte) {
+  if (typeof texte !== "string" || !/intéressé\(e\) par votre article/i.test(texte)) return null;
+  return texte.match(ID_ARTICLE_CITE)?.[1] ?? null;
+}
+
+/**
+ * Le message affiché en CARTE (photo, nom, prix) chez l'acheteur et chez le vendeur : les 2 premières lignes du brouillon, comme
+ * dans l'application, sans question toute faite (la carte remplace le texte : une question écrite dedans ne serait pas lue).
+ * "" si aucune carte n'est possible.
+ */
+export function construireReferenceArticle(valeurs) {
+  const carte = construireBrouillonArticle(valeurs).split("\n").slice(0, 2).join("\n");
+  return articleDuMessage(carte) ? carte : "";
+}
+
+/** Dernier article cité dans le fil : une nouvelle carte ne part que si l'article change. */
+export function dernierArticleCite(messages) {
+  for (let i = (messages?.length || 0) - 1; i >= 0; i -= 1) {
+    const id = articleDuMessage(messages[i]?.text);
+    if (id) return id.toLowerCase();
+  }
+  return null;
+}
+
+/**
+ * Envoi qui ne part qu'une fois, même si deux demandes se croisent (arrivée sur la page et premier message). Après un échec, la
+ * demande suivante le retente. `envoyer` renvoie false en cas d'échec.
+ */
+export function creerEnvoiUnique(envoyer) {
+  let fait = false;
+  let enCours = null;
+  return () => {
+    if (fait) return Promise.resolve(true);
+    enCours ??= Promise.resolve()
+      .then(envoyer)
+      .then(
+        (ok) => ok !== false,
+        () => false
+      )
+      .then((ok) => {
+        fait = ok;
+        enCours = null;
+        return ok;
+      });
+    return enCours;
+  };
 }
