@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { rechercherTransactionOrange, evaluerConfirmationOrange } from "@/lib/orangeMoney";
 import { appliquerConfirmationAchat, commandeExpiree } from "@/lib/jetonsPaiement";
+import { rattraperInscriptions } from "@/lib/formationCvPaiement";
 import { captureCriticalPaymentError } from "@/lib/sentryAlert";
 import { bearerValide } from "@/lib/cronAuth";
 
@@ -13,15 +14,18 @@ export const runtime = "nodejs";
 // délai, un « échec » vu ici ne conclut rien (31/12/2026 : Orange en a répondu un juste après des paiements bien réels).
 const DELAI_MIN_MINUTES = 20;
 const LOT_MAX = 50;
+// Le planificateur attend la réponse 60 s au plus : on s'arrête avant, le reste au passage suivant.
+const DUREE_MAX_MS = 45_000;
 
 /**
- * Rattrapage des achats de jetons restés « pending » : si Orange ne renvoie jamais de notification, un paiement réel
- * ne doit pas rester sans crédit. Mêmes conditions que le webhook (statut SUCCESS, référence ET montant identiques à la
+ * Rattrapage des achats de jetons restés « pending » et des inscriptions à la formation non payées : si Orange ne renvoie
+ * jamais de notification, un paiement réel ne doit pas rester sans crédit. Mêmes conditions que le webhook (statut SUCCESS, référence ET montant identiques à la
  * commande, commande encore pending — voir evaluerConfirmationOrange et appliquerConfirmationAchat) et même
  * idempotence : une commande déjà créditée par le webhook n'est jamais créditée une seconde fois.
  *
- * Prévu pour tourner toutes les 10 minutes. Le planificateur n'est PAS branché : le plan Vercel (Hobby) n'autorise
- * qu'un cron quotidien. Protégée par CRON_SECRET ou RATTRAPAGE_CRON_SECRET (Bearer).
+ * Appelée par GitHub Actions (.github/workflows/rattrapage-achats-jetons.yml), prévu toutes les 10 minutes mais lancé en
+ * pratique toutes les quelques heures ; le plan Vercel (Hobby) n'autorise qu'un cron quotidien. Protégée par CRON_SECRET
+ * ou RATTRAPAGE_CRON_SECRET (Bearer).
  */
 export async function GET(req) {
   // Deux secrets acceptés : CRON_SECRET (celui des autres routes cron) et RATTRAPAGE_CRON_SECRET, dédié au planificateur
@@ -60,7 +64,9 @@ export async function GET(req) {
   }
 
   const bilan = { examinees: commandes.length, creditees: 0, echecs: 0, en_attente: 0, expirees: 0, incoherentes: 0, sans_montant: 0, erreurs: 0 };
+  const echeance = maintenant + DUREE_MAX_MS;
   for (const commande of commandes) {
+    if (Date.now() > echeance) break;
     // Commande d'avant la migration : pas de montant figé, donc pas de contrôle possible — jamais créditée par ici.
     if (!commande.montant_xof) {
       bilan.sans_montant += 1;
@@ -90,6 +96,15 @@ export async function GET(req) {
       bilan.erreurs += 1;
       console.error("[Cron Rattrapage Jetons] Confirmation impossible pour une commande :", err.message);
     }
+  }
+
+  // La formation suit les jetons ; sa panne ne fait pas perdre le bilan des jetons.
+  try {
+    bilan.formation = await rattraperInscriptions(admin, { avant, maintenant, echeance, rechercher: rechercherTransactionOrange, alerter: captureCriticalPaymentError });
+  } catch (err) {
+    console.error("[Cron Rattrapage Formation CV]", err.message);
+    captureCriticalPaymentError("[Cron Rattrapage Formation CV] Lecture impossible", { message: err.message });
+    bilan.formation = { erreur: true };
   }
 
   return NextResponse.json(bilan);
