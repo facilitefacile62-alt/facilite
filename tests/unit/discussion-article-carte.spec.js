@@ -120,23 +120,22 @@ async function notifier(messages, articles) {
 }
 const KIT = [{ id: ART, titre: "Kit Soin Dentaire", prix_xof: 6500 }];
 
-test("la carte seule : « À propos de : [article] », sans le long texte", async () => {
-  expect((await notifier([message({ content: carte(ART), is_read: true }), message({ content: carte(ART) })], KIT)).corps).toBe("À propos de : Kit Soin Dentaire");
+test("la première carte : « À propos de : [article] », sans le long texte", async () => {
+  expect((await notifier([message({ content: carte(ART) })], KIT)).corps).toBe("À propos de : Kit Soin Dentaire");
 });
 
-test("un vocal ou une photo après la carte : l'article reste dit", async () => {
-  expect((await notifier([message({ content: carte(ART), is_read: true }), message({ content: "🎙️ Note vocale", attachment_type: "audio" })], KIT)).corps).toBe(
-    "À propos de : Kit Soin Dentaire · 🎤 Message vocal"
-  );
-  expect((await notifier([message({ content: carte(ART) }), message({ content: "📎 Fichier joint : a.jpg", attachment_type: "image" })], KIT)).corps).toBe(
-    "À propos de : Kit Soin Dentaire · 2 nouveaux messages · 📷 Photo"
-  );
+test("une seule fois par discussion et par article : carte renvoyée, texte ou vocal ensuite ne le redisent pas", async () => {
+  const deja = () => message({ content: carte(ART), is_read: true });
+  expect((await notifier([deja(), message({ content: carte(ART) })], KIT)).corps || "").not.toContain("À propos de");
+  expect((await notifier([deja(), message({ content: "Dispo ?" })], KIT)).corps).toBe("Dispo ?");
+  expect((await notifier([deja(), message({ content: "🎙️ Note vocale", attachment_type: "audio" })], KIT)).corps).toBe("🎤 Message vocal");
+  // Revenir sur un article déjà annoncé, après un autre, ne le redit pas non plus.
+  expect((await notifier([deja(), message({ content: carte(AUTRE), is_read: true }), message({ content: carte(ART) })], KIT)).corps || "").not.toContain("À propos de");
 });
 
-test("le dernier article cité l'emporte ; un titre posé par défaut donne le prix", async () => {
+test("un autre article est annoncé ; un titre posé par défaut donne le prix", async () => {
   const articles = [...KIT, { id: AUTRE, titre: "Article Boutique", prix_xof: 4500 }];
-  const corps = (await notifier([message({ content: carte(ART), is_read: true }), message({ content: carte(AUTRE), is_read: true }), message({ content: "Dispo ?" })], articles)).corps;
-  expect(corps).toBe("À propos de : un article à 4 500 FCFA · Dispo ?");
+  expect((await notifier([message({ content: carte(ART), is_read: true }), message({ content: carte(AUTRE) })], articles)).corps).toBe("À propos de : un article à 4 500 FCFA");
 });
 
 test("sans article cité, article retiré, ou hors de Locaux : le texte comme avant", async () => {

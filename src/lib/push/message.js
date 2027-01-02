@@ -9,16 +9,17 @@ import { titreParDefaut } from "../produitPublic.js";
 const FRAICHEUR_MS = 5 * 60 * 1000;
 const dejaSignales = new Set(); // mémoire du processus : évite qu'un même message sonne deux fois
 
-// Locaux : de quel article parle la discussion (le dernier cité), pour que le vendeur le sache sans l'ouvrir. Un titre posé par
-// défaut (« Article Boutique ») ne dit rien : on donne alors le prix. Rien de cité, ou lecture ratée : "".
-async function articleDeLaDiscussion(admin, m, conversation) {
+// Locaux : « À propos de : [article] » ne part qu'UNE fois par discussion et par article, avec la première carte de cet article.
+// Les messages suivants, et une carte renvoyée, gardent le texte ordinaire. Un titre posé par défaut (« Article Boutique ») ne dit
+// rien : on donne alors le prix. Lecture ratée : "" (mieux vaut ne rien dire que le dire deux fois).
+async function articleAAnnoncer(admin, m, conversation) {
   try {
-    let id = articleDuMessage(m.content);
-    if (!id && conversation) {
-      const { data } = await admin.from("messages").select("content").eq("conversation_id", conversation).ilike("content", "%par votre article%marketplace?article=%").order("created_at", { ascending: false }).limit(1);
-      id = articleDuMessage(data?.[0]?.content);
-    }
+    const id = articleDuMessage(m.content);
     if (!id) return "";
+    if (conversation) {
+      const { data, error } = await admin.from("messages").select("id").eq("conversation_id", conversation).ilike("content", `%marketplace?article=${id}%`).lt("created_at", m.created_at).limit(1);
+      if (error || data?.length) return "";
+    }
     const { data: article } = await admin.from("marketplace_items").select("titre, prix_xof").eq("id", id).maybeSingle();
     if (!article) return "";
     if (article.titre && !titreParDefaut(article.titre)) return uneLigne(article.titre, 40);
@@ -54,9 +55,9 @@ async function contenu(admin, m) {
     const count = !place ? tous - locaux : m.type_discussion === "MARKETPLACE" ? locaux : tous;
     if (count > 1) nonLus = count;
   } catch {}
-  const article = place ? await articleDeLaDiscussion(admin, m, conversation) : "";
+  const article = place ? await articleAAnnoncer(admin, m, conversation) : "";
   // La carte de l'article n'a pas de texte à montrer : « À propos de » dit tout.
-  const apercu = article && !m.attachment_type && articleDuMessage(m.content) ? "" : apercuMessage(m);
+  const apercu = article && !m.attachment_type ? "" : apercuMessage(m);
   if (apercu || article) options.corps = [article && `À propos de : ${article}`, offre, nonLus > 1 ? `${nonLus} nouveaux messages` : "", apercu].filter(Boolean).join(" · ");
   return options;
 }
